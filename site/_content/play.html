@@ -2637,11 +2637,35 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     try { return !!(runtime && typeof runtime.installed_party_json === 'function' && JSON.parse(runtime.installed_party_json())); } catch (e) { return false; }
   }
 
+  /* Counts what was asked of the pack that is on: a load, a reload, turning it
+   * off. One still being read when the count moves is dropped. */
+  let packSeq = 0;
+
+  /* Read `bytes` ahead of `loadExpansionBytes`, in slices with the page live in
+   * between. False when something else was asked for meanwhile. */
+  async function readPack(bytes) {
+    const rt = runtime, seq = ++packSeq;
+    if (!rt) return true;
+    for (const _ of LegaiaUtil.readPackSlices(rt, bytes, false, () => 10)) {
+      await LegaiaUtil.nextTask();
+      if (seq !== packSeq || rt !== runtime) return false;
+    }
+    return true;
+  }
+
+  /* `loadExpansionBytes` with the reading in slices: the engine's answer. */
+  async function loadPackInSlices(bytes, from, setLabel) {
+    if (!(await readPack(bytes))) return { ok: false, errors: ['another choice was made'] };
+    await loadExpansionBytes(bytes, from, setLabel);
+    return lastExpansionInfo;
+  }
+
   /* The engine's answer to the last load (`load_expansion`'s JSON). A pack
    * with no party sets it before the first await, so a caller that reads it
    * straight after the call sees the outcome. */
   let lastExpansionInfo = null;
   async function loadExpansionBytes(bytes, from, setLabel) {
+    packSeq++;
     lastExpansionInfo = { ok: false, errors: ['no engine'] };
     if (!runtime || typeof runtime.load_expansion !== 'function') {
       expansionMsg('This build of the engine has no expansion-pack support.', true);
@@ -2753,7 +2777,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     if (carryPack) {
       const keep = carryPack;
       carryPack = null;
-      await loadExpansionBytes(keep.bytes, keep.name);
+      await loadPackInSlices(keep.bytes, keep.name);
       renderModsLine();
       return;
     }
@@ -2776,7 +2800,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
         return;
       }
       const bytes = rec.bytes instanceof Uint8Array ? rec.bytes : new Uint8Array(rec.bytes);
-      await loadExpansionBytes(bytes, `${rec.id || 'the workbench pack'}.lxpack`);
+      await loadPackInSlices(bytes, `${rec.id || 'the workbench pack'}.lxpack`);
     }
     /* `&map=<id>` (the workbench's Play here): straight onto that map,
      * at `&spawn=<id>` or its first spawn. */
@@ -2832,9 +2856,50 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * reads the map back from this call and has `expansionOpenMap` for slices. */
   function mayEnterInSlices() {
     if (/[?&]xwpreview=1\b/.test(location.search)) return false;
-    if (navigator.webdriver || (view && view.vr && view.vr.isActive())) return false;
     if (!window.LegaiaPlayLoading || window.LegaiaPlayLoading.allowed(runtime)) return false;
+    return maySlice();
+  }
+  function maySlice() {
+    if (navigator.webdriver || (view && view.vr && view.vr.isActive())) return false;
     return !JSON.parse(runtime.play_net_state_json()).joined;
+  }
+
+  /* Hot-reload the running pack from `bytes` in slices. The game plays on
+   * while the new version is prepared, and stands still from the moment the
+   * running map goes until the new one is in. Answers the engine's report;
+   * `left` in it when something else was started or the pack turned off
+   * meanwhile; undefined where it has to go in one call. */
+  async function expansionReloadInSlices(bytes) {
+    const v = view, rt = runtime;
+    if (!maySlice() || loading || slicing || typeof v.reloadExpansionSlices !== 'function') return undefined;
+    const pack = ++packSeq;
+    let start = -1;
+    const holds = () => start === loadSeq && rt === runtime && view === v;
+    const left = { ok: false, left: true, reentered: false, errors: ['something else was started meanwhile'] };
+    try {
+      const slices = v.reloadExpansionSlices(bytes, false, () => 16);
+      for (;;) {
+        const { value, done } = slices.next();
+        if (done) return value;
+        if (value && start < 0) {
+          start = loadSeq;
+          slicing = true;
+          v.stop();
+          v.holdPad(true);
+        }
+        await LegaiaUtil.nextTask();
+        /* An entry begun since has the engine until it is through. */
+        while (start < 0 && (loading || slicing) && pack === packSeq) await new Promise((r) => { setTimeout(r, 50); });
+        if (start < 0 ? pack !== packSeq || rt !== runtime || view !== v : !holds()) return left;
+      }
+    } finally {
+      if (start >= 0 && holds()) {
+        slicing = false;
+        v.holdPad(false);
+        v.resyncClock();
+        v.start();
+      }
+    }
   }
 
   /* A start came to nothing over a game that was running: it plays on, with
@@ -2912,6 +2977,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     },
     enterMap: expansionEnterMap,
     openMap: expansionOpenMap,
+    reloadMap: expansionReloadInSlices,
     status: expansionMsg,
     /* A hot reload took: these are the bytes a rebuilt engine reloads. */
     adopted: (bytes) => { expansionBytes = bytes; },
@@ -2922,7 +2988,8 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * remove it. */
   const packLibrary = window.LegaiaPackLibrary ? window.LegaiaPackLibrary.attach({
     runtime: () => runtime,
-    load: async (bytes, from, setLabel) => { await loadExpansionBytes(bytes, from, setLabel); return lastExpansionInfo; },
+    load: loadPackInSlices,
+    read: readPack,
     status: expansionMsg,
     /* The last pack of a set turned off: the card's Disable. */
     unload: () => expansionUnload(),
@@ -2931,7 +2998,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
 
   async function expansionInstall(bytes, from) {
     if (packLibrary) await packLibrary.install(bytes, from);
-    else await loadExpansionBytes(bytes, from);
+    else await loadPackInSlices(bytes, from);
   }
 
   expansionInput.addEventListener('change', async () => {
@@ -2972,6 +3039,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     if (entering) supersedeStarts();
     let onPackMap = !!activePackMap;
     if (entering) { try { onPackMap = !!JSON.parse(runtime.state_json()).expansion_map; } catch (e) { onPackMap = true; } }
+    packSeq++;
     try { runtime.unload_expansion(); } catch (e) { console.warn(e); }
     expansionBytes = null;
     expansionShow(null);

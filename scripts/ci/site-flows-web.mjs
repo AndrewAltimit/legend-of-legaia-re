@@ -674,6 +674,132 @@ const FLOWS = {
     } finally { await ctx.close(); }
   },
 
+  /* A pack is read, and a running one reloaded, in slices, with the page live in between: what is
+   * started or turned off during either has to be what plays. */
+  async 'a pack read and reloaded in slices: a scene, a map or its end in the middle'() {
+    const ctx = await visitor();
+    try {
+      const page = await openPage(ctx, 'play.html');
+      await page.setInputFiles('#play-file', DISC);
+      await toTitle(page);
+      await pick(page, 'town0c');
+      await walks(page, 'town0c');
+      await page.evaluate(() => {
+        const box = document.getElementById('play-skip-load-pauses');
+        box.checked = false;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        /* `__at` is run once, at the first pause it accepts: ('read' | 'prepare' | 'swap'). */
+        window.__at = null;
+        window.__paused = [];
+        const pauses = (gen, name) => function* (...a) {
+          const run = gen.apply(this, a);
+          for (;;) {
+            const { value, done } = run.next();
+            if (done) return value;
+            const what = name(value);
+            window.__paused.push(what);
+            if (window.__at && window.__at.what === what) { const f = window.__at.run; window.__at = null; setTimeout(f, 0); }
+            yield value;
+          }
+        };
+        const U = window.LegaiaUtil, V = window.PlayView.prototype;
+        U.readPackSlices = pauses(U.readPackSlices, () => 'read');
+        V.reloadExpansionSlices = pauses(V.reloadExpansionSlices, (v) => (v ? 'swap' : 'prepare'));
+        const load = window.__playRuntime.load_expansion;
+        window.__playRuntime.load_expansion = function (b) { window.__pack = b.slice(); return load.call(this, b); };
+        window.__reload = () => new Promise((done) => {
+          const ch = new BroadcastChannel('legaia-expansion-live');
+          ch.onmessage = (e) => { if (e.data.type === 'reloaded') { ch.close(); done(e.data); } };
+          ch.postMessage({ type: 'reload', id: 'sample', nonce: 1, bytes: window.__pack });
+        });
+      });
+      const state = () => page.evaluate(() => {
+        const s = JSON.parse(window.__playRuntime.state_json());
+        const p = JSON.parse(window.__playRuntime.expansion_info_json()).pack;
+        return { map: s.expansion_map ? s.expansion_map.id : '', scene: s.scene, pack: p ? p.id : '' };
+      });
+      const during = (what, sel) => page.evaluate(([w, q]) => {
+        window.__at = { what: w, run: () => document.querySelector(q).click() };
+      }, [what, sel]);
+      const map = (id) => `#play-scene-list [data-pack-map="${id}"]`;
+      const reload = () => page.evaluate(() => window.__reload());
+      const enter = async (id) => {
+        await page.evaluate((q) => document.querySelector(q).click(), map(id));
+        await until(`${id} entered`, async () => (await state()).map === id);
+        await plays(id);
+      };
+      const plays = async (what) => {
+        await page.locator('#play-canvas').focus();
+        const from = await game(page), keys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'];
+        for (let i = 0; i < 16; i++) {
+          await page.keyboard.down(keys[i % 4]);
+          await page.waitForTimeout(400);
+          await page.keyboard.up(keys[i % 4]);
+          const now = await game(page);
+          if (now.x !== from.x || now.z !== from.z) return;
+        }
+        throw new Error(`${what}: the player does not walk`);
+      };
+      const paused = async (what) => must(await page.evaluate((w) => !window.__at && window.__paused.includes(w), what), `no pause to ${what}`);
+      const enable = async () => {
+        await page.evaluate(() => [...document.querySelectorAll('#expansion-library button')].find((b) => b.textContent === 'Enable').click());
+        await page.waitForSelector(map('isles_grotto'), { state: 'attached', timeout: WAIT_MS });
+      };
+
+      /* A scene picked while the pack is read: it plays, with the pack on. */
+      await during('read', '#play-scene-list [data-scene="town0c"]');
+      await enable();
+      await paused('read');
+      await walks(page, 'town0c');
+      must((await state()).pack === 'sample', 'the pack is not on after a scene picked during its reading');
+
+      /* The pack turned off while one is read: none is on. */
+      const bytes = Buffer.from(await page.evaluate(() => Array.from(window.__pack)));
+      await during('read', '#expansion-unload');
+      await page.setInputFiles('#expansion-import', { name: 'sample.lxpack', mimeType: 'application/octet-stream', buffer: bytes });
+      await until('the pack turned off', async () => (await state()).pack === '');
+      await page.waitForTimeout(1500);
+      must((await state()).pack === '' && await page.evaluate(() => document.getElementById('expansion-unload').disabled), 'a pack turned off while it was read came on');
+      await enable();
+
+      /* A reload nothing interrupts. */
+      await enter('isles_grotto');
+      const r = await reload();
+      must(r.ok && r.reentered && r.map === 'isles_grotto', `the reload answered ${JSON.stringify(r)}`);
+      await plays('a map reloaded');
+
+      /* A scene while the new version is prepared: the pack is renewed under it. */
+      await during('prepare', '#play-scene-list [data-scene="town0c"]');
+      await reload();
+      await paused('prepare');
+      await walks(page, 'town0c');
+      must((await state()).map === '' && (await state()).pack === 'sample', 'a reload took the player out of the scene picked during it');
+
+      /* Another map while the new version takes the old one's place. */
+      await enter('isles_grotto');
+      await during('swap', map('isles_beach'));
+      await reload();
+      await paused('swap');
+      await until('the map picked during a reload', async () => (await state()).map === 'isles_beach');
+      await plays('the map picked during a reload');
+
+      /* The pack turned off in either half. */
+      for (const what of ['prepare', 'swap']) {
+        await during(what, '#expansion-unload');
+        await reload();
+        await paused(what);
+        await page.waitForTimeout(1500);
+        const s = await state();
+        must(s.pack === '' && s.map === '', `a pack turned off during a reload (${what}) is on again: ${JSON.stringify(s)}`);
+        await page.evaluate(() => document.querySelector('#play-scene-list [data-scene="town0c"]').click());
+        await walks(page, 'town0c');
+        await enable();
+        await enter('isles_grotto');
+      }
+      return page;
+    } finally { await ctx.close(); }
+  },
+
   /* The bigger pack came last and won, and a double click saved the file twice. */
   async 'the language chosen last opens, and a double click downloads once'(open) {
     const page = await open('tooling/translation-workbench.html');

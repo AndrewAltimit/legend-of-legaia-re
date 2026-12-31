@@ -240,6 +240,14 @@ impl LegaiaRuntime {
     /// the assembled map, the lead's posed mesh, the NPC catalog. Runs on scene
     /// entry and on every door the engine walks through.
     pub(crate) fn rebuild_render_state(&mut self) -> Result<(), JsValue> {
+        self.begin_render_state()?;
+        while self.step_render_state() {}
+        Ok(())
+    }
+
+    /// The first part of [`Self::rebuild_render_state`]: the scene's draws.
+    /// [`Self::step_render_state`] runs the rest.
+    pub(crate) fn begin_render_state(&mut self) -> Result<(), JsValue> {
         // A scene swap drops the previous scene's script-spawned actors
         // with it (the MAN loader's retire sweep); the page re-uploads
         // whatever the new scene spawns.
@@ -258,6 +266,7 @@ impl LegaiaRuntime {
         // a scene of the same name (its story-hidden placements and its
         // actors re-staged) derives them afresh here too.
         self.scene_lights = None;
+        self.occluder_build = None;
         let Some(host) = self.scene_host.host() else {
             return Ok(());
         };
@@ -269,19 +278,45 @@ impl LegaiaRuntime {
         let name = scene.name.clone();
         let is_world_map = legaia_engine_scene::scene::is_world_map_scene(&name);
         let follow = host.world.object_floor_follow_records();
-        self.field = Some(crate::play::build_field_render(
+        let (field, occluders) = crate::play::begin_field_render(
             &host.index,
             scene,
             res,
             is_world_map,
             &host.world.object_render_scales(),
             &|r, x, z| host.world.object_floor_follow_y(&follow, r, x, z),
-        ));
+        );
+        self.field = Some(field);
+        self.occluder_build = Some(occluders);
+        Ok(())
+    }
+
+    /// Run the next part of a render state begun: the occlusion fade's
+    /// triangles in steps, then what is left in one. `true` while more is
+    /// left.
+    pub(crate) fn step_render_state(&mut self) -> bool {
+        let Some(mut build) = self.occluder_build.take() else {
+            return false;
+        };
+        if let Some(res) = (self.scene_host.host()).and_then(|h| h.resources.as_ref())
+            && let Some(field) = self.field.as_mut()
+            && build.step(field, res)
+        {
+            self.occluder_build = Some(build);
+            return true;
+        }
+        self.finish_render_state();
+        false
+    }
+
+    fn finish_render_state(&mut self) {
+        let is_world_map = self.field.as_ref().is_some_and(|f| f.is_world_map);
         // The sea past the map's edge, which a wide map display reaches (the
         // native window's call at its ground upload).
         // Open field ground runs on likewise, for a wide view.
         if !self.page_toggles.retail
             && let Some(hf) = self.field.as_mut().and_then(|f| f.ground.as_mut())
+            && let Some(scene) = self.scene_host.host().and_then(|h| h.scene.as_ref())
         {
             if is_world_map {
                 legaia_engine_scene::sea_apron::extend(hf);
@@ -366,7 +401,6 @@ impl LegaiaRuntime {
                 ));
             }
         }
-        Ok(())
     }
 
     /// Bind the entered scene's actors

@@ -340,6 +340,78 @@ pub(crate) fn occluder_mesh(
     })
 }
 
+/// [`FieldOccluders::build_with_binds`] a part at a time, for a host whose
+/// frames share the thread.
+#[derive(Default)]
+pub struct OccluderJob {
+    started: bool,
+    /// The draw to look at next, counted over every list.
+    at: usize,
+    /// Each drawn mesh's triangles; `None` for a mesh the scene has not.
+    meshes: std::collections::HashMap<usize, Option<std::sync::Arc<PackedTris>>>,
+    /// Whether [`Self::meshes`] is whole: the draws are being instanced.
+    placing: bool,
+    out: FieldOccluders,
+}
+
+impl OccluderJob {
+    /// Take in about `work` triangles, over the same draws, binds and VRAM
+    /// every time. `true` while more is left.
+    pub fn step_with_binds(
+        &mut self,
+        draw_lists: &[&[EnvDraw]],
+        res: &SceneResources,
+        binds: Option<&std::collections::HashMap<(u8, u8), crate::field_env::ObjectBind>>,
+        work: usize,
+    ) -> bool {
+        if !std::mem::replace(&mut self.started, true) {
+            OCCLUDER_MEMO.begin_build();
+            crate::mesh_memo::begin_keys_build();
+        }
+        let draws = || {
+            let lists = draw_lists.iter().enumerate();
+            lists.flat_map(|(list, draws)| draws.iter().map(move |d| (list, d)))
+        };
+        let mut done = 0;
+        if !self.placing {
+            for (_, d) in draws().skip(self.at) {
+                self.at += 1;
+                let Self { meshes, .. } = self;
+                meshes.entry(d.res_tmd).or_insert_with(|| {
+                    let t = res.tmds.get(d.res_tmd)?;
+                    // Its key reads the mesh and the texels it samples.
+                    done += t.raw.len() / 16;
+                    Some(occluder_mesh(t, res))
+                });
+                if done >= work {
+                    return true;
+                }
+            }
+            let tris = |d: &EnvDraw| Some(self.meshes.get(&d.res_tmd)?.as_ref()?.len());
+            self.out
+                .tris
+                .reserve(draws().filter_map(|(_, d)| tris(d)).sum());
+            (self.at, self.placing) = (0, true);
+        }
+        for (list, d) in draws().skip(self.at) {
+            if done >= work {
+                return true;
+            }
+            self.at += 1;
+            if let Some(Some(m)) = self.meshes.get(&d.res_tmd) {
+                self.out.add_tris_bound(m.iter(), d, list, binds);
+                done += m.len();
+            }
+        }
+        false
+    }
+
+    /// The set, once [`Self::step_with_binds`] has nothing left.
+    pub fn finish(self) -> FieldOccluders {
+        self.out
+    }
+}
+
 /// One mesh's occluder triangles in object space (both halves, the
 /// filters [`FieldOccluders::build`] lists applied): positions and the
 /// kept triangles' indices.
@@ -459,28 +531,9 @@ impl FieldOccluders {
         res: &SceneResources,
         binds: Option<&std::collections::HashMap<(u8, u8), crate::field_env::ObjectBind>>,
     ) -> Self {
-        use std::collections::HashMap;
-        use std::sync::Arc;
-        OCCLUDER_MEMO.begin_build();
-        crate::mesh_memo::begin_keys_build();
-        let mut cache: HashMap<usize, Option<Arc<PackedTris>>> = HashMap::new();
-        let mut out = Self::default();
-        for d in draw_lists.iter().copied().flatten() {
-            cache
-                .entry(d.res_tmd)
-                .or_insert_with(|| Some(occluder_mesh(res.tmds.get(d.res_tmd)?, res)));
-        }
-        let placed = draw_lists.iter().copied().flatten();
-        let tris = placed.filter_map(|d| Some(cache.get(&d.res_tmd)?.as_ref()?.len()));
-        out.tris.reserve(tris.sum());
-        for (list, draws) in draw_lists.iter().enumerate() {
-            for d in *draws {
-                if let Some(Some(m)) = cache.get(&d.res_tmd) {
-                    out.add_tris_bound(m.iter(), d, list, binds);
-                }
-            }
-        }
-        out
+        let mut job = OccluderJob::default();
+        while job.step_with_binds(draw_lists, res, binds, usize::MAX) {}
+        job.finish()
     }
 
     /// Instance one mesh's triangles under an [`EnvDraw`] transform and add

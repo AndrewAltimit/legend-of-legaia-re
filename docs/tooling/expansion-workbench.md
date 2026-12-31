@@ -735,7 +735,8 @@ staged beside the one on screen (`stage_expansion_reload`), prepared in slices
 (`step_expansion_reload`) while the old picture goes on drawing, and swapped in
 at the end (`commit_expansion_reload`): the pack
 activates again and the map is re-entered with the player where they stood,
-the follow camera's framing kept and no place-name banner. A slice is 40 ms
+the follow camera's framing kept and no place-name banner. The pack is read in
+slices too, before it is staged (`expansion_read_step`). A slice is 20 ms
 while the picture stands still and 8 ms while the pointer turns or drags it. A reload is not an
 arrival, so the picture does not come up out of black: the MAN installer's
 entry fade pair and its pad hold (`World::seat_map_install_tail`, retail's
@@ -852,9 +853,11 @@ drawn when no build is running, and their pixels are fetched after a fence
 rather than waited for.
 
 **Opening a map.** A change of map is sent at once and built in slices of
-about 30 ms (`expansionMapSlices` in `play-app.js`, `envMeshSlices` in
-`play-view-scene-build.js`): the map's preparation, the entry, then its meshes.
-The entry itself is one slice. The editor answers between slices, the last
+about 16 ms and the step that passes them (`expansionMapSlices` in
+`play-app.js`, `envMeshSlices` in `play-view-scene-build.js`): the pack's
+reading, the map's preparation, the entry, the occlusion fade's triangles, then
+the meshes with their normals. The entry itself is one slice, and so is the
+first frame, which draws the whole map and is the longest of them. The editor answers between slices, the last
 map's picture stays up, and the status line says how far the build is
 (`xw-progress`). Messages that arrive meanwhile wait for the map
 (`play-expansion-live.js`), and a later build replaces an earlier one that has
@@ -993,8 +996,9 @@ entry and the page's scene build.
 the arrays the page uploads. The pair search takes 0.12 s of a native entry on Thornwood
 (262 087 planes) and 0.02 to 0.04 s on the village, the beach and the grotto. The page
 runs it in steps between frames. The ground is painted and meshed in
-steps as well (`MapDef::terrain_surface_step`, `mesh_library_tiles`); the field image, which
-bakes the decorations, is one step.
+steps as well (`MapDef::terrain_surface_step`, `mesh_library_tiles`), and so is the field
+image, which bakes the decorations a few cells at a time (`FieldImageJob`). The native entry
+runs the same jobs to their end, so there is one build.
 
 ## Sharing
 

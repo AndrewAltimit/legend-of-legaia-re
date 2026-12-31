@@ -79,7 +79,11 @@
           byKey.set(key, rec);
           continue;
         }
-        if (this._uploadEnvMesh(id, slot)) byKey.set(key, R.sceneMeshRecord(id));
+        if (this._uploadEnvMesh(id, slot)) {
+          byKey.set(key, R.sceneMeshRecord(id));
+          /* The first lit frame would make the normals of the whole map. */
+          R._ensureNormals(R.sceneMeshRecord(id));
+        }
         yield [done, slots.size];
       }
     }

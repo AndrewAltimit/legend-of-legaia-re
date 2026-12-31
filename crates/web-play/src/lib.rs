@@ -18,6 +18,7 @@ pub mod field_scene_anim;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod film_draw;
 mod host_slot;
+mod pack_read;
 mod packet_color;
 pub mod pad_bindings;
 pub mod play;

@@ -375,7 +375,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     if (at[0] === model[12] && at[1] === model[13] && at[2] === model[14] && at[3] === lift) return;
     at[0] = model[12]; at[1] = model[13]; at[2] = model[14]; at[3] = lift;
     const words = new Float32Array(slot.plan.verts * 4);
-    for (let v = 0; v < words.length; v += 4) words.set(at, v);
+    const [x, y, z, w] = at;
+    for (let v = 0; v < words.length; v += 4) { words[v] = x; words[v + 1] = y; words[v + 2] = z; words[v + 3] = w; }
     pool.due.push([slot.base, words]);
   }
 

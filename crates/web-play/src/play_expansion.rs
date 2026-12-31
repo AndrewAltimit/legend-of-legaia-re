@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use legaia_expansion_format::ExpansionPack;
-use legaia_expansion_format::validate::{Severity, validate_files};
+use legaia_expansion_format::validate::Severity;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 
@@ -352,19 +352,33 @@ impl LegaiaRuntime {
     /// min_engine, requires, conflicts, cover, files, bytes, maps, quests,
     /// cards }, errors: [..] }` (`errors` the validator's, which keep the
     /// pack from activating), or `{ ok: false, error: { kind, message } }`.
-    pub fn expansion_bundle_info(&self, bytes: &[u8]) -> String {
-        match legaia_expansion_format::share::import_bundle(bytes) {
+    pub fn expansion_bundle_info(&mut self, bytes: &[u8]) -> String {
+        match self.pack_read.of(bytes, true) {
             Err(e) => json!({ "ok": false, "error": e }).to_string(),
-            Ok(i) => {
-                let issues = validate_files(&i.files, None);
-                json!({
-                    "ok": true,
-                    "summary": i.summary,
-                    "errors": legaia_expansion_format::share::error_lines(&issues),
-                })
-                .to_string()
-            }
+            Ok(r) => json!({
+                "ok": true,
+                "summary": r.summary,
+                "errors": legaia_expansion_format::share::error_lines(&r.issues),
+            })
+            .to_string(),
         }
+    }
+
+    /// Start reading `.lxpack` `bytes` a slice at a time
+    /// ([`Self::expansion_read_step`]), ahead of the call that wants them:
+    /// [`Self::expansion_bundle_info`], [`Self::load_expansion`] and
+    /// `LegaiaRuntime::stage_expansion_reload` (whose `checked` this is) then
+    /// find them read. It replaces a read under way; left unfinished, it
+    /// leaves nothing behind.
+    pub fn expansion_read_begin(&mut self, bytes: &[u8], checked: bool) {
+        self.pack_read.begin(bytes, !checked);
+    }
+
+    /// Read on for about `ms` milliseconds: `true` while more is left. A
+    /// bundle that is refused ends the read, and the call that wants it says
+    /// why.
+    pub fn expansion_read_step(&mut self, ms: f64) -> bool {
+        crate::runtime::run_slice(ms, || self.pack_read.step())
     }
 
     /// The cover image (PNG bytes) of an `.lxpack`, empty when it has none
@@ -429,11 +443,9 @@ impl LegaiaRuntime {
     pub(crate) fn load_expansion_core(&mut self, bytes: &[u8]) -> String {
         self.staged_reload = None;
         match self.read_expansion(bytes, false) {
-            Ok((pack, warnings)) => {
-                self.activate_expansion_core(Arc::new(pack), warnings, |host, pack| {
-                    host.activate_expansion_pack(pack)
-                })
-            }
+            Ok((pack, warnings)) => self.activate_expansion_core(pack, warnings, |host, pack| {
+                host.activate_expansion_pack(pack)
+            }),
             Err(refusal) => refusal,
         }
     }
@@ -447,17 +459,13 @@ impl LegaiaRuntime {
         &mut self,
         bytes: &[u8],
         checked: bool,
-    ) -> Result<(ExpansionPack, Vec<String>), String> {
+    ) -> Result<(Arc<ExpansionPack>, Vec<String>), String> {
         // Every import gate first (bundle integrity, trust, the pack-format
         // and engine versions), each refusal worded for the player.
-        let (files, pack) = match legaia_expansion_format::share::import_bundle(bytes) {
-            Ok(i) => (i.files, i.pack),
+        let (pack, issues) = match self.pack_read.of(bytes, !checked) {
+            Ok(r) if checked => (r.pack.clone(), Vec::new()),
+            Ok(r) => (r.pack.clone(), r.issues.clone()),
             Err(e) => return Err(info_json(None, &[e.message], &[])),
-        };
-        let issues = if checked {
-            Vec::new()
-        } else {
-            validate_files(&files, None)
         };
         let line = |i: &legaia_expansion_format::validate::Issue| {
             if i.field.is_empty() {
@@ -739,7 +747,7 @@ mod tests {
         reversed.reverse();
         let got = bundle_pack_tree(reversed).unwrap();
         assert_eq!(got, want);
-        let rt = LegaiaRuntime::new();
+        let mut rt = LegaiaRuntime::new();
         let info: serde_json::Value =
             serde_json::from_str(&rt.expansion_bundle_info(&got)).unwrap();
         assert_eq!(info["ok"], true, "{info}");
@@ -750,7 +758,7 @@ mod tests {
     /// newer-format pack refused with its gate named.
     #[test]
     fn bundle_info_reads_the_library_fields() {
-        let rt = LegaiaRuntime::new();
+        let mut rt = LegaiaRuntime::new();
         let info: serde_json::Value =
             serde_json::from_str(&rt.expansion_bundle_info(&sample_pack_bundle())).unwrap();
         assert_eq!(info["ok"], true, "{info}");

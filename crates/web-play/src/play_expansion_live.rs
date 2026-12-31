@@ -331,7 +331,7 @@ impl LegaiaRuntime {
             ExpansionReloadSeat::Field { map, .. } => Some(map.as_str()),
             _ => None,
         };
-        let staged = host.stage_expansion_reload(std::sync::Arc::new(pack), map);
+        let staged = host.stage_expansion_reload(pack, map);
         self.staged_reload = Some((staged, warnings));
         json!({ "ok": true, "staged": true })
     }
@@ -1499,6 +1499,20 @@ mod tests {
                 }
                 let bytes = bundle(&pack.to_files().unwrap());
                 let t = std::time::Instant::now();
+                let mut longest = std::time::Duration::ZERO;
+                let mut time = |step: &mut dyn FnMut() -> bool| {
+                    loop {
+                        let t = std::time::Instant::now();
+                        let more = step();
+                        longest = longest.max(t.elapsed());
+                        if !more {
+                            break;
+                        }
+                    }
+                };
+                // Read, prepared and built in steps, as the page does it.
+                rt.expansion_read_begin(&bytes, false);
+                time(&mut || rt.expansion_read_step(0.0));
                 let v = rt.stage_expansion_reload_core(&bytes, false);
                 if v["ok"] != true {
                     // The edit broke a rule: the page would not send it.
@@ -1506,19 +1520,12 @@ mod tests {
                     continue;
                 }
                 assert_eq!(v["staged"], true, "{v}");
-                let mut longest = std::time::Duration::ZERO;
-                loop {
-                    let t = std::time::Instant::now();
-                    let more = rt.step_expansion_reload_core(0.0);
-                    longest = longest.max(t.elapsed());
-                    if !more {
-                        break;
-                    }
-                }
+                time(&mut || rt.step_expansion_reload_core(0.0));
                 let staged = t.elapsed();
                 let v = rt.commit_expansion_reload_core();
                 assert_eq!(v["reentered"], true, "{v}");
-                assert!(rt.rebuild_render_state().is_ok());
+                time(&mut || rt.play_load_step_render_state(0.0).is_ok_and(|more| more));
+                assert!(rt.field.is_some());
                 eprintln!(
                     "{map} {done}: {:?}, staged in {staged:?}, longest step {longest:?}",
                     t.elapsed()

@@ -250,6 +250,22 @@ pub fn build_field_render(
     render_scales: &std::collections::HashMap<usize, u16>,
     floor_follow: &dyn Fn(usize, i32, i32) -> Option<i32>,
 ) -> FieldRender {
+    let (mut field, mut occluders) =
+        begin_field_render(index, scene, res, is_world_map, render_scales, floor_follow);
+    while occluders.step(&mut field, res) {}
+    field
+}
+
+/// [`build_field_render`] with its occluders still to build: the caller runs
+/// [`OccluderBuild::step`] until nothing is left.
+pub fn begin_field_render(
+    index: &ProtIndex,
+    scene: &Scene,
+    res: &SceneResources,
+    is_world_map: bool,
+    render_scales: &std::collections::HashMap<usize, u16>,
+    floor_follow: &dyn Fn(usize, i32, i32) -> Option<i32>,
+) -> (FieldRender, OccluderBuild) {
     let mut env_tmds = field_env::env_pack_tmd_indices(scene, res);
     let pack_count = env_tmds.len();
     let floor_lut = scene.field_floor_height_lut(index).ok().flatten();
@@ -405,11 +421,6 @@ pub fn build_field_render(
             legaia_engine_scene::ground_sheet::GroundSheets::build(draws, placed, res, hf)
         })
         .unwrap_or_default();
-    let occluders = legaia_engine_scene::field_occlusion::FieldOccluders::build_with_binds(
-        &[&terrain, &placements],
-        res,
-        binds.as_ref(),
-    );
     // Cross-draw coplanar lifts over the combined layers in retail's emission
     // order (`coplanar_draws::emission_order`: placements, then terrain) - the
     // order the native shell and the field-scene viewer rank, so all three
@@ -422,7 +433,11 @@ pub fn build_field_render(
     let placement_reach = field_env::draw_reaches(&placements, res);
     let terrain_reach = field_env::draw_reaches(&terrain, res);
     field_mesh::begin_mesh_memos_build();
-    FieldRender {
+    let occluders = OccluderBuild {
+        binds,
+        job: Default::default(),
+    };
+    let render = FieldRender {
         env_tmds,
         pack_count,
         sky_shells: None,
@@ -438,13 +453,39 @@ pub fn build_field_render(
         is_world_map,
         cur: None,
         emitters: Default::default(),
-        occluders,
+        occluders: Default::default(),
         coplanar_offsets,
         placement_scales,
         decoration_start,
         mesh_keys: Default::default(),
         placement_reach,
         terrain_reach,
+    };
+    (render, occluders)
+}
+
+/// The occlusion fade's triangles of a [`FieldRender`] still being built: the
+/// longest part of a large map's render state, taken in steps.
+pub struct OccluderBuild {
+    binds: Option<legaia_engine_scene::expansion_map::warm::Binds>,
+    job: legaia_engine_scene::field_occlusion::OccluderJob,
+}
+
+impl OccluderBuild {
+    /// Triangles a step takes in: a few milliseconds' worth.
+    const TRIS_A_STEP: usize = 16 * 1024;
+
+    /// Take the next step over `field`'s draws, before anything else writes
+    /// `res`'s VRAM. `true` while more is left; the last one hands `field` the
+    /// set.
+    pub fn step(&mut self, field: &mut FieldRender, res: &SceneResources) -> bool {
+        let lists: [&[EnvDraw]; 2] = [&field.terrain, &field.placements];
+        let binds = self.binds.as_ref();
+        if (self.job).step_with_binds(&lists, res, binds, Self::TRIS_A_STEP) {
+            return true;
+        }
+        field.occluders = std::mem::take(&mut self.job).finish();
+        false
     }
 }
 

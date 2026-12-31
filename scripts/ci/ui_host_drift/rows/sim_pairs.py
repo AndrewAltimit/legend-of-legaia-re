@@ -664,7 +664,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "install through `ClutWalkAnim::install`",
         "sites": {
             "native": ("crates/engine-shell/src/window/field_render/terrain.rs", "resolve_ocean_anim"),
-            "web": (WEB_RUNTIME_SCENE_SETUP, "rebuild_render_state"),
+            "web": (WEB_RUNTIME_SCENE_SETUP, "finish_render_state"),
         },
         "mode": "symbols_all",
         "symbols": ["ClutWalkAnim::install"],
@@ -816,10 +816,11 @@ SIM_PAIRS: list[dict[str, object]] = [
                 "crates/engine-shell/src/window/field_render/placements.rs",
                 "build_static_env_products",
             ),
-            "web": (WEB_PLAY, "build_field_render"),
+            "web": (WEB_PLAY, "step"),
         },
         "mode": "symbols_all",
-        "symbols": ["build_with_binds"],
+        # The page runs the same build in steps.
+        "symbols": [("build_with_binds", "step_with_binds")],
     },
     {
         "what": "camera-distance preset cycle, native vs play page - the "
@@ -1191,7 +1192,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "any single screenshot taken from the lucky angle)",
         "sites": {
             "native": ("crates/engine-shell/src/window/field_render/placements.rs", "build_static_env_products"),
-            "web": (WEB_PLAY, "build_field_render"),
+            "web": (WEB_PLAY, "begin_field_render"),
         },
         "mode": "symbols_all",
         # The native window walks the distinct meshes on its thread pool
@@ -1208,7 +1209,7 @@ SIM_PAIRS: list[dict[str, object]] = [
         "(which the native export-glb path also reads), so the viewer side "
         "of this pair is checked at the kernel",
         "sites": {
-            "web_play": (WEB_PLAY, "build_field_render"),
+            "web_play": (WEB_PLAY, "begin_field_render"),
             "web_viewer": (
                 "crates/engine-scene/src/scene_assembly.rs",
                 "assemble_field_scene_with",

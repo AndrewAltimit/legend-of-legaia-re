@@ -816,6 +816,7 @@ to hand to a rebuilt engine after a trap.
 | `enter_expansion_map(map, spawn)` | `SceneHost::enter_expansion_map` with `enter_field`'s staging around it; the scene build reads the map off the same `Scene`. |
 | `reload_expansion(bytes)` | The hot reload (`play_expansion_live`): activate as `load_expansion` does, then re-enter the map the player is on with them seated where they stood (`SceneHost::enter_expansion_map_seated`), the follow camera kept; JSON `{ ok, pack, errors, warnings, map, reentered, ms }`. |
 | `stage_expansion_reload(bytes, checked)`, `step_expansion_reload(ms)`, `commit_expansion_reload()` | The same reload in slices: the new version is prepared beside the running one, which goes on drawing, and takes its place in the commit. The workbench preview's edits use it ([`expansion-workbench.md`](../tooling/expansion-workbench.md#the-3d-preview)) |
+| `expansion_read_begin(bytes, checked)`, `expansion_read_step(ms)` | Read a bundle in slices ahead of `load_expansion`, `expansion_bundle_info` or `stage_expansion_reload`, which then find it read. The last bundle read is kept (`pack_read`); a read left unfinished changes nothing |
 | `expansion_overlay_json()` | The active pack map for the editor overlay: tile rectangle and origin, each tile's wall mask and floor height (the world's floor sampler), spawns, exits, trigger and encounter zones, props, NPCs, the player. |
 | `expansion_seat_player(col, row)` | Stand the player on a map tile, on its floor. |
 | `expansion_place_npc(n, col, row, facing)` | Move pack NPC `n` to a tile and facing without a rebuild (its anchor and heading); refused for a scenery or patrolling NPC. |
@@ -1126,8 +1127,11 @@ about 12 ms of it at a time with a frame of the window between
 (`play_load_prepare_map`). It is the work the native window's preload thread does.
 
 In retail mode, or with *Skip loading pauses* off, no loading window opens. A pack map then
-goes in slices of about 30 ms (`expansionMapSlices`), as in the workbench's preview, under
-the picture of the scene before it, with the pad held. Automated browsers, VR and multiplayer rooms keep the
+goes in slices of about 16 ms (`expansionMapSlices`), as in the workbench's preview, under
+the picture of the scene before it, with the pad held. A pack turned on is read in slices
+with the page live, and one the workbench sends to a running game is prepared the same way
+while the game plays on (`expansionReloadInSlices`); something else started, or the pack
+turned off, in the middle of either wins. Automated browsers, VR and multiplayer rooms keep the
 entry in one call.
 
 The page fills the audio queue to half a second before the first step, and to twice the

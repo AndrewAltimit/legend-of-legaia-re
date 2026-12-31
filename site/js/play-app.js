@@ -1101,7 +1101,7 @@ void main() {
    * milliseconds: past one slice and the frame after it. */
   const PREPARE_HOLD_MS = 400;
   /* One slice of `expansionMapSlices`, in milliseconds. */
-  const SLICE_MS = 30;
+  const SLICE_MS = 16;
   /* The lines the *Window* resolution draws the scene with: what the canvas
    * covers on the display, as the native window's surface is its own size, and
    * never fewer than the page authored. A phone or tablet keeps the authored
@@ -1778,7 +1778,7 @@ void main() {
       this.rt.play_load_split_entry();
       const state = JSON.parse(this.rt.enter_expansion_map(mapId, spawn || ''));
       yield ['enter', 0, 0];
-      this.rt.play_load_build_render_state();
+      while (this.rt.play_load_step_render_state(SLICE_MS)) yield ['enter', 0, 0];
       yield ['meshes', 0, 1];
       t0 = performance.now();
       for (const [done, total] of this.envMeshSlices()) {
@@ -1791,6 +1791,7 @@ void main() {
       try { this._adopt(state, state && state.scene); } finally { this._parkOnRebuild = false; }
       yield ['draw', 0, 0];
       this.drawHeldFrame();
+      yield ['draw', 0, 0];
       return state;
     }
 
@@ -1803,19 +1804,20 @@ void main() {
      * answers how long the next slice may work, in milliseconds. */
     * reloadExpansionSlices(bytes, checked, slice) {
       const rt = this.rt;
+      for (const _ of window.LegaiaUtil.readPackSlices(rt, bytes, checked, slice)) yield false;
       let r = JSON.parse(rt.stage_expansion_reload(bytes, !!checked));
       if (!r.staged) return r;
       do yield false; while (rt.step_expansion_reload(slice()));
       yield false;
       r = JSON.parse(rt.commit_expansion_reload());
       if (!r.reentered) return r;
-      yield true;
-      rt.play_load_build_render_state();
+      do yield true; while (rt.play_load_step_render_state(SLICE_MS));
       yield true;
       let t0 = performance.now();
       for (const _ of this.envMeshSlices()) {
         if (performance.now() - t0 >= SLICE_MS) { yield true; t0 = performance.now(); }
       }
+      yield true;
       this._adopt(null, this.scene);
       this.resyncClock();
       return r;

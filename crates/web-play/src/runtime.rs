@@ -527,12 +527,16 @@ pub struct LegaiaRuntime {
     /// The next entry leaves its render state to a second call
     /// ([`LegaiaRuntime::play_load_split_entry`]).
     pub(crate) load_split_entry: bool,
+    /// The scene's render state is being built ([`Self::step_render_state`]).
+    pub(crate) occluder_build: Option<crate::play::OccluderBuild>,
     /// A new version of the running pack being prepared, and its warnings
     /// ([`LegaiaRuntime::stage_expansion_reload`]).
     pub(crate) staged_reload: Option<(
         legaia_engine_scene_host::expansion_preload::StagedReload,
         Vec<String>,
     )>,
+    /// The last pack read ([`crate::pack_read`]).
+    pub(crate) pack_read: crate::pack_read::PackRead,
     /// The native launch switches the page throws at runtime
     /// ([`crate::play_toggles`]), re-asserted on every scene entry.
     pub(crate) page_toggles: crate::play_toggles::PageToggles,
@@ -706,6 +710,8 @@ impl LegaiaRuntime {
             load_window: Default::default(),
             interrupted_script: None,
             load_split_entry: false,
+            occluder_build: None,
+            pack_read: Default::default(),
             staged_reload: None,
             page_toggles: Default::default(),
             screen_gate: Default::default(),
