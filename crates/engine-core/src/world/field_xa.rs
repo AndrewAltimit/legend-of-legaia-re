@@ -704,7 +704,7 @@ mod tests {
         use super::super::field_frame_cost::field_xa_loaded_frame_cost as loaded;
         use legaia_engine_battle_loop::frame_clock::frame_span;
         assert_eq!(w.field_xa_polled_cost(400), i32::from(loaded(400, true)));
-        assert_eq!(loaded(400, false), 1285);
+        assert_eq!(loaded(400, false), 1290);
         // Either clock's interrupts give the films' spans.
         for recompiler in [false, true] {
             assert_eq!(frame_span(loaded(440, recompiler), 4), 6);

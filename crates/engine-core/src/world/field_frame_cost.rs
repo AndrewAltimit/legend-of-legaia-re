@@ -5528,9 +5528,10 @@ struct SweepCounts {
 /// off the battle's recordings), so the frame's own work, the interrupts of
 /// the unloaded price taken out
 /// ([`super::field_frame_units::frame_interrupt_in_x100`]), stretches by what
-/// they leave. The kernel masks the CD while a handler runs, so each vblank
-/// the frame reaches adds its handler whole and unstretched, the first a
-/// `VSync` return short of `263` hblanks in.
+/// they leave. Each vblank the frame reaches adds its handler unstretched,
+/// less the pad exchange where it lands inside a poll
+/// ([`legaia_engine_battle_loop::grounded_cost::polled_blank_saving`]), the
+/// first a `VSync` return short of `263` hblanks in.
 ///
 /// Zeto's defeat, `juui1`'s vortex and `rugi`'s flight in hold `266` loaded
 /// frames of `1073` to `2672` hblanks whose measured time it reads within
@@ -5548,10 +5549,13 @@ pub fn field_xa_loaded_frame_cost(work: u16, recompiler: bool) -> u16 {
     let share = legaia_engine_battle_loop::grounded_cost::clip_poll_share_milli(recompiler);
     let total_x100 = i64::from(work) * 100;
     let own_x100 = (total_x100 - units::frame_interrupt_in_x100(total_x100, clock)).max(0);
+    let saving = legaia_engine_battle_loop::grounded_cost::polled_blank_saving(share);
+    let handler = units::vblank_interrupt_x100(clock)
+        - saving as i64 * 10_000 / units::CYCLES_PER_HBLANK_X100;
     let mut c = units::frame_interrupt_in_x100(0, clock) + own_x100 * 1000 / (1000 - share as i64);
     let mut blank = 263 * 100 - clock.vsync_return_offset_x100();
     while c >= blank {
-        c += units::vblank_interrupt_x100(clock);
+        c += handler;
         blank += 263 * 100;
     }
     ((c + 50) / 100).clamp(0, i64::from(u16::MAX)) as u16

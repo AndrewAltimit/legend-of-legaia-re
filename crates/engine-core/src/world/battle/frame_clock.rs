@@ -1144,6 +1144,11 @@ impl World {
         let parts = self.priced_parts();
         let party = u32::from(self.party.party_count);
         let (mut actors, mut living, mut drawn) = (0, 0, 0u32);
+        // The colour a seat's last draw tick left on its node is zero.
+        let node_dark = |i: usize| {
+            1u16.checked_shl(i as u32)
+                .is_some_and(|bit| self.battle.dark_nodes & bit != 0)
+        };
         for (i, a) in self.actors.iter().enumerate().filter(|(i, a)| {
             a.tmd_binding.is_some() && (a.battle_monster_id.is_some() || (*i as u32) < party)
         }) {
@@ -1153,12 +1158,22 @@ impl World {
             // A monster seat's tick leaves at its head on a zero node colour
             // (`FUN_80047430` `0x800474D4..0x800474E0`), a party seat's never.
             // The colour is the one the last draw tick left.
-            let dark = a.battle_monster_id.is_some()
-                && 1u16
-                    .checked_shl(i as u32)
-                    .is_some_and(|bit| self.battle.dark_nodes & bit != 0);
+            let dark = a.battle_monster_id.is_some() && node_dark(i);
             living += u32::from(shown || (a.battle.hp > 0 && !dark));
         }
+        let creature = self
+            .casting
+            .summon_actor_slot
+            .map(usize::from)
+            .filter(|&s| {
+                self.actors
+                    .get(s)
+                    .is_some_and(|a| a.active && a.tmd_binding.is_some())
+            })
+            .map_or([false; 2], |s| {
+                let shown = self.battle_body_drawn(s);
+                [shown || !node_dark(s), shown]
+            });
         // Parts already up on a fight's first priced pass were not born on it.
         let before = self.battle.parts_priced.unwrap_or(parts);
         let gw = gc::GroundedWorld {
@@ -1171,6 +1186,7 @@ impl World {
             party,
             living,
             drawn: drawn.min(7),
+            creature,
             parts: u32::from(parts),
             ticked: u32::from(before),
             // The grounded pricing's walk is noted a frame ahead of the births
@@ -5735,6 +5751,58 @@ mod tests {
         assert_eq!(living([0, 0]), 1, "the monster's node stays dark");
         assert_eq!(living([0b10, 0]), 1);
         assert_eq!(living([0, 0]), 2, "lit again");
+    }
+
+    /// A cast's creature ticks beside the seats, off the monsters' rule: its
+    /// tick runs hidden, and leaves once a draw tick wrote its node dark.
+    #[test]
+    fn a_casts_creature_ticks_with_the_seats() {
+        use legaia_engine_battle_loop::derived_cost::DerivedUnits;
+        use legaia_engine_battle_loop::grounded_cost::{GroundedCounts, TICK_PASS_CYCLES};
+        use legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 1;
+        w.toggles.battle_poly_frame_cost = true;
+        w.actors[0].active = true;
+        w.actors[0].tmd_binding = Some(0);
+        w.actors[0].battle.hp = 10;
+        let slot = 9;
+        let price = |w: &mut World, tinted_nodes: [u16; 2]| {
+            w.note_linked_polys(100);
+            w.note_derived_units(DerivedUnits {
+                grounded: GroundedCounts {
+                    tinted_nodes,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            w.push_frame_cost(None);
+            let (_, terms, gw) = w.battle.grounded_diag.expect("recorded");
+            (terms.ticks, gw.creature)
+        };
+        let (bare, none) = price(&mut w, [0, 0]);
+        assert_eq!(none, [false; 2]);
+        w.actors[slot].active = true;
+        w.actors[slot].tmd_binding = Some(0);
+        // A field actor left on the slot is no creature.
+        assert_eq!(price(&mut w, [0, 0]), (bare, [false; 2]));
+        w.seat_summon_actor(slot);
+        w.actors[slot].battle.render_flag = 0;
+        let t = TICK_PASS_CYCLES;
+        assert_eq!(
+            price(&mut w, [0, 0]),
+            (bare + u64::from(t.live + t.drawn), [true; 2])
+        );
+        w.actors[slot].battle.render_flag = RENDER_FLAG_HIDDEN;
+        w.actors[slot].battle.render_color = 0;
+        assert_eq!(
+            price(&mut w, [0, 1 << slot]),
+            (bare + u64::from(t.live), [true, false])
+        );
+        assert_eq!(price(&mut w, [0, 0]), (bare, [false; 2]));
+        w.seat_summon_actor(slot);
+        assert!(price(&mut w, [0, 0]).1[0], "a new creature's node is lit");
     }
 
     /// The grounded pricing takes the census's units in place of the fitted

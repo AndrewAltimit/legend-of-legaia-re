@@ -68,6 +68,8 @@ impl World {
         });
         self.casting.summon_actor_slot = Some(slot as u8);
         self.casting.summon_release_due = false;
+        // Its node is new and lit.
+        self.battle.dark_nodes &= !1u16.checked_shl(slot as u32).unwrap_or(0);
         let placed = self.casting.module_cam.creature;
         // A capture module has no stager: the arm that seats its creature
         // stood `placed` on the caster.

@@ -285,14 +285,22 @@ frame's own cycles by that share (`grounded_cost::polled_hblanks`, `CLIP_POLL_SH
 where the clip's read opens to where its `Pause` lands. It needs no ratio over a frame's work.
 
 Interrupt handlers are not stretched. The kernel runs a handler with the other interrupts masked, so
-the CD's answer waits until it returns and no poll takes time from it. Each vertical blank the frame
-reaches adds its handler where it lands, `252` hblanks in, `514`, then every `263`, with
-[the score's calc](#score-calc) of that blank. A full party's frame under a clip reaches ten or
-eleven. A frame that ends ahead of its first blank pays for none.
+the CD's answer waits until it returns and no poll takes time from it. A handler does cost less while
+the polls run, because it no longer has an exception to itself:
 
-The frame's DMA interrupts add their time once, at its start: on a `--cd-trace` recording of Maximum
-Blow they fall `1.3` to `31.5` hblanks in. A shout's read that opens part way into the frame
-therefore finds less of the work done, and more of it runs under the polls.
+- **DMA interrupts.** Each is served inside a poll's exception and leaves off the entry and return of
+  its own, `1838` and `273` cycles (`EXCEPTION_CYCLES`). Of `1312809` exceptions in the polled frames
+  of twenty-four recordings, none holds an interrupt without a poll. The frame's DMA interrupts all
+  land in its first `32` hblanks, so a shout's read that opens later pays for them whole.
+- **Vertical blanks.** A blank lands `252` hblanks in, at `514`, then every `263`, and adds its handler
+  with [the score's calc](#score-calc) of that blank. One that lands inside a poll's handler is served
+  by libetc's dispatcher before the poll returns. It takes no exception, and it is acknowledged before
+  the kernel looks at the pad driver's verifier again, so it runs no pad exchange either: `4.4` hblanks
+  on a quiet tick against `10.8`. The table takes the mean of the two cases by the polls' share
+  (`polled_blank_saving`), because the phase of the polls against the blanks is not known.
+
+A full party's frame under a clip reaches ten or eleven blanks. A frame that ends ahead of its first
+blank pays for none.
 
 The share depends on the PCSX-Redux core that made the recording. A film that needs a breakpoint runs
 on the interpreter: the party arts, the strikes, the party's strings and every `--cd-trace`. The
@@ -300,18 +308,19 @@ others run on the recompiler: the Seru casts, the summons, the items and most en
 
 | Core | Share | Read from |
 |---|---:|---|
-| Interpreter | `.688` | one poll's cycles, and the length of `415` traced frames polled from end to end (`16` hblanks rms) |
-| Recompiler | `.684` | the vsyncs that `55546` polled frames of `282` films span |
+| Interpreter | `.694` | one poll's cycles, and `19677` frames of ninety recordings polled from end to end (`.6939`) |
+| Recompiler | `.690` | the vsyncs that `55546` polled frames of `282` films span |
 
 - **Interpreter.** An answer is dispatched `4460` cycles behind its command, `1838` of them the
   exception's entry. The callback sends the next command `756` or `956` cycles in and returns after
-  `1480` or `1680`. A poll therefore comes round every `5316` cycles on average, on all five
-  recordings read. The untraced films agree: over `1488` polled frames of `77` films, `.689` puts as
-  many a vsync long as short.
-- **Recompiler.** It takes no breakpoint, so the share is read from the vsyncs each frame spans. `.684` puts as many
-  frames a vsync long as short. The kinds of film agree within `.002`: `.684` on the summons and on
-  the Seru casts, `.683` on the enemy casts and `.682` on the items. The seven enemy casts recorded
-  on the interpreter give `.689`, so the core decides the share and not the action. Which of the recompiler's own rules makes its polls cheaper is not traced.
+  `1480` or `1680`. A poll therefore comes round every `5320` cycles on average and holds `3692` of
+  them. The recordings' own means run from `.6927` to `.6947`, for any clip and any arm.
+- **Recompiler.** It takes no breakpoint, so the share is read from the vsyncs each frame spans. `.690`
+  puts as many frames a vsync long as short. The kinds of film agree within `.002`. The field's loaded
+  frames, whose own work is known, read the same: `324` and `344` hblanks of work last `1073..1077`
+  and `1142..1145` on the recordings, and `1075` and `1139` in the port.
+  The seven enemy casts recorded on the interpreter give the interpreter's share, so the core decides it
+  and not the action. Which of the recompiler's own rules makes its polls cheaper is not traced.
 
 The difference is worth `14` hblanks on a four-vsync frame, enough to move a pass over a vsync's edge.
 Fury Boost's frames in state `0x40` last five vsyncs on a trace and four on its film. The trace of
@@ -329,10 +338,16 @@ recompiler, half of the port's lengths are within `1%` of the recording's and th
 `2%`. Retail does not repeat itself exactly either. Two more recordings of Seru cast `0x8B` differ
 from its film by `1.9` vsyncs on average, and two of `0x9D` by `1.2`.
 
-What is left is the blanks' own spread. One that lands inside a poll's handler skips the kernel's
-pad exchange and lasts about `4` hblanks in place of `11.6`. A polled frame whose length stands
-within some `16` hblanks of a vsync's edge can therefore run a vsync longer or shorter than the
-table says. Grade `capture`.
+What is left is mostly the blanks' own spread. `53.05` pairs of polls fit in a vsync, so successive
+blanks land at nearly the same place in a poll and the two cases come in long runs. Over `2017` polled
+blanks of two recordings `39` in a hundred ran the pad exchange, where the share alone gives `31`. A
+polled frame whose length stands within some `16` hblanks of a vsync's edge can therefore run a vsync
+longer or shorter than the table says. Grade `capture`.
+
+The last arm of Gimard's cast in Gaza's second fight stands on such an edge. Its frames measure `2091`
+to `2134` hblanks and last eight or nine vsyncs, and the edge is at `2104`. The port prices them about
+`20` lower, because its work stands `3` to `4` hblanks under the interpreter's on `620` and the polls
+multiply that by `3.3`.
 
 A shout's read opens behind its commit's `"ME"` decode: the `CdlSetloc` goes out `17`, `20` or `27`
 hblanks into the pass by the party seat, plus the decode, and the clip's load opens `7` hblanks
@@ -465,6 +480,11 @@ with, not the state of its hide. In Swordie's states (`summon-frame-states/s88`)
 the hidden monster, its node still reads `0x7F7F7F` and its tick runs in full; in Nova's (`s8B`)
 the word is zero and the tick leaves. The port latches the word per body as
 `BattleState::dark_nodes`.
+
+A cast's creature sits in seat `7` and ticks by the monsters' rule, since the head exempts only seats
+under `3` (`0x80047484`). It is in the tick pass and not in the separation driver, whose loop stops at
+seat `6` (`0x800510F0`): `3300` cycles a frame, `3790` drawn (`GroundedWorld::creature`). In arm `6` of
+Gimard's cast the pass costs `27215` cycles with three party seats and the creature ticking.
 
 The rule holds inside the casts that hide every monster. RAM states of four films were read on the
 interpreter: Jou against three monsters twice, Drake against two, and Neo Windhash. A monster's colour (the
