@@ -55,9 +55,9 @@ impl World {
     /// outlive an ordinary battle.
     ///
     /// The word is written to the record's `+0x12E` as each party tick of
-    /// that frame copies it (`FUN_80047430`, `0x80048040`): the field HUD and
-    /// the menus read it there. An arena leg's statuses also stay in the
-    /// tracker, which is where the next battle reads them from.
+    /// that frame copies it (`FUN_80047430`, `0x80048040`): the field HUD
+    /// reads it there. An arena leg's statuses also stay in the tracker,
+    /// where the menus and the next battle read them.
     fn battle_exit_party_reset(&mut self) {
         let word = self.special_battle_word();
         let n = usize::from(self.party.party_count).min(self.actors.len());
@@ -70,17 +70,8 @@ impl World {
             if status == 0 {
                 self.battle.status_effects.drop_slot(member as u8);
             }
-            let word = self.battle.status_effects.display_flags(member as u8);
             let slot = self.party_roster_slot(member);
-            if let Some(w) = self
-                .party
-                .roster
-                .members
-                .get_mut(slot)
-                .and_then(|r| r.raw.get_mut(0x12E..0x130))
-            {
-                w.copy_from_slice(&word.to_le_bytes());
-            }
+            self.store_record_status(member as u8, slot);
             let b = &mut self.actors[member].battle;
             if hp != b.hp {
                 b.hp = hp;
