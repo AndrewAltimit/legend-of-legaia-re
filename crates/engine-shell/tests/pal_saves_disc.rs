@@ -263,8 +263,23 @@ fn continue_and_save_over(disc: &Path, dir: &Path, want: &Carried, what: &str) {
     Carried::live(&mut w).assert_same(&again, what);
 }
 
+/// The windows of one leg are held by value and take more stack than a test thread's 2 MiB, so
+/// it runs on one of the main thread's size.
+const STACK: usize = 8 << 20;
+
 /// Save on `first`, continue on `then`.
 fn leg(first: &Path, then: &Path, tag: &str) {
+    std::thread::scope(|s| {
+        std::thread::Builder::new()
+            .stack_size(STACK)
+            .spawn_scoped(s, || play_leg(first, then, tag))
+            .expect("a thread for the leg")
+            .join()
+            .unwrap_or_else(|e| std::panic::resume_unwind(e));
+    });
+}
+
+fn play_leg(first: &Path, then: &Path, tag: &str) {
     let dir = scratch_dir(tag);
     let mut w = a_game(first, &dir);
     let saved = save(&mut w, &dir);
@@ -275,7 +290,6 @@ fn leg(first: &Path, then: &Path, tag: &str) {
     let (sf, resume) = mounted(&dir).save_numbered(0).expect("the save reads");
     Carried::of(&sf, &resume.scene).assert_same(&saved, "the card");
     continue_and_save_over(then, &dir, &saved, tag);
-    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

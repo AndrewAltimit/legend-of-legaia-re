@@ -1463,6 +1463,14 @@ mod tests {
         }
         let dir = std::env::temp_dir().join(format!("legaia-staged-edits-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        // Goes with the test, also with one that fails.
+        struct Scratch(std::path::PathBuf);
+        impl Drop for Scratch {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+        let _scratch = Scratch(dir.clone());
         let rounds: usize = std::env::var("LEGAIA_DIAG_STAGED_ROUNDS")
             .ok()
             .and_then(|r| r.parse().ok())
@@ -1560,7 +1568,6 @@ mod tests {
                 );
             }
         }
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Disc-gated, ignored (a measurement): each Isles map's entry cost on
