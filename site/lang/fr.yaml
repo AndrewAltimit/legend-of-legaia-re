@@ -24685,7 +24685,7 @@ sections:
     translation: 'On dirait qu''il souffre.'
     budget: 27
   - key: 'man:166:0xede'
-    translation: 'Semble douleur.'
+    translation: 'Blargh mahar gibrum...'
     budget: 24
   - key: 'man:166:0xef9'
     translation: 'Un humain possede par Seru!'
@@ -24712,7 +24712,7 @@ sections:
     translation: 'On dirait qu''il souffre.'
     budget: 27
   - key: 'man:166:0x1049'
-    translation: 'Semble douleur.'
+    translation: 'Blargh mahar gibrum...'
     budget: 24
   - key: 'man:166:0x1064'
     translation: 'Un humain possede par Seru!'
@@ -68470,7 +68470,7 @@ sections:
     translation: 'Si je meurs, il meurt...'
     budget: 26
   - key: 'man:706:0x540c'
-    translation: 'le Generateur meurt...'
+    translation: 'Cort: Argh... Aaaaah!'
     budget: 25
   - key: 'man:706:0x556a'
     translation: '{c1:01}: Non!'

@@ -54,6 +54,117 @@ fn load_disc() -> Option<Vec<u8>> {
     p.is_file().then(|| std::fs::read(&p).ok()).flatten()
 }
 
+/// The speaker a dialog line opens with: a single capitalised word or a party
+/// name token (with the box colour tokens before it) followed by a colon.
+fn speaker(line: &str) -> Option<String> {
+    let (head, _) = line.split_once(": ").or_else(|| line.split_once(':'))?;
+    let mut rest = head.trim_end();
+    let mut tokens = String::new();
+    while let Some(end) = rest.strip_prefix('{').and_then(|r| r.find('}')) {
+        tokens.push_str(&rest[..end + 2]);
+        rest = rest[end + 2..].trim_start();
+    }
+    let word = rest.starts_with(|c: char| c.is_ascii_uppercase())
+        && rest.len() > 1
+        && rest[1..].chars().all(|c| c.is_ascii_lowercase());
+    match (tokens.is_empty(), rest.is_empty()) {
+        (true, _) if word => Some(rest.to_string()),
+        (false, true) => Some(tokens),
+        _ => None,
+    }
+}
+
+/// The dialog lines of a pack by key.
+fn dialog(pack: &LanguagePack) -> std::collections::BTreeMap<&str, &str> {
+    let lines = pack
+        .sections
+        .scene_dialog
+        .iter()
+        .chain(&pack.sections.inline_text);
+    lines
+        .map(|e| (e.key.as_str(), e.translation.as_str()))
+        .collect()
+}
+
+/// Share of the lines where either pack opens with a speaker known to both,
+/// and the other does not open with the same one.
+fn speaker_mismatch(a: &LanguagePack, b: &LanguagePack) -> (usize, usize) {
+    let (a, b) = (dialog(a), dialog(b));
+    let of = |d: &std::collections::BTreeMap<&str, &str>| -> std::collections::BTreeSet<String> {
+        d.values().filter_map(|t| speaker(t)).collect()
+    };
+    let both: std::collections::BTreeSet<String> = of(&a).intersection(&of(&b)).cloned().collect();
+    let (mut wrong, mut total) = (0, 0);
+    for (key, line) in &b {
+        let Some(other) = a.get(key) else { continue };
+        let (x, y) = (speaker(other), speaker(line));
+        if [&x, &y]
+            .iter()
+            .any(|s| s.as_ref().is_some_and(|s| both.contains(s)))
+        {
+            total += 1;
+            wrong += usize::from(x != y);
+        }
+    }
+    (wrong, total)
+}
+
+#[test]
+fn speaker_reads_names_and_party_tokens() {
+    assert_eq!(speaker("Abc: d").as_deref(), Some("Abc"));
+    assert_eq!(speaker("{c1:01}: d").as_deref(), Some("{c1:01}"));
+    assert_eq!(
+        speaker("{cf:09}{c7:00}{cf:07}: d").as_deref(),
+        Some("{cf:09}{c7:00}{cf:07}")
+    );
+    assert_eq!(speaker("two words: d"), None);
+    assert_eq!(speaker("no speaker"), None);
+}
+
+/// Each line sits on its own row. A batch of lines that slid by one or more
+/// rows still parses, encodes and fits, and shows one text box's words in
+/// another; what gives it away is the speaker, whose name every language
+/// keeps. The French pack is the reference.
+#[test]
+fn shipped_dialog_lines_sit_on_their_own_rows() {
+    let packs = shipped_packs();
+    let (_, reference) = packs
+        .iter()
+        .find(|(n, _)| n == "fr")
+        .expect("the French pack ships");
+    for (name, pack) in packs.iter().filter(|(n, _)| n != "fr") {
+        // The Polish pack still has slipped batches.
+        let limit = if name == "pl" { 18 } else { 8 };
+        let (wrong, total) = speaker_mismatch(reference, pack);
+        assert!(total > 2000, "{name}.yaml: only {total} speaker lines");
+        assert!(
+            wrong * 100 <= total * limit,
+            "{name}.yaml: {wrong} of {total} speaker lines are on another line's row"
+        );
+    }
+}
+
+/// A line the translation tool gave up on belongs out of the pack, so the
+/// original shows.
+#[test]
+fn shipped_packs_hold_no_tool_placeholders() {
+    for (name, pack) in shipped_packs() {
+        for (section, entries) in pack.sections.iter() {
+            for e in entries {
+                let t = e.translation.to_ascii_lowercase();
+                assert!(
+                    !["(continued)", "[untranslated]", "(fragment"]
+                        .iter()
+                        .any(|p| t.contains(p)),
+                    "{name}.yaml [{section}] {}: placeholder {:?}",
+                    e.key,
+                    e.translation
+                );
+            }
+        }
+    }
+}
+
 /// A shipped pack is a `key -> our text` lookup table and nothing else: no
 /// `source:`, no `context:`. Both fields quote the game's own script, so their
 /// presence in a committed file is a licensing bug, not a style one.
