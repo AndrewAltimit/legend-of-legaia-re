@@ -215,7 +215,9 @@ pub const SPU_DMA_WORD_CYCLES: u32 = 48;
 /// neighbours' work off: a voice bank of `4864` words holds `110` hblanks,
 /// side-band bank `2018`'s `18336` about `410`, track `2052`'s `30032` about
 /// `670` (a frame of `1034` between frames of `290`). No console has been
-/// timed, so nothing charges it there.
+/// timed: a field install is charged this on Mednafen's timing alone, while a
+/// battle's end waits its banks out at the same rate on a console's too
+/// (`console_cost::spu_bank_transfer_cycles`).
 ///
 /// REF: FUN_8002630C, FUN_80069390
 pub fn mednafen_transfer_cycles(stream: &[u8]) -> u32 {
@@ -379,8 +381,6 @@ pub fn install_chunks<H: InstallHost>(
 mod tests {
     use super::*;
 
-    /// The install's price is its copies at `14` cycles a byte, the VAB open
-    /// and the SEQ open, over the chunks the walk steps.
     #[test]
     fn mednafen_waits_for_the_body_and_not_for_the_copies() {
         let mut stream = Vec::new();
@@ -392,6 +392,8 @@ mod tests {
         assert_eq!(mednafen_transfer_cycles(&stream), 18_336 * 48);
     }
 
+    /// The install's price is its copies at `14` cycles a byte, the VAB open
+    /// and the SEQ open, over the chunks the walk steps.
     #[test]
     fn the_install_price_follows_the_copied_bytes() {
         let chunk = |kind: u32, body: &[u8]| -> Vec<u8> {

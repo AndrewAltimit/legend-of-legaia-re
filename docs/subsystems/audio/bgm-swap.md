@@ -215,8 +215,10 @@ The poller's side-band bank and a script's track are read from their own places 
 The install waits for the SPU transfer of the bank's sample body. On Mednafen that transfer runs at
 `48` cycles a word, read off the install frames of a `4864`-word voice bank, bank `2018` and track
 `2052` (`chunk_install::mednafen_transfer_cycles`), so the frame that installs track `2052` costs
-about `670` hblanks more than its decode. The port charges it under Mednafen's timing only. No console
-has been timed, and PCSX-Redux's transfer is part of its own install price. Grade `capture`.
+about `670` hblanks more than its decode. The port charges a field install under Mednafen's timing only.
+No console has been timed. The two banks of a battle's end are charged the same rate on a console's
+timing too ([their passes](../battle-stage-camera/frame-cost-console.md#passes-of-a-battles-end)).
+PCSX-Redux's transfer is part of its own install price. Grade `capture`.
 
 ### Port of the swap
 

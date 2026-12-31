@@ -304,7 +304,8 @@ Noa's clip and `108.3` for the reward bank's `19344`. Mednafen's frame that inst
 the difference. The port charges it on this clock (`console_cost::spu_bank_transfer_cycles`), off each
 bank's own size table. The author's note beside the constant puts the machine's average nearer `69`
 cycles, so a console's wait may be longer; none has been timed. PCSX-Redux ends the transfer inside the
-call and pays nothing. A field install waits the same way ([its rate](../audio/bgm-swap.md#a-seeking-drive)).
+call and pays nothing. A field install waits at the same rate ([its rate](../audio/bgm-swap.md#a-seeking-drive)), which the
+port charges on Mednafen's timing only, not on a console's.
 
 The transfer moves the fight's step. On `noa_levelup_fight_pre` it puts the install at `0x1FF` or over,
 so the ring holds step `3` from there on retail and on the port, and the battle leaves for the map

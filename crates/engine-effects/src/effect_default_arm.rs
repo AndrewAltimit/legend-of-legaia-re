@@ -2059,8 +2059,6 @@ mod tests {
         }
     }
 
-    /// `kor5` `P2[5]`'s portal rings: a 32-column ring writes 32 packets,
-    /// and the same ring under a texture mode 128 (each quad split four ways).
     /// A halfword or word store is its bytes' stores, past the buffer's ends too.
     #[test]
     fn a_wide_store_is_its_bytes() {
@@ -2099,6 +2097,8 @@ mod tests {
         }
     }
 
+    /// `kor5` `P2[5]`'s portal rings: a 32-column ring writes 32 packets,
+    /// and the same ring under a texture mode 128 (each quad split four ways).
     #[test]
     fn a_ring_writes_a_packet_a_column_and_four_textured() {
         let mut s = ActorState {
