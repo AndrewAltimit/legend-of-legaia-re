@@ -247,7 +247,7 @@ pub struct FieldCostTable {
     /// library a move-VM part's record names (`record[+0] - 5`).
     pub part_meshes: Vec<MeshCost>,
     /// The same meshes as their leaves walk them.
-    pub part_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
+    pub part_geoms: Vec<std::sync::Arc<super::field_deco_outcomes::DecoGeom>>,
     /// The decoration and placed draws' pack meshes as their leaves walk
     /// them, one per distinct mesh ([`CostCell::geom`], [`CostPlaced::geom`]).
     pub decoration_geoms: Vec<std::sync::Arc<super::field_deco_outcomes::DecoGeom>>,

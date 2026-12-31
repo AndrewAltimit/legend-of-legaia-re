@@ -326,7 +326,7 @@ impl SceneHost {
     /// Entries that fail to read are skipped rather than aborting the install -
     /// a cast whose module is missing simply stages no records, which is the
     /// disc-free behaviour. `see docs/subsystems/cast-module.md`.
-    pub(super) fn ensure_cast_effect_pool(&mut self) {
+    pub(crate) fn ensure_cast_effect_pool(&mut self) {
         use legaia_overlay_images::cast_effect_pool::{
             CAST_MODULE_PROT_FIRST, CAST_MODULE_PROT_LAST, CastEffectPool,
         };

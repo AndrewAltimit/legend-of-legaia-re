@@ -151,7 +151,17 @@ impl SceneHost {
             return false;
         };
         let index = self.index.clone();
-        self.expansion_preload.step_map(&index, &pack, map_id)
+        if self.expansion_preload.step_map(&index, &pack, map_id) {
+            return true;
+        }
+        // The first entry with pack monsters reads the casts' effects, which
+        // nothing drops again: a step of their own.
+        let due =
+            !self.cast_effect_pool_loaded && !self.world.expansion_base_monster_ids().is_empty();
+        if due {
+            self.ensure_cast_effect_pool();
+        }
+        due
     }
 
     /// The id of the pack map the player is in, if any.

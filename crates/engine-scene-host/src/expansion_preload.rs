@@ -32,8 +32,8 @@ use legaia_engine_scene::expansion_map::detail::{
 };
 use legaia_engine_scene::expansion_map::warm::WarmJob;
 use legaia_engine_scene::expansion_map::{
-    BaseInputs, SceneOverride, base_scenery, build_field_image, fill_borrowed_npc_clips, floor_lut,
-    mesh_rest_shape, prop_records_at, prop_scales_at, resolve_map_npcs,
+    BaseInputs, FieldImage, FieldImageJob, SceneOverride, base_scenery, fill_borrowed_npc_clips,
+    floor_lut, mesh_rest_shape, prop_records_at, prop_scales_at, resolve_map_npcs,
 };
 use legaia_engine_scene::scene::{ProtIndex, Scene};
 use legaia_engine_scene::scene_resources::SceneResources;
@@ -137,11 +137,13 @@ fn warm_job(index: &ProtIndex, map: &PreparedMap) -> Option<MapWarmJob> {
     let mut scene = Scene::load(index, &map.base_name).ok()?;
     scene.overrides = Some(map.overrides.clone());
     let res = (**map.build.as_ref()?).clone();
+    // The cost table walks the pack's meshes too, drawn or not.
+    let mut geoms = legaia_engine_scene::field_env::env_pack_tmd_indices(&scene, &res);
     let job = WarmJob::new(index, &scene, res);
-    Some(MapWarmJob {
-        geoms: job.meshes(),
-        job,
-    })
+    geoms.extend(job.meshes());
+    geoms.sort_unstable();
+    geoms.dedup();
+    Some(MapWarmJob { geoms, job })
 }
 
 /// Bytes of mesh a step of [`MapWarmJob::step`] walks for the cost table.
@@ -198,7 +200,7 @@ pub struct PrepareJob {
 }
 
 /// Vertices and quads of the ground painted a step.
-const GROUND_A_STEP: usize = 8192;
+const GROUND_A_STEP: usize = 4096;
 
 enum Phase {
     /// The base scene's field layer, and the mesh library begun.
@@ -209,8 +211,10 @@ enum Phase {
     Meshes(Box<(LibraryDone, LibraryJob)>),
     /// The terrain's tile meshes, a run of tiles a step.
     Tiles(Box<LibraryDone>),
-    /// The field image and the materials.
-    Image(Box<LibraryDone>),
+    /// The field image, a part a step.
+    Image(Box<ImageWork>),
+    /// The materials, and what the image is worth saying about.
+    Notes(Box<(ImageWork, FieldImage)>),
     /// NPCs and scenery.
     Npcs(Box<ImageDone>),
     /// The resource build over the finished override.
@@ -229,12 +233,22 @@ struct LibraryDone {
     library: Option<MeshLibrary>,
 }
 
+/// The image being built.
+struct ImageWork {
+    l: LibraryDone,
+    /// The map with each item resting `on` another stood on its measured top:
+    /// what it is built and run from.
+    def: MapDef,
+    unresolved: Vec<legaia_expansion_format::map_rest::OnProblem>,
+    job: FieldImageJob,
+}
+
 struct ImageDone {
     grid: TileGrid,
     base_name: String,
     base_lut: Option<[i16; legaia_expansion_format::map::FLOOR_TIERS]>,
     geometry: Option<(u32, usize)>,
-    image: legaia_engine_scene::expansion_map::FieldImage,
+    image: FieldImage,
     library: Option<MeshLibrary>,
     live_def: MapDef,
     notes: Vec<(log::Level, String)>,
@@ -300,10 +314,14 @@ impl PrepareJob {
                 {
                     Phase::Tiles(l)
                 } else {
-                    Phase::Image(l)
+                    Phase::Image(Box::new(ImageWork::new(def, *l)))
                 }
             }
-            Phase::Image(l) => Phase::Npcs(Box::new(image_phase(def, &map_id, *l)?)),
+            Phase::Image(mut w) => match w.step(&map_id)? {
+                Some(image) => Phase::Notes(Box::new((*w, image))),
+                None => Phase::Image(w),
+            },
+            Phase::Notes(n) => Phase::Npcs(Box::new(notes_phase(&map_id, n.0, n.1))),
             Phase::Npcs(i) => Phase::Build(Box::new(npc_phase(index, def, &map_id, *i)?)),
             Phase::Build(mut p) => {
                 let mut scene = Scene::load(index, &p.base_name)?;
@@ -363,28 +381,48 @@ fn library_phase(
     Ok((done, job))
 }
 
-fn image_phase(def: &MapDef, map_id: &str, l: LibraryDone) -> Result<ImageDone> {
-    // Items resting `on` another stand on its measured top; the map is
-    // built and run from the resolved placement.
-    let shapes = |m: &legaia_expansion_format::map::PropMesh, r: [f32; 3], s: f32| {
-        l.library
-            .as_ref()
-            .and_then(|lib| mesh_rest_shape(lib, m, r, s))
-    };
-    let (rested, unresolved) = legaia_expansion_format::map_rest::rest_on(def, &shapes);
-    let def = &rested;
-    let image = build_field_image(
-        def,
-        &l.grid,
-        BaseInputs {
+/// How the library measures a mesh for what rests on it.
+fn rest_shape(
+    lib: Option<&MeshLibrary>,
+    m: &legaia_expansion_format::map::PropMesh,
+    r: [f32; 3],
+    s: f32,
+) -> Option<legaia_expansion_format::map_rest::Shape> {
+    lib.and_then(|lib| mesh_rest_shape(lib, m, r, s))
+}
+
+impl ImageWork {
+    fn new(def: &MapDef, l: LibraryDone) -> Self {
+        let lib = l.library.as_ref();
+        let (def, unresolved) =
+            legaia_expansion_format::map_rest::rest_on(def, &|m, r, s| rest_shape(lib, m, r, s));
+        Self {
+            l,
+            def,
+            unresolved,
+            job: FieldImageJob::default(),
+        }
+    }
+
+    fn step(&mut self, map_id: &str) -> Result<Option<FieldImage>> {
+        let l = &self.l;
+        let base = BaseInputs {
             base_map: l.base_map.as_deref(),
             geometry_entry: l.geometry_entry,
             geometry_len: l.geometry.map(|(_, n)| n),
             library: l.library.as_ref(),
-        },
-    )
-    .with_context(|| format!("map '{map_id}' field image"))?;
-    drop(l.base);
+        };
+        (self.job.step(&self.def, &l.grid, base))
+            .with_context(|| format!("map '{map_id}' field image"))
+    }
+}
+
+fn notes_phase(map_id: &str, w: ImageWork, image: FieldImage) -> ImageDone {
+    let ImageWork {
+        l, def, unresolved, ..
+    } = w;
+    let def = &def;
+    let lib = l.library.as_ref();
     let mut notes = Vec::new();
     for p in &unresolved {
         notes.push((
@@ -393,7 +431,9 @@ fn image_phase(def: &MapDef, map_id: &str, l: LibraryDone) -> Result<ImageDone> 
         ));
     }
     // What rests on nothing, measured off the meshes themselves.
-    for issue in legaia_expansion_format::map_rest::rest_issues(def, &shapes) {
+    for issue in
+        legaia_expansion_format::map_rest::rest_issues(def, &|m, r, s| rest_shape(lib, m, r, s))
+    {
         notes.push((
             log::Level::Warn,
             format!("expansion: map '{map_id}': rest: {issue}"),
@@ -402,7 +442,7 @@ fn image_phase(def: &MapDef, map_id: &str, l: LibraryDone) -> Result<ImageDone> 
     // Materials naming another scene's VRAM point at the copies the
     // library made; the map runtime animates the resolved list.
     let mut live_def = def.clone();
-    if let Some(lib) = l.library.as_ref() {
+    if let Some(lib) = lib {
         for p in resolve_materials(&mut live_def, lib, &l.base_name) {
             notes.push((log::Level::Warn, format!("expansion: map '{map_id}': {p}")));
         }
@@ -443,7 +483,7 @@ fn image_phase(def: &MapDef, map_id: &str, l: LibraryDone) -> Result<ImageDone> 
             ),
         ));
     }
-    Ok(ImageDone {
+    ImageDone {
         grid: l.grid,
         base_name: l.base_name,
         base_lut: l.base_lut,
@@ -452,7 +492,7 @@ fn image_phase(def: &MapDef, map_id: &str, l: LibraryDone) -> Result<ImageDone> 
         library: l.library,
         live_def,
         notes,
-    })
+    }
 }
 
 fn npc_phase(index: &ProtIndex, def: &MapDef, map_id: &str, i: ImageDone) -> Result<PreparedMap> {

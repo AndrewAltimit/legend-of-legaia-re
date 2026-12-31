@@ -1921,9 +1921,7 @@ pub fn field_cost_table(
             .into_iter()
             .map(|ti| {
                 res.tmds.get(ti).map_or_else(Default::default, |t| {
-                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd(
-                        &t.tmd, &t.raw,
-                    )
+                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::shared(&t.tmd, &t.raw)
                 })
             })
             .collect(),
