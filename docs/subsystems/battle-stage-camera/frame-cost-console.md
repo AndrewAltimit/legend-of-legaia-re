@@ -256,6 +256,16 @@ high. The toggle stays off because it lowers the one cast's `cast_corr` score:
 its prices are the nearer ones a pass at a time, and a few hblanks short on the frames at the
 step-`4` rung ([measurements](frame-cost-case-notes.md#console-twin-on-the-rage-string)). Grade `capture`.
 
+A full party's quiet passes show the same level. On `noa_levelup_fight_pre` (Mednafen) the three
+passes of state `0x0A` read `455` to `464` hblanks of CPU in retail, `457` to `460` on the twin and
+`478` to `481` on the fitted price. The seed pass behind them carries `43` hblanks more on both
+sides. Retail reads `500`, the twin `506`, and the fitted price `541`: it crosses the second
+vertical blank, so that entry holds step `3` for sixteen passes where retail stays at `2`. The
+fifty-four played battle films score the same on either pricing.
+
+On those quiet passes the entry is the GPU's wait, not the CPU's: `466` to `468` in retail and `482`
+on the port, whichever pricing runs. The cause of that difference is not known.
+
 <a id="the-me-reader-on-the-consoles-clock"></a>
 ## Keyframe decoder on the console clock
 
