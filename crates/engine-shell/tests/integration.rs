@@ -58,6 +58,7 @@ mod occlusion_fade_sweep_disc;
 mod ocean_anim_real;
 mod opening_hand_on_head;
 mod pack_map_host_vram;
+mod pal_retail_card_disc;
 mod pal_saves_disc;
 mod pause_blip_timing_host_parity;
 mod pause_learned_content_ladder;

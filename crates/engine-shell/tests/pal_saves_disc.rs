@@ -60,7 +60,7 @@ fn discs() -> Option<Discs> {
 
 /// What a save has to bring back.
 #[derive(Debug, PartialEq)]
-struct Carried {
+pub(crate) struct Carried {
     scene: String,
     party: Vec<Vec<u8>>,
     active: Vec<u8>,
@@ -83,7 +83,7 @@ fn by_loading(i: usize) -> u8 {
 }
 
 impl Carried {
-    fn of(sf: &SaveFile, scene: &str) -> Self {
+    pub(crate) fn of(sf: &SaveFile, scene: &str) -> Self {
         Self {
             scene: scene.to_string(),
             party: sf.party.members.iter().map(|m| m.raw.to_vec()).collect(),
@@ -95,14 +95,14 @@ impl Carried {
         }
     }
 
-    fn live(w: &mut HeadlessPlayWindow) -> Self {
+    pub(crate) fn live(w: &mut HeadlessPlayWindow) -> Self {
         let world = &mut w.session_mut().host.world;
         let sf = world.save_full();
         Self::of(&sf, &world.active_scene_label)
     }
 
     /// Field by field, so a failure names the field and not its bytes.
-    fn assert_same(&self, want: &Self, what: &str) {
+    pub(crate) fn assert_same(&self, want: &Self, what: &str) {
         assert_eq!(self.scene, want.scene, "{what}: scene");
         assert_eq!(self.active, want.active, "{what}: party members");
         assert!(self.names == want.names, "{what}: names");
@@ -112,7 +112,13 @@ impl Carried {
             assert_eq!(off, None, "{what}: record {i} differs");
         }
         assert_eq!(self.gold, want.gold, "{what}: gold");
-        assert_eq!(self.items, want.items, "{what}: items");
+        // The world keeps its bag by id, the block in the order it was filled.
+        let sorted = |items: &[(u8, u8)]| {
+            let mut items = items.to_vec();
+            items.sort_unstable();
+            items
+        };
+        assert_eq!(sorted(&self.items), sorted(&want.items), "{what}: items");
         let flag = self
             .story_flags
             .iter()

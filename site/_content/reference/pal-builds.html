@@ -274,12 +274,13 @@
   <h2>Memory-card saves</h2>
   <p>A European save differs from a USA one in two places: the file name (<code>BESCES-0194x</code>) and the play clock, which counts fifty a second. The title text, the icon and every other field are the same (<a href="../subsystems/save-screen-internals.html#file-names-by-release">file names by release</a>).</p>
   <p>The engine writes a save as the disc in use would. It lists the saves of every release on every disc, where a console lists only its own and one other. A USA save therefore continues on a European disc, and the reverse.</p>
+  <p>The port's saves are compared with cards the French, German, Italian and Spanish games wrote (<code>pal_retail_card_disc.rs</code>). From the same state the port writes the same directory frame and the same block, except for the play clock and unused bytes after the terminator of the place's name. The European games load a card the port wrote, and their own card after an edit in the <a href="../tooling/save-editor.html">save editor</a>.</p>
 </section>
 
 <section class="doc-section" id="what-remains" data-doc="open-work">
   <h2>Open work</h2>
   <ul class="bullets">
-    <li><strong>Comparison with retail PAL</strong> covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop, save or later scene was recorded on any disc; the save block is read from the disassembly.</li>
+    <li><strong>Comparison with retail PAL</strong> covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop or later scene was recorded on any disc.</li>
     <li><strong>The AP gauge's fill</strong> on a PAL disc scales to the shorter trough; the PAL fill routine is not traced.</li>
     <li><strong>The x-tab's typing pace.</strong> The pen escape types as two units of the typewriter, and its place is not compared with a retail recording.</li>
     <li><strong>Battle frames and labels.</strong> Only the Spanish battle was compared with a retail one. The Italian round prompt's <code>Esegui</code> is the disc's own word for the USA <code>Run</code> chip (its options screen calls the Field Move <code>Run</code> that too).</li>

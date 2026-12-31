@@ -312,9 +312,16 @@ A European save differs from a USA one in two places: the file name (`BESCES-019
 
 `crates/engine-shell/tests/pal_saves_disc.rs` saves through the pause menu, continues from the title in a new session and compares the scene, the party's records and names, gold, items and story flags. It does so on the disc itself, from a USA card on the PAL disc, and from the PAL disc's card on USA, and saves over the file at the end of each. Set `LEGAIA_PAL_DISC_BIN` to one of the four images.
 
+`crates/engine-shell/tests/pal_retail_card_disc.rs` compares the port with cards the four games wrote. Each was made in PCSX-Redux on pad input alone: the disc's own Continue loaded a USA save refiled under the disc's file name, and the save point the party stood at wrote a new save. The port repeats the steps and writes the same directory frame and the same block, byte for byte, with two exceptions:
+
+- The play clock's two words, because the two runs lasted a different number of frames.
+- The bytes after the terminator of the place's name. The game copies `0x24` bytes from the scene file, including whatever follows the name; the port writes zeros there. Nothing reads them.
+
+A card written by the port, and a game's card edited in the [save editor](https://andrewaltimit.github.io/legend-of-legaia-re/tooling/save-editor.html), both load on the European disc and are saved again by it. The cards are not in the repository: the test looks for `cards/european/SCES-0194x.mcr` in the save library and skips without them.
+
 ## Open work
 
-- **Comparison with retail PAL** covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop, save or later scene was recorded on any disc; the save block is read from the disassembly.
+- **Comparison with retail PAL** covers the Spanish and German discs from boot to the first pause menu, the French and Italian openings, and one Spanish battle. No shop or later scene was recorded on any disc.
 - **The AP gauge's fill** on a PAL disc scales to the shorter trough by the NTSC-U insets, on the status screen and the battle plate alike; the PAL fill routine is not traced.
 - **The x-tab's typing pace.** The pen escape (above) types as two units of the typewriter; the PAL glyph count's rule for it is not traced. Its drawn place is not compared with a retail recording.
 - **Battle chrome.** Only the Spanish battle was set beside a retail one. The Italian round prompt's second chip reads `Esegui` because the disc does: the Italian executable's chip pool holds `Auto`, `Comando`, `Tutti`, `PM`, `Attacca`, `Oggetto`, `Esegui`, `Inizia` in the slots where the NTSC-U one holds `Auto`, `Command`, `All`, `MP`, `Attack`, `Item`, `Run`, `Begin`, and its options screen renders the Field Move `Run` as `Esegui` too; the escape the confirm names is the battle overlay's `Fuggi`, as the Spanish one's is `Escapar`.
