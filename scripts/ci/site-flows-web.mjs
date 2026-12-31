@@ -24,7 +24,9 @@ const arg = (name, or) => { const i = process.argv.indexOf(name); return i < 0 ?
 const site = path.resolve(arg('--site', path.join(REPO, 'site')));
 const shots = arg('--shots', '');
 const only = arg('--only', '').split(',').filter(Boolean);
-const AT_ONCE = 3, WAIT_MS = 60000;
+/* A long wait: the flows ask what happened, not how fast, and a computer busy with other gates
+ * has needed over a minute for one step. */
+const AT_ONCE = 3, WAIT_MS = 180000;
 const DISC = process.env.LEGAIA_DISC_BIN;
 
 if (!DISC) { console.log('site flows: [skip] LEGAIA_DISC_BIN unset'); process.exit(0); }
@@ -626,13 +628,18 @@ const FLOWS = {
       /* The pack turned off during one: the scene behind it plays on, on through the door the
        * player was walking into, and with its music. */
       await page.keyboard.down('ArrowUp');
-      let z = 0;
-      await until('the door out of the village', async () => { const was = z; z = (await game(page)).z; return z > 5850 && z === was; });
-      await page.keyboard.up('ArrowUp');
-      await page.evaluate(() => {
+      /* In the doorway the player stands still while the ticks go on. The page looks for itself and
+       * presses in the same frame: the fade is short, and seen from here a slow frame stands still too. */
+      await page.waitForFunction(() => {
+        const s = JSON.parse(window.__playRuntime.state_json()), at = s.player ? s.player.z : 0;
+        const was = window.__door || { z: null, since: 0 };
+        window.__door = at === was.z ? was : { z: at, since: s.ticks };
+        if (at <= 5850 || s.ticks - window.__door.since < 4) return false;
         document.querySelector('#play-scene-list [data-pack-map="isles_village"]').click();
         document.getElementById('expansion-unload').click();
-      });
+        return true;
+      }, null, { polling: 'raf', timeout: WAIT_MS });
+      await page.keyboard.up('ArrowUp');
       await until('the scene past the door', async () => { const s = await state(); return s.scene === 'map01' && s.sounding; });
       must((await state()).map === '' && (await entries()).at(-1).end === 'left', 'the map of a pack turned off came up');
       await plays('the scene behind a pack turned off');
