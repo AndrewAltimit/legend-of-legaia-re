@@ -1733,6 +1733,9 @@ fn dialogue_owns_input_covers_both_channels() {
         w.dialogue_owns_input(),
         "the inline runner alone must count - it is the ordinary NPC talk"
     );
+    // Its record may have the player parked off the map (Rim Elm's tour), so
+    // a host's save waits for its end.
+    assert!(w.host_save_mid_script());
     w.dialog.inline = None;
     w.dialog.current = Some(legaia_engine_field::dialog_state::DialogRequest {
         text_id: 0,

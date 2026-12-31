@@ -243,7 +243,7 @@ mod tests {
         rt.world_mut().cutscene.opening_chain_active = true;
         assert_eq!(
             rt.quick_save_core().map(|_| ()),
-            Err("Quick save: not during a scripted scene".to_string())
+            Err("Quick save: not during a talk or a scripted scene".to_string())
         );
         assert!(rt.quick_load_core(&bytes, 0.0).is_ok());
     }

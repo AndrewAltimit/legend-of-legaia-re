@@ -280,8 +280,8 @@ so use the game's own Save for anything you want to keep. The play page also has
 buttons for both under the picture.
 
 - Neither works during a fight, a movie, an open menu or an online room.
-  You also cannot quick-save during a cutscene, because the slot does not
-  record how far the scene has played.
+  You also cannot quick-save during a cutscene or a talk, because the slot
+  does not record how far the scene has played.
 - Quick saves are off in an ironman run and with *No enhancements* /
   `--retail`.
 - The slot is `quicksave.lgsf` in the saves folder, or *Quick save* in the
