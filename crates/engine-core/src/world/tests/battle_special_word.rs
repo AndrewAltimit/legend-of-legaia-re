@@ -226,6 +226,21 @@ fn a_field_cure_clears_the_record_s_status_word() {
     }
 }
 
+/// The word belongs to the record of whoever fought, so a leg fought by the
+/// third member leaves that member ailing and the first sound, and the next
+/// fight seats it on whichever seat the member takes (`lhu v0,0x6f6(v0)` /
+/// `sh v0,0x16e(v1)` at `0x80051718`).
+#[test]
+fn a_kept_ailment_follows_its_member_not_the_seat() {
+    let mut world = arena_leaver(&[2], StatusKind::Venom);
+    assert_eq!((record_word(&world, 0), record_word(&world, 2)), (0, 1));
+    let words = |w: &World| [0, 1, 2].map(|i| w.battle.status_effects.display_flags(i));
+    assert_eq!(words(&world), [0, 0, 1], "the menus index by record");
+    world.set_active_party(vec![0, 2]);
+    world.enter_battle(2, 1);
+    assert_eq!(words(&world)[..2], [0, 1], "a fight indexes by seat");
+}
+
 /// The words live in the save window a New Game zeroes: the old game's
 /// ailments do not reach the new one's party.
 #[test]

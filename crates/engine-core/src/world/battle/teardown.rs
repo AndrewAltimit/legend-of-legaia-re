@@ -57,10 +57,12 @@ impl World {
     /// The word is written to the record's `+0x12E` as each party tick of
     /// that frame copies it (`FUN_80047430`, `0x80048040`): the field HUD
     /// reads it there. An arena leg's statuses also stay in the tracker,
-    /// where the menus and the next battle read them.
+    /// where the menus and the next battle read them, moved from the
+    /// fighter's seat to the fighter's record when the two differ.
     fn battle_exit_party_reset(&mut self) {
         let word = self.special_battle_word();
         let n = usize::from(self.party.party_count).min(self.actors.len());
+        let mut reseated = false;
         for member in 0..n {
             // The tracker holds the word; any non-zero stand-in asks the
             // kernel whether it survives.
@@ -72,11 +74,15 @@ impl World {
             }
             let slot = self.party_roster_slot(member);
             self.store_record_status(member as u8, slot);
+            reseated |= slot != member;
             let b = &mut self.actors[member].battle;
             if hp != b.hp {
                 b.hp = hp;
                 b.liveness = 1;
             }
+        }
+        if reseated {
+            self.adopt_record_statuses();
         }
     }
 

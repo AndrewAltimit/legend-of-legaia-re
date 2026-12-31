@@ -2,7 +2,11 @@
 //! (`+0x12E`), and the tracker's view of it.
 //!
 //! A fight reads and writes the seated actor's word and mirrors it to the
-//! record; everything outside one works on the record.
+//! record; everything outside one works on the record. The engine keeps its
+//! ailments in one tracker, indexed by battle seat in a fight and by roster
+//! record on the field and in the menus. The two indices agree unless the
+//! party's seats are not the roster's first records (a lone fighter in the
+//! arena who is not Vahn), so the hand-over between them goes by the record.
 
 use super::*;
 
@@ -32,6 +36,22 @@ impl World {
         for slot in 0..self.party.roster.members.len() {
             let word = self.saved_status_word(slot);
             self.battle.status_effects.raise_word(slot as u8, word);
+        }
+    }
+
+    /// Hand each seat of a fight being set up the word of the record that
+    /// takes it. A seat that is its own record keeps what the tracker holds.
+    ///
+    /// PORT: FUN_800513F0 (`lhu v0,0x6f6(v0)` / `sh v0,0x16e(v1)`,
+    /// `0x80051718..0x80051720`)
+    pub(in crate::world) fn seat_record_statuses(&mut self) {
+        for seat in 0..usize::from(self.party.party_count) {
+            let slot = self.party_roster_slot(seat);
+            if slot != seat && slot < self.party.roster.members.len() {
+                let word = self.saved_status_word(slot);
+                self.battle.status_effects.drop_slot(seat as u8);
+                self.battle.status_effects.raise_word(seat as u8, word);
+            }
         }
     }
 }

@@ -216,6 +216,7 @@ impl World {
         // at most - instead of growing for the whole session.
         self.seru.magic_level_ups.clear();
         self.party.party_count = party_count.min(3);
+        self.seat_record_statuses();
         let monster_count = monster_count.min(5);
         let actor_count =
             ((self.party.party_count as usize) + (monster_count as usize)).min(MAX_ACTORS);
