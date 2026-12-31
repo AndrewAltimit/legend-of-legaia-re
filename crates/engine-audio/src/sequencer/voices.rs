@@ -554,7 +554,7 @@ impl Sequencer {
 /// age, the challenger's age read signed and the incumbent's as it was
 /// taken (zero-extended where a priority or envelope win took it).
 ///
-/// PORT: FUN_80066B00 (the scan, `0x80066B3C..0x80066C80`)
+/// REF: FUN_80066B00
 pub fn choose_voice(
     held: u32,
     env: &[u16],
@@ -575,7 +575,7 @@ pub fn choose_voice(
 /// --marks 80066B4C,80066C50` on an `uru` film state reads `92`, `62` and
 /// `83`.
 ///
-/// REF: FUN_80066B00
+/// PORT: FUN_80066B00 (the scan, `0x80066B3C..0x80066C80`)
 pub(super) fn scan_voices(
     held: u32,
     env: &[u16],
