@@ -158,6 +158,11 @@ occasional localizer line split/merge). If the segment count of a whole entry ha
 exactly, the figure is much lower, because one doubtful line fails an entire 300-line scene;
 this is only a lower bound.
 
+`diff-disc` measures the corpus this way. The lift does not pair lines by counting: a
+script that has one more or one fewer line on the European disc would give every later line
+its neighbour's text. It aligns the instructions of the two scripts instead
+([step 3](#lifting-an-official-translation)).
+
 ## Accented-text encoding
 
 The PAL discs keep the **same markup/control framing** as USA: `0x1F` segment
@@ -235,30 +240,32 @@ the importer patches (`legaia_translate::lift`):
    measured PAL discs vouch for it: the search finds every pinned base (`translate_lift_official_real.rs`). The party template is found by
    the same fingerprint (its eight stats per record).
 3. Re-key: name tables id-for-id (`usa_string_va -> source_string`), party
-   names by fixed field, and dialog **structurally** - each MAN (a scene
-   bundle's, or the uncompressed one leading a streaming dungeon scene) is
-   walked record by record with the field-VM disassembler, and a line's
-   coordinate is `(record ordinal, ordinal among that record's text leads)`,
-   the same on every build because the script is one program with different
-   strings. The scan-ordinal pairing `diff-disc` reports (the Nth qualifying
-   segment of an entry against the Nth) is only the fallback for a line the
-   walk does not place - an operand run, text past a record's first decode
-   error, an entry whose MAN has a different record shape on the source disc.
-   The distinction is not academic: the Spanish disc renders many a chest
-   line as a bare `{c2:xx}` item token, which fails the prose-quality gate on
-   that side only; wherever that gate decides (a lead the walk does not reach,
-   a raw carrier outside the streaming scenes), every scan ordinal after it
-   names the *previous* line - a shift the pair counts never show, and one the
-   lift report measures (`structural` / `by scan ordinal` / `shifted`). A
-   walked MAN lead skips the gate entirely (`segments::scan_man`), so the
-   token line survives on both sides there. Both
-   scans use the accent-tolerant gate on both sides, so the coincidental
-   high-byte hits in the binary regions both discs share land on both lists.
-   A raw carrier outside the ten streaming dungeon scenes has no walk, and a
-   line one side reduced to a bare item token drops out of that side's gated
-   scan; what still pairs it is the entry's **ungated** framing list (every
-   `0x1F .. 0x00` run), used only when both discs count the same number of
-   framings and only where the script byte ahead of both leads agrees.
+   names by fixed field, and dialog by the script **instruction** that prints it.
+   Each MAN (a scene bundle's, or the uncompressed one at the start of a streaming
+   dungeon scene) is walked record by record with the field-VM disassembler on both
+   discs. The two walks of a record are aligned on the instructions between the texts,
+   which a translation does not change, and two lines pair when the instructions
+   around them agree (`lift/script_align.rs`).
+
+   The European scripts are not identical to the USA script. They add option rows to
+   the developer menus, add blank rows between paragraphs, and sometimes split a message
+   into one more or one fewer line. Inside a message whose line count differs:
+
+   - rows known to be filler (blank rows, developer option rows) are left out, and the
+     rest pair in order if both sides then have the same number;
+   - otherwise, if both messages have the same number of pages, each page whose line
+     count agrees pairs in order;
+   - every other line is left unpaired.
+
+   An unpaired line has no translation in the pack, so the game shows it in English. The
+   command prints the key of every such line and the count per domain. The official discs
+   leave 20 to 63 of the 30090 lines unpaired.
+
+   Two cases do not use the walk. When both discs are the USA build (a fan translation
+   that patches the USA disc), an entry whose lines all start at their USA offsets is read
+   by offset. A raw carrier outside the ten streaming dungeon scenes has no script to walk;
+   its `0x1F .. 0x00` runs pair in order when both discs have the same number of them and
+   the byte ahead of both lines is the same.
 
    The pages of a narration **crawl** (`CC F8 80 N` and the `N` pages after
    it - the opening's creation myth, the `opstati` / `opurud` crawls) are the
@@ -269,7 +276,7 @@ the importer patches (`legaia_translate::lift`):
    record's other lines; a block of equal length pairs page for page, and a
    reflowed one pairs its **text** pages in order when both builds carry the
    same number of them (a blank target page stays as it is). Anything else pairs nothing, because a crawl read from the wrong page is worse than
-an English one, and a crawl page never falls back to the scan ordinal. Keyed with the
+an English one. Keyed with the
    record's other lines, one reflowed block shifted every later line of the
    record by the pages it gained: the opening's crawl came out a page off,
    with the English lines where a blank page landed.
@@ -283,7 +290,8 @@ they draw.
 It emits a **filled working pack** (source = USA text, translation = official
 localized text, USA byte budgets) - Sony text, kept local, never committed.
 Across FR/DE/IT all four pooled tables locate at 100% valid fraction with zero
-unmapped strings, and the dialog corpus pairs at **98.5-99.8%** per PROT entry.
+unmapped strings. On the French, German, Italian and Spanish discs the lift pairs
+**99.7-99.9%** of the MAN lines and 99.9-100% of the raw lines.
 Accents decode to single-byte `{xx}` markup escapes the codec round-trips
 exactly; they still need a font patch to render.
 
@@ -430,9 +438,7 @@ legaia-patcher translate lift-official --from <patched.bin> --baseline <retail.b
 lift would otherwise use the build's own code (`es` for a patched Spanish
 disc, `en` for a patched USA one). `--baseline` names the retail disc the
 patch was built on and blanks every line whose text that disc also carries -
-at the same key, or anywhere in the same PROT entry (a line that pairs by scan
-ordinal can pair a retail line on the patched disc and its neighbour on the
-retail one). Without it, lines the patch left untranslated lift as the
+at the same key, or anywhere in the same PROT entry. Without it, lines the patch left untranslated lift as the
 underlying build's official text (Spanish under a partial Portuguese patch)
 and the pack is not publishable; with it, what survives is the translator's
 own text and those lines stay vanilla on import. A line with **no prose of
@@ -458,10 +464,19 @@ that rewrote the game's structure (moved PROT entries, re-laid the ISO) still
 lifts as long as the PROT TOC on the patched disc is consistent - the walk is
 by entry index, and the entry sizes come from that disc's own TOC.
 
+Some patches replace the font as well and draw their own tiles in the accent cells, for
+example one tile with two letters. The disc does not say which letters a tile shows, so the
+lift would write wrong text for them. The command counts the high character cells (`0x80`
+and above) per 100 letters over the lines whose text differs from the USA disc. The official
+discs stay below 5, and a font with two-letter tiles measured 60. At 25 or more, with at
+least 1000 letters to judge by, the command stops with an error and writes nothing;
+`--allow-custom-font` writes the pack anyway and prints the message as a warning. The
+browser refuses such a disc and has no override.
+
 The Spanish disc measured this way: every table locates at 100% pointer
 validity with a `+0xDF4` drift (between Italy's and Germany's), the party
-template fingerprint matches, and the dialog corpus pairs at 97.8% (MAN) /
-99.1% (raw) - the same band as the measured three.
+template fingerprint matches, and the dialog pairs as completely as on the
+measured three.
 
 ## Fit rate against the USA target
 
@@ -538,8 +553,7 @@ graph.
 The rewriter refuses only a few keyed lines whose `0x1F <text> 0x00` framing is a coincidence inside an instruction's
 operands (an actor index `0x1F` followed by printable bytes and a zero -
 `man_edit::text_site` reports them `Operand`); the exporter emits them like any
-segment, the lift pairs them with whatever the other disc has at the same
-place, and the importer skips them on every path with a diagnostic. Every
+segment, the lift leaves them without a translation, and the importer skips them on every path with a diagnostic. Every
 genuine line is relocatable: a clean walk of its record reaches it, so the
 references that cross it are known. A scene that once read as "structural" was
 one of three decoder gaps - a bare text segment ending the walk, a partition-0

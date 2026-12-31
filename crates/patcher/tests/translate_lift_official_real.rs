@@ -66,12 +66,35 @@ fn lift_official_pairs_and_locates() {
     assert_eq!(rep.party_filled, rep.party_total);
     assert!(rep.party_total >= 4);
 
-    // Dialog corpus pairs by position at the documented rate.
-    assert!(rep.man_total > 10_000, "expected a large MAN corpus");
-    let man_pct = rep.man_paired as f64 / rep.man_total as f64;
-    let raw_pct = rep.raw_paired as f64 / rep.raw_total.max(1) as f64;
-    assert!(man_pct > 0.97, "MAN pairing {man_pct:.3} below 97%");
-    assert!(raw_pct > 0.97, "raw pairing {raw_pct:.3} below 97%");
+    // Dialog pairs by the script around each line; every line that does not is
+    // reported by key and left empty.
+    assert!(rep.man.total > 10_000, "expected a large MAN corpus");
+    let man_pct = rep.man.paired as f64 / rep.man.total as f64;
+    let raw_pct = rep.raw.paired as f64 / rep.raw.total.max(1) as f64;
+    assert!(man_pct > 0.995, "MAN pairing {man_pct:.4} below 99.5%");
+    assert!(raw_pct > 0.995, "raw pairing {raw_pct:.4} below 99.5%");
+    assert_eq!(
+        rep.undecided.len(),
+        rep.man.unpaired() + rep.raw.unpaired(),
+        "every unpaired line is reported"
+    );
+    let empty: std::collections::BTreeSet<&str> = pack
+        .sections
+        .scene_dialog
+        .iter()
+        .chain(&pack.sections.inline_text)
+        .filter(|e| e.translation.is_empty())
+        .map(|e| e.key.as_str())
+        .collect();
+    assert!(
+        rep.undecided.iter().all(|k| empty.contains(k.as_str())),
+        "an undecided line carries text"
+    );
+    assert!(
+        !rep.looks_like_custom_font(),
+        "{:.1} high cells per 100 letters on an official disc",
+        rep.high_cell_percent()
+    );
 
     // The pack is a filled working pack keyed to USA coordinates.
     assert_eq!(pack.language, rep.language);
@@ -231,23 +254,17 @@ fn usa_disc_lifts_onto_itself_as_the_identity() {
     );
     assert_eq!(rep.party_filled, rep.party_total);
     assert_eq!(
-        rep.man_paired, rep.man_total,
+        rep.man.paired, rep.man.total,
         "MAN dialog pairs 100% with itself"
     );
     assert_eq!(
-        rep.raw_paired, rep.raw_total,
+        rep.raw.paired, rep.raw.total,
         "raw dialog pairs 100% with itself"
     );
 
-    // Structural pairing on the same disc is the identity: nothing shifts.
-    assert_eq!(
-        rep.man_pairing.shifted, 0,
-        "MAN lines shifted against itself"
-    );
-    assert_eq!(
-        rep.raw_pairing.shifted, 0,
-        "raw lines shifted against itself"
-    );
+    // The same build is read by address, not by pairing.
+    assert_eq!(rep.man.by_offset, rep.man.total);
+    assert_eq!(rep.raw.by_offset, rep.raw.total);
     assert_eq!(
         rep.ui_paired, rep.ui_total,
         "overlay pools pair with themselves"

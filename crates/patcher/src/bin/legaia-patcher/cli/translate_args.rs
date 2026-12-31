@@ -195,6 +195,11 @@ pub(crate) enum TranslateCmd {
         /// `translate strip` may publish it.
         #[arg(long)]
         baseline: Option<PathBuf>,
+        /// Write the pack even when the source disc draws its own font in the
+        /// accent cells. Without this the command stops with an error, because
+        /// the lift cannot tell which letters such cells stand for.
+        #[arg(long)]
+        allow_custom_font: bool,
     },
     /// Dialog coverage of `export` on a disc: every line the scene scripts
     /// reach (the script walk) against the lines the exported pack carries,
