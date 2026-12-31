@@ -117,8 +117,10 @@ controller it is.
 - The d-pad can be reported as keys or as a hat, and L2 and R2 as buttons or
   as analogue triggers.
 
-If the buttons of an unusual controller are in the wrong places, assign them
-under **Controls** in the launcher. Fingerprint readers, TV remote keys and
+Android does not know the buttons of every controller. The game then guesses
+them and says so when the controller connects. If the buttons of an unusual
+controller are in the wrong places, assign them under **Controls** in the
+launcher. Fingerprint readers, TV remote keys and
 volume keys are not treated as controllers.
 
 The built-in buttons of the Retroid Pocket 5 and Mini and the AYN Odin

@@ -50,8 +50,9 @@ pub enum Line {
         source: u32,
     },
     /// A joystick's axes now: `x, y, hat_x, hat_y, l_trigger, r_trigger`
-    /// (`AXIS_LTRIGGER` or `AXIS_BRAKE`, whichever is further down; the
-    /// same for `RTRIGGER` and `GAS`).
+    /// (`AXIS_LTRIGGER` or `AXIS_BRAKE`, whichever is further down, or
+    /// `AXIS_Z` on a pad with neither; the same for `RTRIGGER`, `GAS` and
+    /// `RZ`).
     Axes {
         device: i32,
         axes: [f32; 6],
@@ -60,6 +61,8 @@ pub enum Line {
     DeviceRemoved(i32),
     Back,
     Foreground(bool),
+    /// The window lost the focus: what is let go from now on is not told.
+    Released,
     AudioFocus(bool),
     /// The safe area's edges in pixels, and pixels per dp.
     Insets {
@@ -140,6 +143,7 @@ pub fn parse(line: &str) -> Option<Line> {
         }
         "D-" => Line::DeviceRemoved(int(f.next())? as i32),
         "B" => Line::Back,
+        "R" => Line::Released,
         "F" => Line::Foreground(f.next()? == "1"),
         "A" => Line::AudioFocus(f.next()? == "1"),
         "I" => {
@@ -184,6 +188,7 @@ mod tests {
             "D- 7",
             "B",
             "F 0",
+            "R",
             "A 1",
             "I 0 0 88 0 2.625",
             "P copying 1048576 0 Legend of Legaia.bin",
@@ -200,7 +205,7 @@ mod tests {
         assert_eq!(d.name, "Retroid Pocket Controller");
         assert!(d.face_buttons && d.stick && !d.is_virtual && !d.external);
         assert_eq!(
-            parse(lines[10]),
+            parse(lines[11]),
             Some(Line::Pick(PickLine::Done {
                 kind: "disc".into(),
                 path: "/data/user/0/x/files/disc/a b.bin".into()

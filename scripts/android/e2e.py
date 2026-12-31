@@ -352,6 +352,29 @@ class Pad(Uinput):
         self.events(["EV_ABS", code, value])
 
 
+class NumberedPad(Uinput):
+    """A USB joystick no key layout names: Android sends BUTTON_1 and up."""
+
+    BUTTONS = ("BTN_TRIGGER", "BTN_THUMB", "BTN_THUMB2", "BTN_TOP", "BTN_TOP2", "BTN_PINKIE",
+               "BTN_BASE", "BTN_BASE2", "BTN_BASE3", "BTN_BASE4", "BTN_BASE5", "BTN_BASE6")
+
+    def __init__(self, dev):
+        super().__init__(dev, {
+            "name": "Numbered Joystick", "vid": 0x1209, "pid": 0x0002, "bus": "usb",
+            "configuration": [{"type": "UI_SET_EVBIT", "data": ["EV_KEY", "EV_ABS"]},
+                              {"type": "UI_SET_KEYBIT", "data": list(self.BUTTONS)},
+                              {"type": "UI_SET_ABSBIT", "data": ["ABS_X", "ABS_Y", "ABS_HAT0X", "ABS_HAT0Y"]}],
+            "abs_info": [axis("ABS_X"), axis("ABS_Y"), axis("ABS_HAT0X", -1, 1), axis("ABS_HAT0Y", -1, 1)]})
+
+    def tap(self, number):
+        self.events(["EV_KEY", self.BUTTONS[number], 1])
+        time.sleep(0.15)
+        self.events(["EV_KEY", self.BUTTONS[number], 0])
+        time.sleep(0.25)
+
+    hat = Pad.hat
+
+
 class KeyboardButtons(Uinput):
     """A handheld whose buttons come up as keyboard keys."""
 
@@ -526,6 +549,23 @@ class Run:
         self.check("back on the screen after leaving", lit_fraction(img) > 0.2 and d.pid() == pid,
                    f"lit {lit_fraction(img):.2f}")
 
+        # A direction held as the app leaves and let go meanwhile is not
+        # held on the way back: a held one keeps moving the focus.
+        pad.events(["EV_ABS", "ABS_HAT0Y", 1])
+        time.sleep(0.3)
+        d.sh("input keyevent KEYCODE_HOME")
+        time.sleep(2)
+        pad.events(["EV_ABS", "ABS_HAT0Y", 0])
+        time.sleep(0.5)
+        self.start()
+        time.sleep(3)
+        seen = []
+        for _ in range(4):
+            seen.append(log.state("launcher")["focus"])
+            time.sleep(0.7)
+        self.check("a direction let go away from the app is not held on the way back",
+                   len(set(seen)) == 1, seen)
+
         # Suspend and resume with the power key.
         d.sh("input keyevent KEYCODE_SLEEP")
         time.sleep(3)
@@ -559,6 +599,20 @@ class Run:
             p.trigger("r", 0)
             p.close()
             log.state("launcher", touch="true")
+
+        # A joystick with numbered buttons: the second one is Cross.
+        p = NumberedPad(d)
+        log.wait("Buttons guessed: Numbered Joystick", timeout=30)
+        self.focus_choose_disc(p)
+        d.screenshot("numbered-joystick")
+        p.tap(1)
+        time.sleep(3)
+        top = d.sh("dumpsys window | grep mCurrentFocus")
+        self.check("a joystick with numbered buttons plays by the guess", "documentsui" in top.lower(), top.strip())
+        d.sh("input keyevent KEYCODE_BACK")
+        log.state("launcher", status="No file chosen.")
+        p.close()
+        log.state("launcher", touch="true")
 
         fp = Fingerprint(d)
         time.sleep(2)
@@ -646,7 +700,7 @@ class Run:
     def focus_choose_disc(self, pad):
         """Walk to Choose disc. Only the buttons above it are named, so one
         added below it does not turn the walk back."""
-        for _ in range(12):
+        for _ in range(20):
             focus = self.log.state("launcher")["focus"]
             if focus == "ChooseDisc":
                 return

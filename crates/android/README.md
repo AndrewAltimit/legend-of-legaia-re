@@ -12,7 +12,7 @@ the build, the signing and the emulator tests are in
 | Module | Scope |
 |---|---|
 | `wire` | The text lines the Java activity hands over on each poll: touches, keys, a joystick's axes, input devices coming and going, the app leaving the screen, audio focus, the safe area, the file pick. |
-| `input` | Android's input devices as controllers. What counts as one (Android's guide and SDL's rule, less fingerprint readers and remotes), each key code and axis at its W3C standard position, the hat and the trigger axes as buttons, and the handhelds whose default mode reports Nintendo positions (Retroid, AYN Odin) turned back to positions. |
+| `input` | Android's input devices as controllers. What counts as one (Android's guide and SDL's rule, less fingerprint readers and remotes), each key code and axis at its W3C standard position, the hat and the trigger axes as buttons, and the handhelds whose default mode reports Nintendo positions (Retroid, AYN Odin) turned back to positions. A joystick whose buttons Android only numbers goes through the table for unknown pads. |
 
 Android-only (not built on a desktop): `app`, the `android_main` entry, the
 JNI call into the activity (`engine(cmd, arg)`) and the

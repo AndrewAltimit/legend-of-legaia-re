@@ -83,7 +83,9 @@ pub(crate) struct PlatformInput {
     pub(crate) touch_taps: u16,
     /// Controller presses since the last poll.
     pub(crate) presses: Vec<(ButtonSpace, usize, GlyphSet)>,
-    pub(crate) connected: Vec<String>,
+    /// The name of each controller that came, and whether its buttons are
+    /// guessed.
+    pub(crate) connected: Vec<(String, bool)>,
     pub(crate) disconnected: Vec<String>,
 }
 
@@ -435,7 +437,7 @@ fn poll_platform(
         taps: input.touch_taps,
         touched: input.touch_taps != 0,
         connected: (input.connected.iter())
-            .map(|name| connected_line(name, Layout::Known))
+            .map(|(name, guessed)| connected_line(name, layout_of(*guessed)))
             .collect(),
         disconnected: input.disconnected,
         ..Default::default()
@@ -481,7 +483,15 @@ fn connected_line(name: &str, layout: Layout) -> String {
     }
 }
 
-/// A platform's controller, whose buttons it named itself.
+fn layout_of(guessed: bool) -> Layout {
+    if guessed {
+        Layout::Guessed
+    } else {
+        Layout::Known
+    }
+}
+
+/// A platform's controller as the Controls page shows it.
 fn platform_status(c: crate::platform::Controller) -> ControllerStatus {
     let bits = |word: u32, space| {
         (0..32usize)
@@ -493,6 +503,7 @@ fn platform_status(c: crate::platform::Controller) -> ControllerStatus {
             .chain(bits(c.raw, ButtonSpace::Raw))
             .collect(),
         name: c.name,
+        layout: layout_of(c.guessed),
         glyphs: c.glyphs,
         ..Default::default()
     }

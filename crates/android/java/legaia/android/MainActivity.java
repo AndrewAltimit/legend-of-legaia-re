@@ -185,6 +185,8 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
         super.onWindowFocusChanged(has);
         if (has) {
             immersive();
+        } else {
+            put("R");
         }
     }
 
@@ -215,6 +217,7 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
     @Override
     protected void onStop() {
         put("F 0");
+        rumble("0");
         if (focus != null) {
             getSystemService(AudioManager.class).abandonAudioFocusRequest(focus);
         }
@@ -275,14 +278,32 @@ public class MainActivity extends NativeActivity implements InputManager.InputDe
         return r != null && Math.abs(v) <= r.getFlat() ? 0f : v;
     }
 
+    // How far a trigger is down, 0 to 1. A pad Android has no key layout for
+    // can have its triggers on Z and RZ (`stick`), which Android then takes for
+    // the right stick and centres on 0. They are the triggers when the right
+    // stick has RX and RY, and nothing else is one.
+    private static float trigger(MotionEvent e, InputDevice d, int axis, int pedal, int stick, int key) {
+        if (d != null && has(d, e, MotionEvent.AXIS_RX) && has(d, e, MotionEvent.AXIS_RY)
+                && has(d, e, stick) && !has(d, e, axis) && !has(d, e, pedal) && !d.hasKeys(key)[0]) {
+            return (e.getAxisValue(stick) + 1f) / 2f;
+        }
+        return Math.max(e.getAxisValue(axis), e.getAxisValue(pedal));
+    }
+
+    private static boolean has(InputDevice d, MotionEvent e, int axis) {
+        return d.getMotionRange(axis, e.getSource()) != null;
+    }
+
     @Override
     public boolean dispatchGenericMotionEvent(MotionEvent e) {
         if ((e.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK) == 0) {
             return super.dispatchGenericMotionEvent(e);
         }
         InputDevice d = e.getDevice();
-        float lt = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
-        float rt = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+        float lt = trigger(e, d, MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE, MotionEvent.AXIS_Z,
+                KeyEvent.KEYCODE_BUTTON_L2);
+        float rt = trigger(e, d, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS, MotionEvent.AXIS_RZ,
+                KeyEvent.KEYCODE_BUTTON_R2);
         put("M " + e.getDeviceId() + " " + centered(e, d, MotionEvent.AXIS_X) + " "
                 + centered(e, d, MotionEvent.AXIS_Y) + " " + e.getAxisValue(MotionEvent.AXIS_HAT_X) + " "
                 + e.getAxisValue(MotionEvent.AXIS_HAT_Y) + " " + lt + " " + rt);
