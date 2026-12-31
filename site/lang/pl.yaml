@@ -7507,7 +7507,7 @@ sections:
     translation: 'Chcialbym tam kiedys pojsc.'
     budget: 29
   - key: 'man:22:0x3334'
-    translation: 'Lowimy teraz o wiele wiecej zwierzyny'
+    translation: 'Lowimy teraz duzo wiecej zwierzyny'
     budget: 35
   - key: 'man:22:0x3359'
     translation: 'niz wczesniej, wiec nie musimy'
@@ -7594,7 +7594,7 @@ sections:
     translation: 'Nene: Dzien dobry!'
     budget: 19
   - key: 'man:22:0x3ba3'
-    translation: 'Nene: Gdy bedziesz mial czas, powiedz'
+    translation: 'Nene: Gdy znajdziesz czas, powiedz'
     budget: 33
   - key: 'man:22:0x3bc6'
     translation: 'o twoich przygodach, ok?'
@@ -16753,7 +16753,7 @@ sections:
     translation: 'na wiele sposobow ja odeprzec.'
     budget: 27
   - key: 'man:61:0x2f5b'
-    translation: 'Modlilismy sie nawet do Drzewa Genezy'
+    translation: 'Modlilismy sie az do Drzewa Genezy'
     budget: 34
   - key: 'man:61:0x2f7f'
     translation: 'Mt. Rikuroa na polnocy. Legenda'
@@ -17050,7 +17050,7 @@ sections:
     translation: '{cf:09}{c7:00}{cf:07}: Nie poddawaj sie, tylko'
     budget: 30
   - key: 'man:61:0x3ec7'
-    translation: 'walcz z Gimardem pare razy. W koncu'
+    translation: 'walcz z Gimardem pare razy. Potem'
     budget: 36
   - key: 'man:61:0x3eed'
     translation: 'wchloniemy jego moc.'
@@ -17830,7 +17830,7 @@ sections:
     translation: 'i owoc ludzkiego zla.'
     budget: 34
   - key: 'man:95:0x2bed'
-    translation: '{c1:02}: Czy naprawde mozemy zniszczyc'
+    translation: '{c1:02}: Czy naprawde zniszczymy'
     budget: 25
   - key: 'man:95:0x2c08'
     translation: 'cos tak duzego?'
@@ -20305,7 +20305,7 @@ sections:
     translation: 'Kupcie cos!'
     budget: 14
   - key: 'man:138:0x21b3'
-    translation: 'Stara Wiedzma: Ach, Krolestwo Drake'
+    translation: 'Stara Wiedzma: Krolestwo Drake'
     budget: 31
   - key: 'man:138:0x21d4'
     translation: 'jest juz wolne od Mgly?'
@@ -25150,7 +25150,7 @@ sections:
     translation: 'No prosze!'
     budget: 23
   - key: 'man:183:0x134e'
-    translation: 'Jestescie moimi pierwszymi klientami,'
+    translation: 'Jestescie pierwszymi klientami,'
     budget: 25
   - key: 'man:183:0x1369'
     translation: 'odkad przyszla Mgla!'
@@ -26380,7 +26380,7 @@ sections:
     translation: 'sie rodza'
     budget: 9
   - key: 'man:183:0x56b0'
-    translation: 'Nowe Seru rodza sie tylko w Uru Mais,'
+    translation: 'Nowe Seru rodza sie w Uru Mais,'
     budget: 35
   - key: 'man:183:0x56d5'
     translation: 'w Krolestwie Karisto.'
@@ -26719,7 +26719,7 @@ sections:
     translation: 'Najpierw na polnoc i przez most,'
     budget: 37
   - key: 'man:183:0x6660'
-    translation: 'potem wybrzezem na poludniowy wschod.'
+    translation: 'potem wzdluz brzegu na pd. wschod.'
     budget: 32
   - key: 'man:183:0x6683'
     translation: 'Zobaczysz polwysep wysuniety'
@@ -27358,7 +27358,7 @@ sections:
     translation: 'Zejdzcie tymi schodami.'
     budget: 26
   - key: 'man:183:0x87e3'
-    translation: 'Pani Danpas: Och. Skoro tu jestescie,'
+    translation: 'Pani Danpas: Skoro tu jestescie,'
     budget: 35
   - key: 'man:183:0x8808'
     translation: 'obejrzyjcie'
@@ -31885,7 +31885,7 @@ sections:
     translation: 'Ach, ty...'
     budget: 10
   - key: 'man:282:0x1886'
-    translation: 'Rozumiem. Wiec jestescie podroznymi.'
+    translation: 'Rozumiem. Jestescie podroznymi.'
     budget: 28
   - key: 'man:282:0x18c1'
     translation: 'pod czarem Saryu. To'
@@ -32095,7 +32095,7 @@ sections:
     translation: 'przyszlosc wraca do Ratayu.'
     budget: 34
   - key: 'man:282:0x22d2'
-    translation: 'Saryu: Ludzie sa naprawde wspaniali!'
+    translation: 'Saryu: Ludzie sa wspaniali!'
     budget: 35
   - key: 'man:282:0x22f7'
     translation: 'Teraz jestem tego pewny!'
@@ -37042,7 +37042,7 @@ sections:
     translation: 'Gdy bedziecie gotowi leciec do'
     budget: 35
   - key: 'man:355:0x25c6'
-    translation: 'Latajacego Zamku, powiedz Luctesowi.'
+    translation: 'Latajacego Zamku, idz do Luctesa.'
     budget: 32
   - key: 'man:355:0x25e8'
     translation: 'Jest na placu.'
@@ -38575,7 +38575,7 @@ sections:
     translation: 'K.N.: Wiem dlaczego... tu'
     budget: 34
   - key: 'man:363:0x5453'
-    translation: 'jestescie. Trzeba wam Plomienia Seru,'
+    translation: 'jestescie. Trzeba Plomienia Seru,'
     budget: 29
   - key: 'man:363:0x5472'
     translation: 'by pojsc do przeszlosci.'
@@ -43312,7 +43312,7 @@ sections:
     translation: 'Dr. Usha: Nagralem to'
     budget: 33
   - key: 'man:484:0x423b'
-    translation: 'tuz po zapieczetowaniu Bramy Medrca.'
+    translation: 'zaraz po zamknieciu Bramy Medrca.'
     budget: 35
   - key: 'man:484:0x4261'
     translation: 'Dr. Usha: Zrobilem to, by ochronic'
@@ -43672,7 +43672,7 @@ sections:
     translation: 'To {c1:02} komedian!'
     budget: 26
   - key: 'man:493:0x151d'
-    translation: 'Jestes najlepszym powaznym komikiem'
+    translation: 'Jestes najlepszym komikiem'
     budget: 32
   - key: 'man:493:0x15da'
     translation: '6-te Zmartwychwstanie Drzewa'
@@ -44023,7 +44023,7 @@ sections:
     translation: 'postaram sie zmienic swiat,'
     budget: 31
   - key: 'man:510:0x73c'
-    translation: 'Stary Deez: Otworzcie Brame Medrca i'
+    translation: 'Deez: Otworzcie Brame Medrca i'
     budget: 33
   - key: 'man:510:0x75f'
     translation: 'idzcie na Plac Wojownika. Sadzonka'
@@ -44215,7 +44215,7 @@ sections:
     translation: 'Chcemy te slaba nadzieje'
     budget: 34
   - key: 'man:510:0x10a8'
-    translation: 'urzeczywistnic, jak wy wyhodowaliscie'
+    translation: 'spelnic, tak jak wy wyhodowaliscie'
     budget: 32
   - key: 'man:510:0x10ca'
     translation: 'z sadzonki wielkie Drzewo Genezy.'
@@ -44224,7 +44224,7 @@ sections:
     translation: 'Chcemy slaba nadzieje'
     budget: 34
   - key: 'man:510:0x111d'
-    translation: 'urzeczywistnic, jak wy wyhodowaliscie'
+    translation: 'spelnic, tak jak wy wyhodowaliscie'
     budget: 33
   - key: 'man:510:0x1140'
     translation: 'Drzewo Genezy z sadzonki.'
@@ -44653,7 +44653,7 @@ sections:
     translation: 'Stary Deez: Tylko wyznawcy'
     budget: 32
   - key: 'man:510:0x21ff'
-    translation: 'Stary Deez: Tym bardziej ci, co nosza'
+    translation: 'Stary Deez: Tym bardziej noszacy'
     budget: 33
   - key: 'man:510:0x2222'
     translation: 'na sobie wstretne'
@@ -44716,7 +44716,7 @@ sections:
     translation: 'Stary Deez: Ra-Seru i'
     budget: 25
   - key: 'man:510:0x2adb'
-    translation: 'Drzewa Genezy... Byc swiadkiem takich'
+    translation: 'Drzewa Genezy... Dozyc takich'
     budget: 32
   - key: 'man:510:0x2b43'
     translation: 'Przepraszam za moja wczesniejsza'
@@ -44935,7 +44935,7 @@ sections:
     translation: 'Niech twoja stal mowic!'
     budget: 33
   - key: 'man:510:0x4673'
-    translation: 'Czemu czlowiek walczy z czlowiekiem?!'
+    translation: 'Czemu ludzie walcza z ludzmi?!'
     budget: 28
   - key: 'man:510:0x46aa'
     translation: 'staruszek wciaz zyje.'
@@ -45007,7 +45007,7 @@ sections:
     translation: 'Songi: Wiec zyjcie na tyle dlugo,'
     budget: 32
   - key: 'man:510:0x4dbc'
-    translation: 'by zobaczyc, jak zdrowieje! Na razie!'
+    translation: 'by zobaczyc, jak zdrowieje! Czesc!'
     budget: 31
   - key: 'man:510:0x5089'
     translation: 'Co on robi?'
@@ -50746,7 +50746,7 @@ sections:
     translation: 'Krolestwa Karisto z'
     budget: 24
   - key: 'man:616:0x933'
-    translation: 'obserwatorium na najwyzszym pietrze.'
+    translation: 'obserwatorium na samej gorze.'
     budget: 29
   - key: 'man:616:0x953'
     translation: 'Chcesz przeczytac inna czesc?'
@@ -50755,7 +50755,7 @@ sections:
     translation: 'Tak'
     budget: 3
   - key: 'man:616:0x9f3'
-    translation: 'Ukryta we Wschodnim Wawozie Karisto'
+    translation: 'Ukryta w Wawozie Karisto Wschod'
     budget: 32
   - key: 'man:616:0xa15'
     translation: 'Buma slynie z Drzew'
@@ -50905,7 +50905,7 @@ sections:
     translation: '"Sklep Uczciwego."'
     budget: 24
   - key: 'man:616:0x1319'
-    translation: 'Kiosk bez obslugi. Kup Zestaw Podrozy'
+    translation: 'Kiosk bez obslugi. Zestaw Podrozy'
     budget: 33
   - key: 'man:616:0x133c'
     translation: 'dla spokoju ducha! Prosze wlozyc'
@@ -53719,7 +53719,7 @@ sections:
     translation: 'Lu Delilas: Mlodzi ludzie, kiedy'
     budget: 32
   - key: 'man:638:0x443a'
-    translation: 'igra sie z ogniem, mozna sie sparzyc!'
+    translation: 'igra sie z ogniem, latwo sie sparzyc!'
     budget: 31
   - key: 'man:638:0x4574'
     translation: 'Che Delilas: Aieee!'
@@ -60938,7 +60938,7 @@ sections:
     translation: 'Dziennik to nasz sekret.'
     budget: 24
   - key: 'raw:70:0x4121'
-    translation: 'Jestem Nadwornym Profesorem. To jak'
+    translation: 'Jestem Nadwornym Profesorem. Jak'
     budget: 35
   - key: 'raw:70:0x4146'
     translation: 'naukowiec z zamkiem. Moja'
@@ -61802,7 +61802,7 @@ sections:
     translation: 'wielkie trudy!'
     budget: 15
   - key: 'raw:70:0x7145'
-    translation: 'Krol Drake: Przykro mi z tego powodu.'
+    translation: 'Krol Drake: Przykro mi.'
     budget: 32
   - key: 'raw:70:0x7167'
     translation: 'Ale wezmij to.'
@@ -64076,7 +64076,7 @@ sections:
     translation: 'Hari: Zbieraja teraz'
     budget: 29
   - key: 'raw:201:0x447c'
-    translation: 'armie, by zabijac tlumy albo zmieniac'
+    translation: 'armie, by zabic tlumy albo zmienic'
     budget: 33
   - key: 'raw:201:0x449f'
     translation: 'je w potwory Seru!'
@@ -66236,7 +66236,7 @@ sections:
     translation: 'No prosze!'
     budget: 23
   - key: 'raw:320:0x1352'
-    translation: 'Jestescie moimi pierwszymi klientami,'
+    translation: 'Jestescie pierwszymi klientami,'
     budget: 25
   - key: 'raw:320:0x136d'
     translation: 'odkad przyszla Mgla!'
@@ -67466,7 +67466,7 @@ sections:
     translation: 'sie rodza'
     budget: 9
   - key: 'raw:320:0x56b4'
-    translation: 'Nowe Seru rodza sie tylko w Uru Mais,'
+    translation: 'Nowe Seru rodza sie w Uru Mais,'
     budget: 35
   - key: 'raw:320:0x56d9'
     translation: 'w Krolestwie Karisto.'
@@ -67805,7 +67805,7 @@ sections:
     translation: 'Najpierw na polnoc i przez most,'
     budget: 37
   - key: 'raw:320:0x6664'
-    translation: 'potem wybrzezem na poludniowy wschod.'
+    translation: 'potem wzdluz brzegu na pd. wschod.'
     budget: 32
   - key: 'raw:320:0x6687'
     translation: 'Zobaczysz polwysep wysuniety'
@@ -68444,7 +68444,7 @@ sections:
     translation: 'Zejdzcie tymi schodami.'
     budget: 26
   - key: 'raw:320:0x87e7'
-    translation: 'Pani Danpas: Och. Skoro tu jestescie,'
+    translation: 'Pani Danpas: Skoro tu jestescie,'
     budget: 35
   - key: 'raw:320:0x880c'
     translation: 'obejrzyjcie'
@@ -73493,7 +73493,7 @@ sections:
     translation: 'Dr. Usha: Och, ho, ho!'
     budget: 21
   - key: 'raw:401:0x4fc8'
-    translation: 'Zdumiewajace! Po prostu zdumiewajace!'
+    translation: 'Zdumiewajace! Zdumiewajace!'
     budget: 24
   - key: 'raw:401:0x4fe6'
     translation: 'Dr. Usha: Wrociliscie z'

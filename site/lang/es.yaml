@@ -15502,7 +15502,7 @@ sections:
     translation: 'esa regla.'
     budget: 10
   - key: 'man:53:0xa4a7'
-    translation: '{c1:01}: A mi tambien me cae bien Maya!'
+    translation: '{c1:01}: A mi tambien me gusta Maya!'
     budget: 21
   - key: 'man:53:0xa4be'
     translation: 'Es buena persona!'
@@ -21541,10 +21541,10 @@ sections:
     translation: 'el mostrador.'
     budget: 12
   - key: 'man:138:0x2286'
-    translation: 'Bruja Vieja: Asi que la Niebla se fue'
+    translation: 'Bruja Vieja: Ya no hay Niebla'
     budget: 30
   - key: 'man:138:0x22a6'
-    translation: 'de las islas Sebucus.'
+    translation: 'en las islas Sebucus.'
     budget: 32
   - key: 'man:138:0x22c8'
     translation: 'Es increible!'
@@ -26881,10 +26881,10 @@ sections:
     translation: 'El Simbolo del Agua esta pulsado.'
     budget: 32
   - key: 'man:175:0x288'
-    translation: 'El Simbolo de la Tierra esta pulsado.'
+    translation: 'El Simbolo de Tierra esta pulsado.'
     budget: 32
   - key: 'man:175:0x2ae'
-    translation: 'El Simbolo de la Tierra esta pulsado.'
+    translation: 'El Simbolo de Tierra esta pulsado.'
     budget: 32
   - key: 'man:175:0x2d8'
     translation: 'Quieres elegir otro'
@@ -27013,10 +27013,10 @@ sections:
     translation: 'El Simbolo del Agua esta pulsado.'
     budget: 32
   - key: 'man:175:0xe31'
-    translation: 'El Simbolo de la Tierra esta pulsado.'
+    translation: 'El Simbolo de Tierra esta pulsado.'
     budget: 32
   - key: 'man:175:0xe57'
-    translation: 'El Simbolo de la Tierra esta pulsado.'
+    translation: 'El Simbolo de Tierra esta pulsado.'
     budget: 32
   - key: 'man:175:0xe81'
     translation: 'Quieres elegir otro'
@@ -27145,10 +27145,10 @@ sections:
     translation: 'El Simbolo del Agua esta pulsado.'
     budget: 32
   - key: 'man:175:0x19e0'
-    translation: 'El Simbolo de la Tierra esta pulsado.'
+    translation: 'El Simbolo de Tierra esta pulsado.'
     budget: 32
   - key: 'man:175:0x1a06'
-    translation: 'El Simbolo de la Tierra esta pulsado.'
+    translation: 'El Simbolo de Tierra esta pulsado.'
     budget: 32
   - key: 'man:175:0x1a30'
     translation: 'Quieres elegir otro'
@@ -27277,10 +27277,10 @@ sections:
     translation: 'El Simbolo del Agua esta pulsado.'
     budget: 32
   - key: 'man:175:0x2593'
-    translation: 'El Simbolo de la Tierra esta pulsado.'
+    translation: 'El Simbolo de Tierra esta pulsado.'
     budget: 32
   - key: 'man:175:0x25b9'
-    translation: 'El Simbolo de la Tierra esta pulsado.'
+    translation: 'El Simbolo de Tierra esta pulsado.'
     budget: 32
   - key: 'man:175:0x25e3'
     translation: 'Quieres elegir otro'
@@ -30637,7 +30637,7 @@ sections:
     translation: 'Dicen que Hari es asombroso.'
     budget: 30
   - key: 'man:183:0x9d6c'
-    translation: 'A mi tambien me gustaria ir a Octam!'
+    translation: 'Me encantaria ir a Octam!'
     budget: 35
   - key: 'man:183:0x9df2'
     translation: 'Sashia: Quieren oir otra vez'
@@ -35989,7 +35989,7 @@ sections:
     translation: 'que yo de tener esa llave.'
     budget: 24
   - key: 'man:282:0x2447'
-    translation: 'Saryu: Por favor, usenla con cuidado.'
+    translation: 'Saryu: Usenla con cuidado.'
     budget: 31
   - key: 'man:282:0x24af'
     translation: 'Saryu esta cansado. Tengo orden de'
@@ -41518,7 +41518,7 @@ sections:
     translation: 'Muchas veces nuestros guerreros'
     budget: 29
   - key: 'man:355:0x519'
-    translation: 'Soren atacaron el Castillo Flotante...'
+    translation: 'Soren atacaron el Castillo Flotante.'
     budget: 31
   - key: 'man:355:0x53b'
     translation: 'Se perdieron muchas vidas. No'
@@ -51520,7 +51520,7 @@ sections:
     translation: 'Dr. Usha: Grabe este mensaje justo'
     budget: 33
   - key: 'man:484:0x423b'
-    translation: 'despues de sellar la Puerta del Sabio.'
+    translation: 'tras sellar la Puerta del Sabio.'
     budget: 35
   - key: 'man:484:0x4261'
     translation: 'Dr. Usha: Lo hice para proteger'
@@ -52663,7 +52663,7 @@ sections:
     translation: 'Aunque todavia hay solo una'
     budget: 30
   - key: 'man:510:0x1063'
-    translation: 'pequena sombra de esperanza en Sol...'
+    translation: 'pequena sombra de esperanza en Sol.'
     budget: 30
   - key: 'man:510:0x1084'
     translation: 'Queremos hacer real esa esperanza,'
@@ -53608,7 +53608,7 @@ sections:
     translation: '{c1:01}: Ay, el viejo...'
     budget: 22
   - key: 'man:510:0x4656'
-    translation: '{c1:02}: Que lucha tan absurda! Por que'
+    translation: '{c1:02}: Que lucha absurda! Por que'
     budget: 27
   - key: 'man:510:0x4673'
     translation: 'un humano combate a otro?!'
@@ -77891,7 +77891,7 @@ sections:
     translation: 'donde escondernos!'
     budget: 22
   - key: 'raw:201:0x2b0e'
-    translation: 'Las casas de mis amigos ya no estan.'
+    translation: 'Ya no quedan casas de mis amigos.'
     budget: 31
   - key: 'raw:201:0x2b82'
     translation: 'No se que asunto'
@@ -83699,7 +83699,7 @@ sections:
     translation: 'Dicen que Hari es asombroso.'
     budget: 30
   - key: 'raw:320:0x9d70'
-    translation: 'A mi tambien me gustaria ir a Octam!'
+    translation: 'Me encantaria ir a Octam!'
     budget: 35
   - key: 'raw:320:0x9df6'
     translation: 'Sashia: Quieren oir otra vez'

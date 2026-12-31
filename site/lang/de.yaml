@@ -3382,7 +3382,7 @@ sections:
     translation: 'eigenen Willen und greifen'
     budget: 28
   - key: 'man:4:0x4a10'
-    translation: 'Menschen an. Aber das ist nicht alles.'
+    translation: 'Menschen an. Das ist nicht alles.'
     budget: 28
   - key: 'man:4:0x4a2f'
     translation: 'Wer einen Seru als Waffe traegt,'
@@ -3733,7 +3733,7 @@ sections:
     translation: 'ich fragte gerade den'
     budget: 35
   - key: 'man:4:0x585a'
-    translation: 'Dorfaeltesten wegen der Jagd morgen.'
+    translation: 'Dorfaeltesten zur Jagd morgen.'
     budget: 33
   - key: 'man:4:0x587e'
     translation: 'Es gibt so wenig zu essen im'
@@ -5464,7 +5464,7 @@ sections:
     translation: 'Val: Ich kann das von gestern noch'
     budget: 31
   - key: 'man:13:0x2f61'
-    translation: 'nicht glauben. Dass der Genesis-Baum'
+    translation: 'nicht fassen, dass der Genesis-Baum'
     budget: 32
   - key: 'man:13:0x2f83'
     translation: 'solche Kraefte hat!'
@@ -6781,7 +6781,7 @@ sections:
     translation: 'das Leben genommen.'
     budget: 10
   - key: 'man:13:0x8181'
-    translation: 'Dorfaeltester: Ferti, dem Meeresgott,'
+    translation: 'Dorfaeltester: Ferti, dem Seegott,'
     budget: 31
   - key: 'man:13:0x81a2'
     translation: 'vertrauen wir ihre Koerper an.'
@@ -9262,7 +9262,7 @@ sections:
     translation: 'Mei: Warum hast du nichts gesagt?!'
     budget: 29
   - key: 'man:22:0x798d'
-    translation: 'Warum? Du haettest es sagen muessen!'
+    translation: 'Du haettest es sagen muessen!'
     budget: 29
   - key: 'man:22:0x79ac'
     translation: 'Ich hatte solche Angst um dich!'
@@ -9598,7 +9598,7 @@ sections:
     translation: 'Nein'
     budget: 2
   - key: 'man:31:0x1dc'
-    translation: 'Was fuer koestliches, frisches Wasser!'
+    translation: 'Was fuer herrlich frisches Wasser!'
     budget: 33
   - key: 'man:31:0x1ff'
     translation: 'TP und MP sind voll aufgefuellt.'
@@ -9658,7 +9658,7 @@ sections:
     translation: 'Lezam: Was ist los?'
     budget: 21
   - key: 'man:31:0x483'
-    translation: 'Moechtest du meine Geschichte hoeren?'
+    translation: 'Willst du meine Geschichte hoeren?'
     budget: 29
   - key: 'man:31:0x4a7'
     translation: 'Ja'
@@ -13102,7 +13102,7 @@ sections:
     translation: 'Meisterlehrer ist hier der'
     budget: 35
   - key: 'man:53:0x25fd'
-    translation: 'Staerkste. Songi kommt gleich danach.'
+    translation: 'Staerkste. Songi kommt danach.'
     budget: 26
   - key: 'man:53:0x261a'
     translation: 'So geht jedenfalls'
@@ -14053,7 +14053,7 @@ sections:
     translation: 'Jawohl!'
     budget: 9
   - key: 'man:53:0x49bf'
-    translation: 'Training faellt mir manchmal schwer.'
+    translation: 'Training ist manchmal schwer.'
     budget: 33
   - key: 'man:53:0x49e2'
     translation: 'Ich bin nicht so begabt wie der'
@@ -14641,7 +14641,7 @@ sections:
     translation: 'An einem Ort wie diesem...'
     budget: 23
   - key: 'man:53:0x60a1'
-    translation: 'Hoffentlich passiert nichts Komisches.'
+    translation: 'Hoffentlich passiert nichts.'
     budget: 31
   - key: 'man:53:0x60c5'
     translation: 'Damit kommt er nicht davon!'
@@ -16636,7 +16636,7 @@ sections:
     translation: '{c1:01}: Maya, ich verspreche...'
     budget: 22
   - key: 'man:53:0xd664'
-    translation: 'Ich verspreche, ich zerstoer den Nebel!'
+    translation: 'Ich werde den Nebel zerstoeren!'
     budget: 30
   - key: 'man:53:0xd782'
     translation: 'Zopu: Bei Songis Angriff'
@@ -17575,10 +17575,10 @@ sections:
     translation: 'ja, sogar ewig!'
     budget: 33
   - key: 'man:61:0x10f1'
-    translation: 'Doch ist Unsterblichkeit es wert, sein'
+    translation: 'Ist Unsterblichkeit es wert, sein'
     budget: 34
   - key: 'man:61:0x1115'
-    translation: 'Menschsein aufzugeben? Ich weiss es nicht.'
+    translation: 'Menschsein aufzugeben? Wer weiss.'
     budget: 32
   - key: 'man:61:0x113d'
     translation: 'Ich muss Koenig Drake'
@@ -17596,7 +17596,7 @@ sections:
     translation: 'Im Regal steht ein Buch mit dem'
     budget: 33
   - key: 'man:61:0x121a'
-    translation: 'Titel "Das Wasser von Schloss Drake".'
+    translation: 'Titel "Wasser von Schloss Drake".'
     budget: 23
   - key: 'man:61:0x1233'
     translation: 'Moechtest du es lesen?'
@@ -17689,7 +17689,7 @@ sections:
     translation: 'Genesis-Baum. Er soll seit der Zeit'
     budget: 34
   - key: 'man:61:0x168e'
-    translation: 'der Goetter ueber die Menschen wachen.'
+    translation: 'der Goetter die Menschen behueten.'
     budget: 33
   - key: 'man:61:0x16bc'
     translation: '{c1:00} schloss das Buch.'
@@ -18376,7 +18376,7 @@ sections:
     translation: '{cf:09}{c7:00}{cf:07}: Ich kann einen Seru in mich'
     budget: 31
   - key: 'man:61:0x3d8d'
-    translation: 'aufnehmen, den der Nebel rasend macht.'
+    translation: 'aufnehmen, den der Nebel wild macht.'
     budget: 32
   - key: 'man:61:0x3db0'
     translation: '{cf:09}{c7:00}{cf:07}: Seine besonderen Kraefte'
@@ -18412,7 +18412,7 @@ sections:
     translation: 'von Gimard, dem Feuer-Seru, gegen'
     budget: 33
   - key: 'man:61:0x3f85'
-    translation: 'den du kaempftest, schon aufgenommen.'
+    translation: 'den du kaempftest, schon in mir.'
     budget: 21
   - key: 'man:61:0x3fc7'
     translation: '{cf:09}{c7:00}{cf:07}: Nicht immer kann ich im'
@@ -18442,7 +18442,7 @@ sections:
     translation: '{cf:09}{c7:00}{cf:07}: Wann du sie nutzt, liegt bei'
     budget: 36
   - key: 'man:61:0x4103'
-    translation: 'dir. Aber denk daran: MP sind begrenzt.'
+    translation: 'dir. Denk daran: MP sind begrenzt.'
     budget: 33
   - key: 'man:61:0x41ec'
     translation: '{c1:00} hat geschlafen.'
@@ -18553,10 +18553,10 @@ sections:
     translation: 'fuer einen Schluessel.'
     budget: 16
   - key: 'man:78:0x5da'
-    translation: 'Dies ist die Steuerung des Wassertors.'
+    translation: 'Das ist die Wassertor-Steuerung.'
     budget: 34
   - key: 'man:78:0x5fe'
-    translation: 'Moechtest du den Schluessel einstecken'
+    translation: 'Willst du den Schluessel einstecken'
     budget: 29
   - key: 'man:78:0x61d'
     translation: 'und sie bedienen?'
@@ -18721,10 +18721,10 @@ sections:
     translation: 'ist alles, was ihnen Mut macht.'
     budget: 33
   - key: 'man:86:0x1d3c'
-    translation: 'Der Junge, den das Schicksal erwaehlt'
+    translation: 'Der Junge, vom Schicksal erwaehlt,'
     budget: 32
   - key: 'man:86:0x1d5e'
-    translation: 'hat, rettete sein Dorf mit der Kraft'
+    translation: 'rettete sein Dorf mit der Kraft'
     budget: 35
   - key: 'man:86:0x1d83'
     translation: 'des Genesis-Baums -- {c1:00}!'
@@ -19147,7 +19147,7 @@ sections:
     translation: '{cf:09}{c7:00}{cf:07}: Doch dieses Schloss ist dem'
     budget: 37
   - key: 'man:95:0x225e'
-    translation: 'Feind wichtig und wird stark bewacht.'
+    translation: 'Feind wichtig und stark bewacht.'
     budget: 30
   - key: 'man:95:0x227e'
     translation: 'Seid vorsichtig!'
@@ -20083,7 +20083,7 @@ sections:
     translation: 'schaeme ich mich!'
     budget: 12
   - key: 'man:104:0x3585'
-    translation: 'Songi: Du warst so schlecht, dass ich'
+    translation: 'Songi: Du warst so mies, dass ich'
     budget: 23
   - key: 'man:104:0x359e'
     translation: 'schon beim Zusehen Scham empfand!'
@@ -20260,7 +20260,7 @@ sections:
     translation: '{c1:02}: {c1:00}!'
     budget: 7
   - key: 'man:104:0x43e9'
-    translation: 'Wir muessen zurueck ins Biron-Kloster!'
+    translation: 'Wir muessen ins Biron-Kloster!'
     budget: 34
   - key: 'man:104:0x440d'
     translation: 'Ich bange um Meister Zopu!'
@@ -20488,7 +20488,7 @@ sections:
     translation: 'Terra, geht''s dir gut?'
     budget: 23
   - key: 'man:112:0xc1a'
-    translation: 'Komm, wir zerstoeren den Nebelgenerator!'
+    translation: 'Zerstoeren wir den Nebelgenerator!'
     budget: 33
   - key: 'man:112:0xc86'
     translation: '{cf:04}{c7:01}{cf:07}: {c1:01},'
@@ -21517,7 +21517,7 @@ sections:
     translation: 'Wir bilden uns das nur ein!'
     budget: 33
   - key: 'man:138:0x670'
-    translation: 'Alter Mann: Solange der Nebel da ist,'
+    translation: 'Alter Mann: Solang der Nebel da ist,'
     budget: 32
   - key: 'man:138:0x692'
     translation: 'geht keiner raus, und keiner'
@@ -21643,7 +21643,7 @@ sections:
     translation: 'Na gut. Auf Wiedersehen.'
     budget: 17
   - key: 'man:138:0xfc0'
-    translation: 'Alter Zauberer: Willkommen im Laden.'
+    translation: 'Alter Zauberer: Willkommen!'
     budget: 31
   - key: 'man:138:0xfe1'
     translation: 'Starke Waffen, ganz billig.'
@@ -21694,10 +21694,10 @@ sections:
     translation: 'Nein'
     budget: 2
   - key: 'man:138:0x11e4'
-    translation: 'Alter Zauberer: Na gut. Auf Wiedersehen.'
+    translation: 'Alter Zauberer: Na gut. Lebt wohl.'
     budget: 29
   - key: 'man:138:0x124c'
-    translation: 'Alter Zauberer: Willkommen im Laden.'
+    translation: 'Alter Zauberer: Willkommen!'
     budget: 31
   - key: 'man:138:0x126d'
     translation: 'Starke Waffen, ganz billig.'
@@ -21748,7 +21748,7 @@ sections:
     translation: 'Nein'
     budget: 2
   - key: 'man:138:0x146d'
-    translation: 'Alter Zauberer: Na gut. Auf Wiedersehen.'
+    translation: 'Alter Zauberer: Na gut. Lebt wohl.'
     budget: 30
   - key: 'man:138:0x14ba'
     translation: 'Alte Hexe: Mein Gasthaus ist offen!'
@@ -21781,7 +21781,7 @@ sections:
     translation: 'Ihr koennt nicht bleiben.'
     budget: 20
   - key: 'man:138:0x1688'
-    translation: 'Alte Hexe: Ich verkaufe auch Waffen!'
+    translation: 'Alte Hexe: Waffen habe ich auch!'
     budget: 35
   - key: 'man:138:0x16ad'
     translation: 'Alle scharf wie Rasiermesser.'
@@ -21832,7 +21832,7 @@ sections:
     translation: 'und sei es nur zum Umsehen.'
     budget: 33
   - key: 'man:138:0x1901'
-    translation: 'Alte Hexe: Ich verkaufe auch Zubehoer!'
+    translation: 'Alte Hexe: Zubehoer habe ich auch!'
     budget: 35
   - key: 'man:138:0x1926'
     translation: 'Genau das Richtige fuer die Reise.'
@@ -21898,7 +21898,7 @@ sections:
     translation: 'ich gerade auf Kunden gewartet.'
     budget: 23
   - key: 'man:138:0x1daf'
-    translation: 'Alter Zauberer: Willkommen in meinem'
+    translation: 'Alter Zauberer: Willkommen im'
     budget: 31
   - key: 'man:138:0x1dd0'
     translation: 'Laden. Ich habe einfach alles.'
@@ -21913,7 +21913,7 @@ sections:
     translation: 'Ich habe auf euch gewartet.'
     budget: 28
   - key: 'man:138:0x1e56'
-    translation: 'Kommt nach hinten und ruht euch aus.'
+    translation: 'Kommt nach hinten, ruht euch aus.'
     budget: 15
   - key: 'man:138:0x1e72'
     translation: 'Alter Zauberer: Verzeihung. Kunden'
@@ -22027,10 +22027,10 @@ sections:
     translation: 'Es soll eine schoene Stadt sein,'
     budget: 34
   - key: 'man:138:0x23a1'
-    translation: 'bekannt fuer einen tollen Baum und die'
+    translation: 'bekannt fuer einen Baum und die'
     budget: 34
   - key: 'man:138:0x23c5'
-    translation: 'Himmelsgaerten. Aber jetzt, wer weiss.'
+    translation: 'Himmelsgaerten. Aber jetzt?'
     budget: 32
   - key: 'man:138:0x23ee'
     translation: 'Wow! Der Nebel ist'
@@ -22357,7 +22357,7 @@ sections:
     translation: 'Nein'
     budget: 2
   - key: 'man:138:0x38d3'
-    translation: 'Na ja, wahrscheinlich machen Menschen'
+    translation: 'Na ja, wohl machen Menschen'
     budget: 33
   - key: 'man:138:0x38f6'
     translation: 'ihre Zukunft selbst, nicht Traeume...'
@@ -22429,7 +22429,7 @@ sections:
     translation: 'Klar helfe ich dir suchen!'
     budget: 33
   - key: 'man:138:0x3e86'
-    translation: 'Erst muessen wir den Nebel vernichten!'
+    translation: 'Erst muss der Nebel weg!'
     budget: 31
   - key: 'man:138:0x3f11'
     translation: '{c1:01}: Toll! Ich freu mich so!'
@@ -22570,7 +22570,7 @@ sections:
     translation: 'Wir sollten wohl Hari suchen.'
     budget: 28
   - key: 'man:138:0x48ed'
-    translation: 'Das ist wirklich ein seltsamer Traum.'
+    translation: 'Das ist ein seltsamer Traum.'
     budget: 27
   - key: 'man:138:0x4967'
     translation: '{c1:01}: Ja, du hast recht,'
@@ -22618,7 +22618,7 @@ sections:
     translation: 'Nein'
     budget: 2
   - key: 'man:146:0x4b3'
-    translation: 'Darauf sind drei huebsche Maedchen und'
+    translation: 'Es zeigt drei huebsche Maedchen und'
     budget: 33
   - key: 'man:146:0x4d6'
     translation: 'ein Paar, wohl ihre Eltern.'
@@ -22678,7 +22678,7 @@ sections:
     translation: 'Grrr!'
     budget: 6
   - key: 'man:146:0xdc8'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:146:0xde6'
     translation: 'Er sieht uns traurig an!'
@@ -22687,7 +22687,7 @@ sections:
     translation: 'Grrr...'
     budget: 8
   - key: 'man:146:0xe43'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:146:0xe61'
     translation: 'Er sieht uns schwermuetig'
@@ -22699,7 +22699,7 @@ sections:
     translation: 'Knurr!'
     budget: 5
   - key: 'man:146:0xec3'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:146:0xee1'
     translation: 'Er sieht uns einsam'
@@ -22711,7 +22711,7 @@ sections:
     translation: 'Grrrr...'
     budget: 9
   - key: 'man:146:0xf43'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:146:0xf61'
     translation: 'Er sieht uns mit leeren Augen'
@@ -22723,7 +22723,7 @@ sections:
     translation: 'Garrr...'
     budget: 8
   - key: 'man:146:0xfc2'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:146:0xfe0'
     translation: 'Er sieht uns drohend'
@@ -22735,7 +22735,7 @@ sections:
     translation: 'Gruuuh...'
     budget: 11
   - key: 'man:146:0x1046'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:146:0x1064'
     translation: 'Er sieht uns mit grauenvollen'
@@ -22747,7 +22747,7 @@ sections:
     translation: 'Jarrr...'
     budget: 10
   - key: 'man:146:0x10cb'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:146:0x10e9'
     translation: 'Er sieht uns mit bizarren'
@@ -22759,7 +22759,7 @@ sections:
     translation: 'Uarrr...'
     budget: 9
   - key: 'man:146:0x114c'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:146:0x116a'
     translation: 'Er sieht uns mit irren'
@@ -22783,7 +22783,7 @@ sections:
     translation: 'Nein'
     budget: 2
   - key: 'man:146:0x127f'
-    translation: 'Ihr seid schrecklich! Einfach schrecklich!'
+    translation: 'Ihr seid schrecklich! Schrecklich!'
     budget: 31
   - key: 'man:146:0x12a1'
     translation: 'Warum habt ihr das getan?'
@@ -22900,7 +22900,7 @@ sections:
     translation: 'So wurde ein Juggernaut geboren...'
     budget: 27
   - key: 'man:146:0x1789'
-    translation: 'Juggernaut zertruemmert dicke Mauern'
+    translation: 'Juggernaut bricht dicke Mauern'
     budget: 34
   - key: 'man:146:0x17ad'
     translation: 'und laesst die Erde beben. Er soll'
@@ -23083,7 +23083,7 @@ sections:
     translation: 'Saryu hat die Tochter des Wirts'
     budget: 28
   - key: 'man:146:0x1f36'
-    translation: 'rufen lassen. Das arme, arme Maedchen.'
+    translation: 'rufen lassen. Das arme Maedchen.'
     budget: 35
   - key: 'man:146:0x1f5e'
     translation: 'Die Soldaten holten die Braeute,'
@@ -23380,7 +23380,7 @@ sections:
     translation: 'ins Schloss schicken zu muessen...'
     budget: 25
   - key: 'man:146:0x2ceb'
-    translation: 'Koennte ich nur an ihrer Stelle gehen.'
+    translation: 'Koennte ich nur fuer sie gehen.'
     budget: 31
   - key: 'man:146:0x2d0f'
     translation: 'Ich kann euch nicht genug danken.'
@@ -23773,7 +23773,7 @@ sections:
     translation: 'als Seru-Braeute.'
     budget: 5
   - key: 'man:146:0x3c8b'
-    translation: 'Meine Toechter kommen nicht zurueck.'
+    translation: 'Meine Toechter kommen nie zurueck.'
     budget: 30
   - key: 'man:146:0x3cab'
     translation: 'Wer weiss, ob noch Lebenskraft'
@@ -24850,7 +24850,7 @@ sections:
     translation: 'Grrrr!'
     budget: 7
   - key: 'man:166:0xe0e'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0xe2c'
     translation: 'Er wirkt aengstlich.'
@@ -24859,7 +24859,7 @@ sections:
     translation: 'Knurr...'
     budget: 8
   - key: 'man:166:0xe76'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0xe94'
     translation: 'Er scheint Schmerzen zu haben.'
@@ -24868,7 +24868,7 @@ sections:
     translation: 'Blurg mah-harg ibrumm...'
     budget: 24
   - key: 'man:166:0xef9'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0xf17'
     translation: 'Er lallt unverstaendlich.'
@@ -24877,7 +24877,7 @@ sections:
     translation: 'Knurr...'
     budget: 8
   - key: 'man:166:0xf6e'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0xf8c'
     translation: 'Er scheint Schmerzen zu haben.'
@@ -24886,7 +24886,7 @@ sections:
     translation: 'Knurr...'
     budget: 8
   - key: 'man:166:0xfe1'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0xfff'
     translation: 'Er scheint Schmerzen zu haben.'
@@ -24895,7 +24895,7 @@ sections:
     translation: 'Blurg mah-harg ibrumm...'
     budget: 24
   - key: 'man:166:0x1064'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0x1082'
     translation: 'Er lallt unverstaendlich'
@@ -25045,7 +25045,7 @@ sections:
     translation: 'macht das moeglich!'
     budget: 23
   - key: 'man:166:0x1759'
-    translation: 'Irgendwie haben wir ueberlebt, aber...'
+    translation: 'Irgendwie ueberlebten wir, aber...'
     budget: 27
   - key: 'man:166:0x1777'
     translation: 'In den zehn Jahren, die wir'
@@ -25093,7 +25093,7 @@ sections:
     translation: 'lebt im Traum und erzaehlt von'
     budget: 35
   - key: 'man:166:0x1978'
-    translation: 'Vergangenheit, Gegenwart und Zukunft.'
+    translation: 'frueher, von heute und von morgen.'
     budget: 30
   - key: 'man:166:0x199b'
     translation: 'Ein Reisender sagte uns,'
@@ -25135,7 +25135,7 @@ sections:
     translation: 'Grrrr...'
     budget: 9
   - key: 'man:166:0x1b8f'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0x1bad'
     translation: 'Er wirkt aengstlich.'
@@ -25144,7 +25144,7 @@ sections:
     translation: 'Grrrr...'
     budget: 9
   - key: 'man:166:0x1bfe'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0x1c1c'
     translation: 'Er wirkt aengstlich.'
@@ -25261,13 +25261,13 @@ sections:
     translation: 'Grrrr...'
     budget: 9
   - key: 'man:166:0x2218'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0x2236'
     translation: 'Er wirkt aengstlich.'
     budget: 16
   - key: 'man:166:0x2273'
-    translation: 'Was fuer ein Traum: Piura und Gimard'
+    translation: 'So ein Traum: Piura und Gimard'
     budget: 35
   - key: 'man:166:0x2298'
     translation: 'machten mir einen Antrag, und ich'
@@ -25303,7 +25303,7 @@ sections:
     translation: 'Grrrr...'
     budget: 9
   - key: 'man:166:0x2429'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0x2447'
     translation: 'Er wirkt aengstlich.'
@@ -25342,7 +25342,7 @@ sections:
     translation: 'Grrrr...'
     budget: 9
   - key: 'man:166:0x2627'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0x2645'
     translation: 'Er wirkt aengstlich.'
@@ -25378,7 +25378,7 @@ sections:
     translation: 'Grrrr...'
     budget: 9
   - key: 'man:166:0x27c3'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0x27e1'
     translation: 'Er wirkt aengstlich.'
@@ -25780,7 +25780,7 @@ sections:
     translation: 'Grrrr...'
     budget: 9
   - key: 'man:166:0x38df'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0x38fd'
     translation: 'Er wirkt aengstlich.'
@@ -25789,7 +25789,7 @@ sections:
     translation: 'Grrr!'
     budget: 6
   - key: 'man:166:0x394b'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0x3969'
     translation: 'Er scheint Schmerzen zu haben.'
@@ -25798,7 +25798,7 @@ sections:
     translation: 'Grrr!'
     budget: 6
   - key: 'man:166:0x39c2'
-    translation: 'Ein Mensch, von einem Seru besessen!'
+    translation: 'Ein Mensch, vom Seru besessen!'
     budget: 28
   - key: 'man:166:0x39e0'
     translation: 'Er scheint Schmerzen zu haben.'
@@ -25855,7 +25855,7 @@ sections:
     translation: 'Der Nebel ist weg, ich bin wieder ein'
     budget: 32
   - key: 'man:166:0x3c44'
-    translation: 'Mensch, doch mein armer Sohn ist fort.'
+    translation: 'Mensch, doch mein Sohn ist fort.'
     budget: 31
   - key: 'man:166:0x3c66'
     translation: 'Er muss gestorben sein, als wir'
@@ -27157,7 +27157,7 @@ sections:
     translation: 'Zalan: Bitte lasst mich'
     budget: 32
   - key: 'man:166:0x8dd2'
-    translation: 'irgendwann einen Blick darauf werfen.'
+    translation: 'bald einen Blick darauf werfen.'
     budget: 15
   - key: 'man:166:0x8de6'
     translation: 'Zalan: Wie schade. Ich wollte'
@@ -27169,7 +27169,7 @@ sections:
     translation: 'Zalan: Bitte lasst mich'
     budget: 32
   - key: 'man:166:0x8e44'
-    translation: 'irgendwann einen Blick darauf werfen.'
+    translation: 'bald einen Blick darauf werfen.'
     budget: 15
   - key: 'man:166:0x8e58'
     translation: 'Zalan: Wie schade. Ich wollte'
@@ -27181,7 +27181,7 @@ sections:
     translation: 'Zalan: Bitte lasst mich'
     budget: 32
   - key: 'man:166:0x8eb6'
-    translation: 'irgendwann einen Blick darauf werfen.'
+    translation: 'bald einen Blick darauf werfen.'
     budget: 15
   - key: 'man:166:0x8eca'
     translation: 'Zalan: Wie schade. Ich wollte'
@@ -27193,7 +27193,7 @@ sections:
     translation: 'Zalan: Bitte lasst mich'
     budget: 32
   - key: 'man:166:0x8f28'
-    translation: 'irgendwann einen Blick darauf werfen.'
+    translation: 'bald einen Blick darauf werfen.'
     budget: 15
   - key: 'man:166:0x8f3c'
     translation: 'Zalan: Oh, verstehe. Schade.'
@@ -28573,7 +28573,7 @@ sections:
     translation: 'Nein'
     budget: 2
   - key: 'man:183:0x1789'
-    translation: 'Gut! Ehe der Nebel die Welt bedeckte,'
+    translation: 'Gut! Bevor der Nebel kam,'
     budget: 33
   - key: 'man:183:0x17ac'
     translation: 'kamen viele Reisende her,'
@@ -28624,7 +28624,7 @@ sections:
     translation: 'Fuerst Saryu sei verrueckt geworden.'
     budget: 30
   - key: 'man:183:0x19b4'
-    translation: 'Wirklich? Auch Ratayu war fuer seine'
+    translation: 'Wirklich? Ratayu war auch fuer die'
     budget: 33
   - key: 'man:183:0x19d7'
     translation: 'heissen Quellen bekannt. Wer weiss,'
@@ -28921,7 +28921,7 @@ sections:
     translation: 'Besitz ergreifen.'
     budget: 25
   - key: 'man:183:0x2fc8'
-    translation: 'Aber hier ist kein Nebel, da kann man'
+    translation: 'Hier ist kein Nebel, da kann man'
     budget: 33
   - key: 'man:183:0x2feb'
     translation: 'Seru gefahrlos tragen. Noetig'
@@ -28954,7 +28954,7 @@ sections:
     translation: 'Aber jetzt, wo der Nebel weg ist,'
     budget: 30
   - key: 'man:183:0x30dd'
-    translation: 'kann man Seru wieder gefahrlos tragen.'
+    translation: 'kann man Seru gefahrlos tragen.'
     budget: 34
   - key: 'man:183:0x314d'
     translation: 'Vor dem Nebel war das hier der'
@@ -29683,7 +29683,7 @@ sections:
     translation: 'Jetzt, wo die Sebucus-Inseln frei'
     budget: 35
   - key: 'man:183:0x5292'
-    translation: 'vom Nebel sind, kommen die Touristen'
+    translation: 'vom Nebel sind, kommen Touristen'
     budget: 35
   - key: 'man:183:0x52b7'
     translation: 'wieder mit den Flugwagen.'
@@ -30034,7 +30034,7 @@ sections:
     translation: 'Verkehrsknotenpunkt, und die'
     budget: 30
   - key: 'man:183:0x62e1'
-    translation: 'Flugwagen waren das Transportmittel.'
+    translation: 'Flugwagen dienten als Transport.'
     budget: 31
   - key: 'man:183:0x6303'
     translation: 'Grosse Seru bewegten diese Wagen.'
@@ -30397,7 +30397,7 @@ sections:
     translation: 'treiben wir die Windmuehlen an.'
     budget: 23
   - key: 'man:183:0x7414'
-    translation: 'Die Windmuehlen sollten den Touristen'
+    translation: 'Die Windmuehlen sollten Touristen'
     budget: 32
   - key: 'man:183:0x7436'
     translation: 'Kuehlung bringen. Dann fanden wir'
@@ -30613,10 +30613,10 @@ sections:
     translation: 'komme noch aus Gewohnheit.'
     budget: 24
   - key: 'man:183:0x7dfc'
-    translation: 'Es ist oede, die Stadt nicht verlassen'
+    translation: 'Es ist oede, hier nicht weg zu'
     budget: 29
   - key: 'man:183:0x7e1b'
-    translation: 'zu koennen, aber ich bin es gewohnt.'
+    translation: 'koennen, aber ich bin es gewohnt.'
     budget: 35
   - key: 'man:183:0x7e43'
     translation: 'Ob es da draussen irgendwo eine'
@@ -30994,7 +30994,7 @@ sections:
     translation: 'Danpas: Die Seru wuerden uns alle'
     budget: 32
   - key: 'man:183:0x922e'
-    translation: 'fressen oder von uns Besitz ergreifen.'
+    translation: 'fressen oder Besitz ergreifen.'
     budget: 27
   - key: 'man:183:0x924c'
     translation: 'Danpas: Darum bereite ich mich'
@@ -31267,7 +31267,7 @@ sections:
     translation: 'Sashia: Geht zum Rem-Tempel!'
     budget: 32
   - key: 'man:183:0x9eca'
-    translation: 'Seht die vier Buecher der Prophezeiung!'
+    translation: 'Seht die vier Prophezeiungsbuecher!'
     budget: 31
   - key: 'man:183:0x9eeb'
     translation: 'Habt ihr alle gesehen,'
@@ -32029,7 +32029,7 @@ sections:
     translation: 'Sashia: Geht zum Rem-Tempel!'
     budget: 32
   - key: 'man:183:0xcf6d'
-    translation: 'Seht die vier Buecher der Prophezeiung!'
+    translation: 'Seht die vier Prophezeiungsbuecher!'
     budget: 31
   - key: 'man:183:0xcf8e'
     translation: 'Habt ihr alle gesehen,'
@@ -32044,7 +32044,7 @@ sections:
     translation: 'grossen Schluessel, die Sternperle!'
     budget: 26
   - key: 'man:183:0xd082'
-    translation: '{c1:02}: Vier Buecher der Prophezeiung?'
+    translation: '{c1:02}: Vier Prophezeiungsbuecher?'
     budget: 27
   - key: 'man:183:0xd09f'
     translation: 'Sternperle? Was ist das,'
@@ -40807,7 +40807,7 @@ sections:
     translation: 'Ich habe diese triste Mauer satt!'
     budget: 30
   - key: 'man:348:0x1db3'
-    translation: 'Wenn sie doch jemand einreissen wuerde!'
+    translation: 'Wenn sie doch jemand einrisse!'
     budget: 35
   - key: 'man:348:0x1e02'
     translation: 'Val: {c1:00}, du hast uns gestern'
@@ -41587,7 +41587,7 @@ sections:
     translation: 'Mei: Oh, {c1:00}, aergere mich nicht!'
     budget: 29
   - key: 'man:348:0x5283'
-    translation: 'Du hast genau gehoert, was sie sagte!'
+    translation: 'Du hast gehoert, was sie sagte!'
     budget: 34
   - key: 'man:348:0x52a8'
     translation: 'Mei: {c1:00}, ich werde fleissig'
@@ -41815,7 +41815,7 @@ sections:
     translation: 'Er hat Stachelhaare!'
     budget: 18
   - key: 'man:348:0x5fe4'
-    translation: 'Genau, er hat mir seinen Namen gesagt.'
+    translation: 'Genau, er sagte seinen Namen.'
     budget: 34
   - key: 'man:348:0x602b'
     translation: 'Songi! Er heisst Songi!'
@@ -42649,7 +42649,7 @@ sections:
     translation: 'Wenn ihr Soren-Zubehoer braucht,'
     budget: 34
   - key: 'man:355:0x1606'
-    translation: 'verkaufe ich es zum Selbstkostenpreis.'
+    translation: 'verkaufe ich es zum Selbstpreis.'
     budget: 30
   - key: 'man:355:0x1640'
     translation: 'Denkt dran, es gibt nur einen'
@@ -43591,7 +43591,7 @@ sections:
     translation: 'die Welt zu retten...'
     budget: 34
   - key: 'man:355:0x5791'
-    translation: 'Cructes: Gegen das Schwebende Schloss'
+    translation: 'Cructes: Gegen dieses Schloss'
     budget: 26
   - key: 'man:355:0x57ad'
     translation: 'haben wir alles versucht.'
@@ -46174,7 +46174,7 @@ sections:
     translation: 'suchen wir die Soren!'
     budget: 21
   - key: 'man:408:0x2cb6'
-    translation: 'Sie koennen uns nach Conkram bringen!'
+    translation: 'Sie bringen uns nach Conkram!'
     budget: 28
   - key: 'man:408:0x2da0'
     translation: 'Dann war der Soren, den ich sah,'
@@ -47620,7 +47620,7 @@ sections:
     translation: '{cf:05}{c7:02}{cf:07}: Stellt euch den'
     budget: 21
   - key: 'man:417:0x1b5d'
-    translation: 'gesunden, erwachten Genesis-Baum vor!'
+    translation: 'gesunden, wachen Genesis-Baum vor!'
     budget: 30
   - key: 'man:417:0x1c04'
     translation: '{cf:09}{c7:00}{cf:07}: Konzentriert euch!'
@@ -48544,13 +48544,13 @@ sections:
     translation: 'enwelt, Mut...baum in Seru-kai.'
     budget: 32
   - key: 'man:435:0x2aad'
-    translation: 'Zum Schutz zweier Welten setzte Tieg'
+    translation: 'Zum Schutz beider Welten gab Tieg'
     budget: 34
   - key: 'man:435:0x2ad1'
     translation: 'zehn Genesis-Baeume in die Welt der'
     budget: 36
   - key: 'man:435:0x2af7'
-    translation: 'Menschen, den Mutterbaum in Seru-kai.'
+    translation: 'Menschen, Mutterbaum in Seru-kai.'
     budget: 34
   - key: 'man:435:0x2c08'
     translation: 'Am... Anfa... ...war Tieg...'
@@ -48799,7 +48799,7 @@ sections:
     translation: 'Darum darf ein Faenger nur bei'
     budget: 31
   - key: 'man:435:0x376e'
-    translation: 'Sonnenaufgang durch Uru Mais ziehen.'
+    translation: 'Sonnenaufgang durch Uru Mais.'
     budget: 25
   - key: 'man:435:0x3794'
     translation: 'Uru Mais ist von abends bis'
@@ -49282,13 +49282,13 @@ sections:
     translation: 'die Menschenwelt und Seru-kai.'
     budget: 29
   - key: 'man:435:0x4978'
-    translation: 'Zum Schutz zweier Welten setzte Tieg'
+    translation: 'Zum Schutz beider Welten gab Tieg'
     budget: 34
   - key: 'man:435:0x499c'
     translation: 'zehn Genesis-Baeume in die Welt der'
     budget: 36
   - key: 'man:435:0x49c2'
-    translation: 'Menschen, den Mutterbaum in Seru-kai.'
+    translation: 'Menschen, Mutterbaum in Seru-kai.'
     budget: 34
   - key: 'man:435:0x49ea'
     translation: 'Um Seru-kai zu lenken, waehlte'
@@ -50131,7 +50131,7 @@ sections:
     translation: 'Mensch und Ra-Seru und oeffnet'
     budget: 32
   - key: 'man:435:0xb76f'
-    translation: 'hier und jetzt das Tor zu Seiner Welt!'
+    translation: 'hier und nun das Tor in Seine Welt!'
     budget: 31
   - key: 'man:435:0xb7f1'
     translation: '{c1:01}: {c1:00}, {c1:02}...'
@@ -51328,7 +51328,7 @@ sections:
     translation: 'Koenigin Minea: Ein schoener Name.'
     budget: 34
   - key: 'man:466:0xc21'
-    translation: '{c1:01}, das Versprechen einer neuen Zeit!'
+    translation: '{c1:01}, Versprechen einer neuen Zeit!'
     budget: 29
   - key: 'man:466:0xc5f'
     translation: 'Koenig Nebular: Ja! Eine neue Zeit'
@@ -53167,7 +53167,7 @@ sections:
     translation: '{c1:01}: Gut, {c1:02}.'
     budget: 11
   - key: 'man:493:0x2fa8'
-    translation: 'Um Grantes kuemmere ich mich spaeter!'
+    translation: 'Grantes kommt spaeter dran!'
     budget: 32
   - key: 'man:502:0x112'
     translation: 'Der Strom ist aus und'
@@ -53245,7 +53245,7 @@ sections:
     translation: 'der Verzweiflung!'
     budget: 11
   - key: 'man:502:0x8a5'
-    translation: 'Frueher nannte ich Sol eine tote Welt,'
+    translation: 'Ich nannte Sol einst eine tote Welt,'
     budget: 32
   - key: 'man:502:0x8c7'
     translation: 'ein Paradies der Verzweiflung...'
@@ -53272,7 +53272,7 @@ sections:
     translation: 'Genesis-Baum am Kriegerplatz'
     budget: 36
   - key: 'man:502:0x9d2'
-    translation: 'verdorrt und aufs Dach gekommen sein.'
+    translation: 'verdorrt und nun auf dem Dach sein.'
     budget: 31
   - key: 'man:502:0x9f8'
     translation: 'Genesis-Baum? Jetzt, wo du'
@@ -53314,7 +53314,7 @@ sections:
     translation: 'Diese Biron-Leute haetten mir doch'
     budget: 34
   - key: 'man:502:0xb57'
-    translation: 'von ihrem Genesis-Baum sagen koennen!'
+    translation: 'vom Genesis-Baum sagen koennen!'
     budget: 27
   - key: 'man:502:0xb75'
     translation: 'Dann waere ich zurueck zum'
@@ -54535,7 +54535,7 @@ sections:
     translation: 'keinen Widerstand!'
     budget: 10
   - key: 'man:510:0x37d6'
-    translation: 'Gaza: Sonst toetet euch meine Klinge!'
+    translation: 'Gaza: Sonst faellt euch mein Stahl!'
     budget: 32
   - key: 'man:510:0x3977'
     translation: 'Unverschaemtes Pack!'
@@ -54706,7 +54706,7 @@ sections:
     translation: '{c1:02}: Welch sinnloser Kampf!'
     budget: 27
   - key: 'man:510:0x4673'
-    translation: 'Warum muss Mensch gegen Mensch sein?!'
+    translation: 'Warum Mensch gegen Mensch?!'
     budget: 28
   - key: 'man:510:0x46a1'
     translation: '{c1:02}: {c1:00},'
@@ -56479,7 +56479,7 @@ sections:
     translation: 'hier viel Spass haben!'
     budget: 18
   - key: 'man:543:0x30fd'
-    translation: 'Also lasst euch gehen und habt Spass!'
+    translation: 'Also legt los und habt Spass!'
     budget: 34
   - key: 'man:543:0x3127'
     translation: 'Ach ja, stimmt.'
@@ -58000,7 +58000,7 @@ sections:
     translation: 'Auf Wiedersehen!'
     budget: 9
   - key: 'man:552:0x4abc'
-    translation: 'Ich weiss, wer uns an die Freunde des'
+    translation: 'Ich weiss, wer uns an Freunde des'
     budget: 36
   - key: 'man:552:0x4ae2'
     translation: 'Nebels verriet. Wollt ihr es wissen?'
@@ -71116,7 +71116,7 @@ sections:
     translation: 'bevor du gehst.'
     budget: 15
   - key: 'man:742:0x137f'
-    translation: 'Maya: Mach dir um mich keine Sorgen.'
+    translation: 'Maya: Sorg dich nicht um mich.'
     budget: 27
   - key: 'man:742:0x139d'
     translation: 'Maya: Ich komme zurecht. Aber bitte,'
@@ -73714,7 +73714,7 @@ sections:
     translation: 'Cara: Laesst dich aushalten...'
     budget: 27
   - key: 'man:774:0x38ef'
-    translation: 'Du bist ja schlimmer als ein Zuhaelter!'
+    translation: 'Schlimmer als ein Zuhaelter!'
     budget: 29
   - key: 'man:774:0x3a3c'
     translation: '{c1:01}: {c1:00}, was ist ein Zuhaelter?'
@@ -73945,7 +73945,7 @@ sections:
     translation: '{c1:02}: Ich weiss nicht, ob du den'
     budget: 28
   - key: 'man:774:0x5444'
-    translation: 'Menschen verletzt hast, den du liebst...'
+    translation: 'verletzt hast, den du liebst...'
     budget: 24
   - key: 'man:774:0x54ab'
     translation: '{c1:02}: Und du kannst dich von'
@@ -74306,7 +74306,7 @@ sections:
     translation: 'Doch wiegt Unsterblichkeit es auf,'
     budget: 34
   - key: 'raw:70:0x94d'
-    translation: 'kein Mensch mehr zu sein? Wer weiss...'
+    translation: 'kein Mensch zu sein? Wer weiss...'
     budget: 31
   - key: 'raw:70:0x96f'
     translation: 'Das muss ich Koenig Drake melden.'
@@ -74321,7 +74321,7 @@ sections:
     translation: 'Im Regal steht ein Buch mit dem'
     budget: 33
   - key: 'raw:70:0xa3c'
-    translation: 'Titel "Das Wasser von Schloss Drake".'
+    translation: 'Titel "Wasser von Schloss Drake".'
     budget: 23
   - key: 'raw:70:0xa55'
     translation: 'Moechtest du es lesen?'
@@ -74417,7 +74417,7 @@ sections:
     translation: 'Genesis-Baum, der seit der Zeit'
     budget: 33
   - key: 'raw:70:0xda8'
-    translation: 'der Goetter ueber die Menschen wacht.'
+    translation: 'der Goetter die Menschen behuetet.'
     budget: 33
   - key: 'raw:70:0xdce'
     translation: '{c1:00} schloss das Buch.'
@@ -75197,7 +75197,7 @@ sections:
     translation: 'Das Biron-Kloster hat den Nebel'
     budget: 27
   - key: 'raw:70:0x2db1'
-    translation: 'also ueberstanden! Wusste ich''s doch!'
+    translation: 'also ueberstanden! Wusste ich''s!'
     budget: 20
   - key: 'raw:70:0x2dca'
     translation: 'Koenig Drake ist wohl bekuemmert'
@@ -75206,7 +75206,7 @@ sections:
     translation: 'ueber das, was in Rim Elm geschah.'
     budget: 28
   - key: 'raw:70:0x2e24'
-    translation: 'Ihr habt vom Koenig doch den Wasser-'
+    translation: 'Ihr habt vom Koenig den Wasser-'
     budget: 26
   - key: 'raw:70:0x2e40'
     translation: 'schluessel, oder? Dann schliesst'
@@ -75746,7 +75746,7 @@ sections:
     translation: 'nannte sich Zeto.'
     budget: 23
   - key: 'raw:70:0x443a'
-    translation: 'Hm. Der Name kommt mir bekannt vor,'
+    translation: 'Hm. Der Name klingt bekannt,'
     budget: 34
   - key: 'raw:70:0x445e'
     translation: 'aber ich weiss nicht mehr, woher.'
@@ -77030,7 +77030,7 @@ sections:
     translation: 'von Gimard, dem Feuer-Seru, gegen'
     budget: 33
   - key: 'raw:70:0x7ec5'
-    translation: 'den du kaempftest, schon aufgenommen.'
+    translation: 'den du kaempftest, schon in mir.'
     budget: 21
   - key: 'raw:70:0x7edd'
     translation: '{cf:09}{c7:00}{cf:07}: Nicht immer kann ich im'
@@ -78155,7 +78155,7 @@ sections:
     translation: 'Um aus der Hoehle zu kommen,'
     budget: 32
   - key: 'raw:157:0x2c87'
-    translation: 'muessen wir wohl gegen ihn kaempfen.'
+    translation: 'muessen wir wohl mit ihm kaempfen.'
     budget: 28
   - key: 'raw:157:0x2d4c'
     translation: '{cf:04}{c7:01}{cf:07}: !'
@@ -78200,7 +78200,7 @@ sections:
     translation: 'Ort bist du zu einer guten Frau'
     budget: 32
   - key: 'raw:157:0x3237'
-    translation: 'geworden. Ich bin sehr stolz auf dich.'
+    translation: 'geworden. Ich bin stolz auf dich.'
     budget: 34
   - key: 'raw:157:0x325c'
     translation: '{cf:04}{c7:01}{cf:07}: Nun muss ich dir'
@@ -79451,7 +79451,7 @@ sections:
     translation: 'brauchen koennt, aber ihr bekommt'
     budget: 28
   - key: 'raw:201:0x2264'
-    translation: 'Waffen und Ruestung zum Selbstpreis.'
+    translation: 'Waffen, Ruestung zum Selbstpreis.'
     budget: 31
   - key: 'raw:201:0x22a5'
     translation: 'Ach so.'
@@ -82376,7 +82376,7 @@ sections:
     translation: 'hoerte ich einmal...'
     budget: 13
   - key: 'raw:228:0x3c55'
-    translation: '{c1:02}: Im Koenigreich Karisto fuehrten'
+    translation: '{c1:02}: In Karisto fuehrten'
     budget: 27
   - key: 'raw:228:0x3c72'
     translation: 'Sol und Conkram Krieg,'
@@ -82796,7 +82796,7 @@ sections:
     translation: 'Nein'
     budget: 2
   - key: 'raw:320:0x178d'
-    translation: 'Gut! Ehe der Nebel die Welt bedeckte,'
+    translation: 'Gut! Bevor der Nebel kam,'
     budget: 33
   - key: 'raw:320:0x17b0'
     translation: 'kamen viele Reisende her,'
@@ -82847,7 +82847,7 @@ sections:
     translation: 'Fuerst Saryu sei verrueckt geworden.'
     budget: 30
   - key: 'raw:320:0x19b8'
-    translation: 'Wirklich? Auch Ratayu war fuer seine'
+    translation: 'Wirklich? Ratayu war auch fuer die'
     budget: 33
   - key: 'raw:320:0x19db'
     translation: 'heissen Quellen bekannt. Wer weiss,'
@@ -83144,7 +83144,7 @@ sections:
     translation: 'Besitz ergreifen.'
     budget: 25
   - key: 'raw:320:0x2fcc'
-    translation: 'Aber hier ist kein Nebel, da kann man'
+    translation: 'Hier ist kein Nebel, da kann man'
     budget: 33
   - key: 'raw:320:0x2fef'
     translation: 'Seru gefahrlos tragen. Noetig'
@@ -83177,7 +83177,7 @@ sections:
     translation: 'Aber jetzt, wo der Nebel weg ist,'
     budget: 30
   - key: 'raw:320:0x30e1'
-    translation: 'kann man Seru wieder gefahrlos tragen.'
+    translation: 'kann man Seru gefahrlos tragen.'
     budget: 34
   - key: 'raw:320:0x3151'
     translation: 'Vor dem Nebel war das hier der'
@@ -83906,7 +83906,7 @@ sections:
     translation: 'Jetzt, wo die Sebucus-Inseln frei'
     budget: 35
   - key: 'raw:320:0x5296'
-    translation: 'vom Nebel sind, kommen die Touristen'
+    translation: 'vom Nebel sind, kommen Touristen'
     budget: 35
   - key: 'raw:320:0x52bb'
     translation: 'wieder mit den Flugwagen.'
@@ -84257,7 +84257,7 @@ sections:
     translation: 'Verkehrsknotenpunkt, und die'
     budget: 30
   - key: 'raw:320:0x62e5'
-    translation: 'Flugwagen waren das Transportmittel.'
+    translation: 'Flugwagen dienten als Transport.'
     budget: 31
   - key: 'raw:320:0x6307'
     translation: 'Grosse Seru bewegten diese Wagen.'
@@ -84620,7 +84620,7 @@ sections:
     translation: 'treiben wir die Windmuehlen an.'
     budget: 23
   - key: 'raw:320:0x7418'
-    translation: 'Die Windmuehlen sollten den Touristen'
+    translation: 'Die Windmuehlen sollten Touristen'
     budget: 32
   - key: 'raw:320:0x743a'
     translation: 'Kuehlung bringen. Dann fanden wir'
@@ -84836,10 +84836,10 @@ sections:
     translation: 'komme noch aus Gewohnheit.'
     budget: 24
   - key: 'raw:320:0x7e00'
-    translation: 'Es ist oede, die Stadt nicht verlassen'
+    translation: 'Es ist oede, hier nicht weg zu'
     budget: 29
   - key: 'raw:320:0x7e1f'
-    translation: 'zu koennen, aber ich bin es gewohnt.'
+    translation: 'koennen, aber ich bin es gewohnt.'
     budget: 35
   - key: 'raw:320:0x7e47'
     translation: 'Ob es da draussen irgendwo eine'
@@ -85217,7 +85217,7 @@ sections:
     translation: 'Danpas: Die Seru wuerden uns alle'
     budget: 32
   - key: 'raw:320:0x9232'
-    translation: 'fressen oder von uns Besitz ergreifen.'
+    translation: 'fressen oder Besitz ergreifen.'
     budget: 27
   - key: 'raw:320:0x9250'
     translation: 'Danpas: Darum bereite ich mich'
@@ -85490,7 +85490,7 @@ sections:
     translation: 'Sashia: Geht zum Rem-Tempel!'
     budget: 32
   - key: 'raw:320:0x9ece'
-    translation: 'Seht die vier Buecher der Prophezeiung!'
+    translation: 'Seht die vier Prophezeiungsbuecher!'
     budget: 31
   - key: 'raw:320:0x9eef'
     translation: 'Habt ihr alle gesehen,'
@@ -86252,7 +86252,7 @@ sections:
     translation: 'Sashia: Geht zum Rem-Tempel!'
     budget: 32
   - key: 'raw:320:0xcfa4'
-    translation: 'Seht die vier Buecher der Prophezeiung!'
+    translation: 'Seht die vier Prophezeiungsbuecher!'
     budget: 31
   - key: 'raw:320:0xcfc5'
     translation: 'Habt ihr alle gesehen,'
@@ -86267,7 +86267,7 @@ sections:
     translation: 'grossen Schluessel, die Sternperle!'
     budget: 26
   - key: 'raw:320:0xd0b9'
-    translation: '{c1:02}: Vier Buecher der Prophezeiung?'
+    translation: '{c1:02}: Vier Prophezeiungsbuecher?'
     budget: 27
   - key: 'raw:320:0xd0d6'
     translation: 'Sternperle? Was ist das,'
@@ -86597,7 +86597,7 @@ sections:
     translation: 'mit viel Licht zu haben.'
     budget: 19
   - key: 'raw:339:0x1897'
-    translation: 'Ich mag mein Haus! Es wackelt nicht!'
+    translation: 'Mein Haus ist gut! Es wackelt nicht!'
     budget: 34
   - key: 'raw:339:0x1909'
     translation: '{c1:00} gab dem'
@@ -86957,7 +86957,7 @@ sections:
     translation: 'Wird die Wirklichkeit zum Albtraum'
     budget: 35
   - key: 'raw:339:0x28e1'
-    translation: 'und bringt der Albtraum Verzweiflung,'
+    translation: 'und der Albtraum zu Verzweiflung,'
     budget: 29
   - key: 'raw:339:0x2900'
     translation: 'ist der Gott Rem die letzte Hoffnung.'
@@ -90962,7 +90962,7 @@ sections:
     translation: 'Dr. Usha: Ich habe euch im'
     budget: 32
   - key: 'raw:401:0x6802'
-    translation: 'Conkram der Vergangenheit getroffen?'
+    translation: 'Conkram von damals getroffen?'
     budget: 27
   - key: 'raw:401:0x6820'
     translation: 'Dr. Usha: Hmm.'
