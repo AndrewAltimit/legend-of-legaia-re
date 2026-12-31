@@ -34,7 +34,11 @@ fn key_of(b: Button) -> Option<KeyCode> {
 
 impl Pad {
     pub(crate) fn new() -> Self {
-        let gilrs = Gilrs::new()
+        // No rumble here, and gilrs' writes to an idle controller 20 times a
+        // second.
+        let gilrs = gilrs::GilrsBuilder::new()
+            .with_force_feedback(false)
+            .build()
             .map_err(|e| log::warn!("controllers are not read: {e}"))
             .ok();
         Self { gilrs, held: None }

@@ -1990,6 +1990,10 @@ impl LauncherApp {
             Ok(g) => {
                 log::info!("launcher: game started on {}", info.bin.display());
                 self.game = Some(g);
+                // The controllers are the game's until it ends: read here
+                // too, each would be held open by both. `open_window` takes
+                // them back.
+                self.pad = None;
                 self.status = None;
                 self.failure_report = None;
                 self.failure_file = None;

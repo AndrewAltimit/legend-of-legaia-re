@@ -84,6 +84,8 @@ mod panel_mouse;
 pub(crate) mod player_screenshot;
 #[path = "window/record.rs"]
 mod record;
+#[cfg(gilrs)]
+mod rumble;
 #[path = "window/run.rs"]
 mod run;
 #[path = "window/save_rack_disk.rs"]

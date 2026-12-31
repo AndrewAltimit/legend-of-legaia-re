@@ -194,15 +194,13 @@ pub struct GamepadHost {
     /// until they are let go ([`Self::swallow_held`]).
     phys_held: u32,
     swallow: u32,
-    /// The two force-feedback effects (`[strong, weak]`) playing at full
-    /// magnitude on every rumble-capable controller, their gains the motors'
-    /// levels (`Self::set_rumble`). Built on the first rumble.
+    /// The controllers' motors ([`super::rumble`]), from the first rumble on.
     #[cfg(gilrs)]
-    rumble: Option<[gilrs::ff::Effect; 2]>,
+    rumble: Option<super::rumble::Motors>,
     /// What each controller is and how its buttons are read.
     #[cfg(gilrs)]
     watch: super::pad_watch::PadWatch,
-    /// The levels last handed to the effects.
+    /// The levels last handed to the motors.
     rumble_last: legaia_engine_system::rumble::RumbleFrame,
 }
 
@@ -219,7 +217,11 @@ impl GamepadHost {
         }
         #[cfg(gilrs)]
         {
-            match gilrs::Gilrs::new() {
+            // Its force feedback off: `super::rumble` drives the motors.
+            match gilrs::GilrsBuilder::new()
+                .with_force_feedback(false)
+                .build()
+            {
                 Ok(gilrs) => Some(Self {
                     source: Source::Gilrs(Box::new(gilrs)),
                     tracker: StandardGamepad::default(),
@@ -432,12 +434,11 @@ impl GamepadHost {
                 )
             }
         };
-        // The effects are built for the controllers connected at the time:
-        // one that comes later gets its own at the next rumble.
         #[cfg(gilrs)]
-        if !raw.connected.is_empty() || !raw.disconnected.is_empty() {
-            self.rumble = None;
-            self.rumble_last = Default::default();
+        if (!raw.connected.is_empty() || !raw.disconnected.is_empty())
+            && let (Some(motors), Source::Gilrs(gilrs)) = (&self.rumble, &self.source)
+        {
+            motors.set_pads(rumble_pads(gilrs));
         }
         self.phys_held = raw.phys;
         self.swallow &= raw.phys;
@@ -462,25 +463,30 @@ impl GamepadHost {
     /// scripted controller has no motors; it only records the levels.
     pub(crate) fn set_rumble(&mut self, frame: legaia_engine_system::rumble::RumbleFrame) {
         let close = |a: f32, b: f32| (a - b).abs() < 1.0 / 64.0;
-        if close(frame.strong, self.rumble_last.strong) && close(frame.weak, self.rumble_last.weak)
-        {
-            return;
+        let same = close(frame.strong, self.rumble_last.strong)
+            && close(frame.weak, self.rumble_last.weak)
+            && frame.is_active() == self.rumble_last.is_active();
+        if !same {
+            self.rumble_last = frame;
+            if matches!(self.source, Source::Platform(_))
+                && let Some(p) = crate::platform::get()
+            {
+                p.rumble(frame.strong, frame.weak);
+            }
+            #[cfg(gilrs)]
+            if let Source::Gilrs(gilrs) = &self.source
+                && self.rumble.is_none()
+            {
+                let pads = rumble_pads(gilrs);
+                if !pads.is_empty() {
+                    self.rumble = super::rumble::Motors::start(pads);
+                }
+            }
         }
-        self.rumble_last = frame;
-        if matches!(self.source, Source::Platform(_))
-            && let Some(p) = crate::platform::get()
-        {
-            p.rumble(frame.strong, frame.weak);
-        }
+        // Said every frame: the motors stop on their own when the frames do.
         #[cfg(gilrs)]
-        if let Source::Gilrs(gilrs) = &mut self.source {
-            if self.rumble.is_none() && frame.is_active() {
-                self.rumble = rumble_effects(gilrs);
-            }
-            if let Some([strong, weak]) = &self.rumble {
-                let _ = strong.set_gain(frame.strong);
-                let _ = weak.set_gain(frame.weak);
-            }
+        if let Some(motors) = &self.rumble {
+            motors.set(self.rumble_last);
         }
     }
 
@@ -561,46 +567,18 @@ fn poll_platform(
     out
 }
 
-/// The `[strong, weak]` pair of endless full-magnitude effects on every
-/// connected controller that supports force feedback, playing at gain `0`
-/// until [`GamepadHost::set_rumble`] raises them. `None` when no controller
-/// can rumble (logged once by gilrs' own refusal).
+/// The connected controllers that can rumble.
 #[cfg(gilrs)]
-fn rumble_effects(gilrs: &mut gilrs::Gilrs) -> Option<[gilrs::ff::Effect; 2]> {
-    use gilrs::ff::{BaseEffect, BaseEffectType, EffectBuilder, Replay, Ticks};
-    let ids: Vec<gilrs::GamepadId> = gilrs
+fn rumble_pads(gilrs: &gilrs::Gilrs) -> Vec<super::rumble::RumblePad> {
+    gilrs
         .gamepads()
         .filter(|(_, gp)| gp.is_connected() && gp.is_ff_supported())
-        .map(|(id, _)| id)
-        .collect();
-    if ids.is_empty() {
-        return None;
-    }
-    let mut build = |kind| {
-        let effect = EffectBuilder::new()
-            .add_effect(BaseEffect {
-                kind,
-                scheduling: Replay {
-                    play_for: Ticks::from_ms(1000),
-                    ..Default::default()
-                },
-                ..Default::default()
-            })
-            .gamepads(&ids)
-            .finish(gilrs)
-            .map_err(|e| log::warn!("gamepad: rumble unavailable ({e})"))
-            .ok()?;
-        let _ = effect.set_gain(0.0);
-        effect.play().ok()?;
-        Some(effect)
-    };
-    let strong = build(BaseEffectType::Strong {
-        magnitude: u16::MAX,
-    })?;
-    let weak = build(BaseEffectType::Weak {
-        magnitude: u16::MAX,
-    })?;
-    Some([strong, weak])
+        .map(|(_, gp)| super::rumble::RumblePad {
+            name: gp.os_name().to_string(),
+            vendor: gp.vendor_id(),
+            product: gp.product_id(),
+        })
+        .collect()
 }
 
 /// One gilrs poll: the word every connected controller holds through

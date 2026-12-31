@@ -83,8 +83,14 @@ impl PlayWindowApp {
         #[cfg(feature = "test-control")]
         self.control_after_ticks();
         // The frame's rumble, after its ticks (`BootSession::rumble_frame`).
+        // A game held still holds its last level too, which is not to run on.
+        let held = self.focus_paused || self.panel_holds_game();
         if let Some(gp) = self.gamepad.as_mut() {
-            gp.set_rumble(self.session.rumble_frame());
+            gp.set_rumble(if held {
+                Default::default()
+            } else {
+                self.session.rumble_frame()
+            });
         }
         ticks
     }

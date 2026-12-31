@@ -75,8 +75,10 @@ byte of `gp+0x618`.
 
 Port: `legaia_engine_system::rumble` (the kernel), `World::rumble` (the two words, the field
 writes and their ramps, the Events commit), and `BootSession::rumble_frame`, whose result both
-play hosts send to their controller: gilrs force feedback natively, the Gamepad API's
-`vibrationActuator` on the page. The small motor's pulse reaches a host as its duty over the last
+play hosts send to their controller: the event device's force feedback (Linux) or
+`Windows.Gaming.Input` (Windows) natively, through `window::rumble`, and the Gamepad API's
+`vibrationActuator` on the page. Both write only when a level changes, and again while one holds.
+gilrs' own force feedback stays off: it writes to an idle controller 20 times a second. The small motor's pulse reaches a host as its duty over the last
 eight ticks, the level a DualShock motor's inertia averages it to.
 
 Provenance: `see ghidra/scripts/funcs/8006e2b4.txt`, `8006ce30.txt`,

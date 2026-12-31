@@ -2795,6 +2795,7 @@ dependencies = [
  "sha2",
  "tempfile",
  "toml",
+ "windows",
  "winit",
 ]
 

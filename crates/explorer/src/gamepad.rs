@@ -180,14 +180,21 @@ pub fn spawn(ctx: egui::Context) -> Option<Receiver<PadInput>> {
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
         .name("explorer-gamepad".into())
-        .spawn(move || match gilrs::Gilrs::new() {
-            Ok(g) => {
-                let _ = ready_tx.send(true);
-                read_loop(g, &tx, &ctx);
-            }
-            Err(e) => {
-                log::info!("gamepad: controller backend unavailable ({e}); keyboard and mouse");
-                let _ = ready_tx.send(false);
+        .spawn(move || {
+            match gilrs::GilrsBuilder::new()
+                // No rumble here, and gilrs' writes to an idle controller 20
+                // times a second, beside a game the explorer started.
+                .with_force_feedback(false)
+                .build()
+            {
+                Ok(g) => {
+                    let _ = ready_tx.send(true);
+                    read_loop(g, &tx, &ctx);
+                }
+                Err(e) => {
+                    log::info!("gamepad: controller backend unavailable ({e}); keyboard and mouse");
+                    let _ = ready_tx.send(false);
+                }
             }
         })
         .ok()?;

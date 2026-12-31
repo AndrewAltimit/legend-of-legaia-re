@@ -174,6 +174,8 @@ web-sys = "0.3"
 naga = { version = "30.0.1", default-features = false }
 wgpu = "30"
 winit = "0.30"
+# gilrs' own version of the Windows bindings (`engine-shell`, `window::rumble`).
+windows = { version = "0.62", default-features = false, features = ["Foundation_Collections", "Gaming_Input"] }
 # NVIDIA DLSS Super Resolution over wgpu's Vulkan backend, behind
 # engine-render's optional `dlss` feature only (off by default; it needs the
 # DLSS SDK at build time, see crates/engine-shell/README.md#dlss-builds). The SDK is
