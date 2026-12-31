@@ -22,7 +22,7 @@ pub enum PadEvent {
     Disconnected(String),
     /// The library failed and is opened again in a moment.
     Failed,
-    /// It works again.
+    /// It was opened again and has worked for [`PROVEN`].
     Recovered,
     /// It failed too often and stays closed.
     GaveUp,
@@ -49,6 +49,9 @@ enum Library {
 /// How long a controller may take to come back after the library was opened
 /// again before it counts as disconnected.
 const COMES_BACK: Duration = Duration::from_secs(5);
+/// How long a library opened again after a fault runs before the player is
+/// told that it works: one that fails each time does so at once.
+const PROVEN: Duration = Duration::from_secs(5);
 /// The longest [`Reader::wait`] waits in one piece: a library whose thread
 /// has died never answers.
 const LONGEST_WAIT: Duration = Duration::from_secs(1);
@@ -69,7 +72,10 @@ pub struct Reader {
     /// Those that came back, whose connect event is no news.
     back: Vec<GamepadId>,
     pads_changed: bool,
+    /// The player has been told of a fault and not yet of its end.
     after_fault: bool,
+    /// When the library opened again after a fault counts as working.
+    proven_at: Option<Instant>,
     /// An event [`Self::wait`] took out.
     first: Option<Event>,
     inject: Inject,
@@ -119,6 +125,7 @@ impl Reader {
             back: Vec::new(),
             pads_changed: false,
             after_fault: false,
+            proven_at: None,
             first: None,
             inject: Inject::from_env(),
         };
@@ -164,6 +171,7 @@ impl Reader {
     fn close(&mut self, now: Instant) -> bool {
         self.now.clear();
         self.after_fault = true;
+        self.proven_at = None;
         self.away_until = None;
         match self.retry.failed(now) {
             Some(until) => {
@@ -208,9 +216,7 @@ impl Reader {
             Ok(Ok(g)) => {
                 self.opened(g, panics, now);
                 log::info!("gamepad: the controller library is open again");
-                if std::mem::take(&mut self.after_fault) {
-                    out.push(PadEvent::Recovered);
-                }
+                self.proven_at = self.after_fault.then(|| now + PROVEN);
             }
             other => {
                 if let Ok(Err(e)) = other {
@@ -234,7 +240,10 @@ impl Reader {
 
     /// Take in what happened, and read what every controller holds.
     pub fn poll(&mut self) -> Vec<PadEvent> {
-        let now = Instant::now();
+        self.poll_at(Instant::now())
+    }
+
+    fn poll_at(&mut self, now: Instant) -> Vec<PadEvent> {
         let mut out = Vec::new();
         if let Library::Closed { until } = self.library
             && now >= until
@@ -248,6 +257,12 @@ impl Reader {
             } else if self.read(now, &mut out).is_err() {
                 self.fail(false, now, &mut out);
             }
+        }
+        // A fault just above took it away.
+        if self.proven_at.is_some_and(|at| now >= at) {
+            self.proven_at = None;
+            self.after_fault = false;
+            out.push(PadEvent::Recovered);
         }
         if self.away_until.is_some_and(|at| now >= at) {
             self.away_until = None;
@@ -554,7 +569,7 @@ mod tests {
         };
         reader.inject = Inject {
             kind: "start".into(),
-            left: 1,
+            left: 2,
             at: None,
         };
         let mut out = Vec::new();
@@ -564,8 +579,19 @@ mod tests {
         let Library::Closed { until } = reader.library else {
             panic!("not to be opened again");
         };
+        // It fails again at once: nobody is told that it works.
         reader.try_open(until, &mut out);
-        assert_eq!(out, [PadEvent::Recovered]);
-        assert!(!reader.poll().contains(&PadEvent::Failed));
+        assert_eq!(out, []);
+        assert_eq!(reader.poll_at(until), [PadEvent::Failed]);
+        let Library::Closed { until } = reader.library else {
+            panic!("not to be opened again");
+        };
+        assert!(!reader.poll_at(until).contains(&PadEvent::Recovered));
+        assert!(matches!(reader.library, Library::Open(_)));
+        let early = until + PROVEN - Duration::from_millis(1);
+        assert!(!reader.poll_at(early).contains(&PadEvent::Recovered));
+        let told = |events: &[PadEvent]| events.contains(&PadEvent::Recovered);
+        assert!(told(&reader.poll_at(until + PROVEN)));
+        assert!(!told(&reader.poll_at(until + PROVEN * 2)));
     }
 }
