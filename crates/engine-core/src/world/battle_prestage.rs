@@ -54,7 +54,16 @@ pub const LOADER_PARKED: u8 = 0x80;
 pub struct BattlePrestagePlan {
     pub efect_sectors: u16,
     pub sections: [Option<[u16; 5]>; 4],
+    /// Where the music's and the side-band banks' PROT entries lie, as sectors
+    /// of the disc, from [`SOUND_ENTRIES`]`.start` on. Read only on a drive
+    /// that takes time to seek; empty on a host without a disc, where the
+    /// middle of each block stands in.
+    pub sound_lbas: Vec<u32>,
 }
+
+/// The PROT entries (extraction index) of the `music_01` and `vab_01` blocks,
+/// which the field's sound poller streams from.
+pub const SOUND_ENTRIES: std::ops::Range<u32> = 988..1191;
 
 /// The pre-stage machine's words and the drive's read in flight.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -88,6 +97,8 @@ pub struct BattlePrestage {
 pub const EFFECT_FILE_LBA: u32 = 48_016;
 pub const PARTY_FILES_LBA: u32 = 28_352;
 pub const MUSIC_BLOCK_LBA: u32 = 51_000;
+/// The middle of the side-band banks, `53 169` to `57 601`.
+pub const SIDE_BAND_BLOCK_LBA: u32 = 55_400;
 
 impl BattlePrestage {
     /// A fresh machine with nothing armed: the loader parked.
@@ -148,6 +159,13 @@ impl World {
             return pcsx;
         }
         seeking_read_vsyncs_milli(from, to, u32::from(sectors)).div_ceil(1000) as u16
+    }
+
+    /// Where a sound entry lies on the disc, from the host's plan.
+    pub(crate) fn sound_entry_lba(&self, prot_entry: u32) -> Option<u32> {
+        let at = prot_entry.checked_sub(SOUND_ENTRIES.start)?;
+        let lbas = &self.audio.battle_prestage.plan.sound_lbas;
+        lbas.get(at as usize).copied()
     }
 
     /// Whether the field's drive takes the time its head travels: a console's
@@ -536,6 +554,7 @@ mod tests {
         w.arm_battle_prestage_for_field_entry(BattlePrestagePlan {
             efect_sectors: 8,
             sections: [Some([3, 3, 7, 7, 7]), None, None, None],
+            sound_lbas: Vec::new(),
         });
         w
     }
@@ -551,7 +570,7 @@ mod tests {
             w.toggles.field_cd_timing = timing;
             w.toggles.skip_load_holds = skip;
             w.audio.battle_prestage.head_lba = EFFECT_FILE_LBA + 8;
-            w.bgm_swap_read_vsyncs()
+            w.bgm_swap_read_vsyncs(2064)
         };
         assert_eq!(read(CdTiming::Mednafen, false), 66);
         assert_eq!(read(CdTiming::Console, false), 66);

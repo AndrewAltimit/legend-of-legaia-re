@@ -302,7 +302,7 @@ The console has no one factor against PCSX-Redux. Whole frames of retail's code 
 | A back face, by kind | `0.99` to `1.37` |
 | The player's tick, a script actor's tick | `1.04`, `1.02` |
 
-A frame's interrupts are `4.5`, `21` and `35.5` hblanks for zero, one and two vblanks: Mednafen's stored CPU word less the console clock's work on the same frame. One-off work (a re-centre, a score install) is not measured on this clock and keeps PCSX-Redux's price.
+A frame's interrupts are `4.5`, `21` and `35.5` hblanks for zero, one and two vblanks: Mednafen's stored CPU word less the console clock's work on the same frame. One-off work (a re-centre, a score install) is not measured on this clock and keeps PCSX-Redux's price, except that a score install adds the [SPU transfer](../audio/bgm-swap.md#a-seeking-drive) it waits for. A frame under a voice line polls the drive as often as Mednafen's does, not as a console is reckoned to.
 
 The frame also waits for the GPU. `FUN_800173BC` stores the larger of the CPU's time and the time after `DrawSync(0)` (`0x800174D8`), so a frame lasts at least as long as the GPU needs for the table the frame before it linked. The model already projects every primitive it prices, so it times each linked packet on Mednafen's GPU rules as it goes ([emulator timing](../../tooling/emulator-timing.md#gpu-psxgpucpp-gpu_polygoncpp-gpu_spritecpp-gpu_linecpp-gpu_commoninc)), clipped to the field's `320 x 224` drawing area, with the ground's quads, the fog sheets, the clear and the `2048` empty buckets. Text, the HUD and the shadows are left out, and the texel fetches are estimated from the texture's gradients. Both hosts take it, since it needs no copy of the drawn meshes.
 

@@ -2652,7 +2652,9 @@ impl World {
     /// interrupt for the whole read, so the frame's work runs in what the
     /// polls leave of the CPU. PCSX-Redux's polls take about seven tenths
     /// ([`field_xa_loaded_frame_cost`]), a console's
-    /// `.065` (`console_poll_cost`). `garmel` `P2[12]`'s voice line on
+    /// `.065` (`console_poll_cost`), Mednafen's `.22` (`mednafen_poll_cost`:
+    /// `garmel_zeto_threshold`'s frames step from `377` hblanks to `492` as the
+    /// clip starts to read). `garmel` `P2[12]`'s voice line on
     /// PCSX-Redux: frames of `6` to `7` vsyncs at step `4` over a work of
     /// about `440` hblanks, from the clip's start to the drive word's clear.
     ///
@@ -2712,8 +2714,11 @@ impl World {
             CdTiming::PcsxRedux => {
                 field_xa_loaded_frame_cost(work, self.toggles.field_cost_recompiler_core)
             }
-            CdTiming::Console | CdTiming::Mednafen => {
+            CdTiming::Console => {
                 legaia_engine_cast::cast_module_frame_step::console_poll_cost(work)
+            }
+            CdTiming::Mednafen => {
+                legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost(work)
             }
         };
         // A read that ends inside the frame loads only its first vsyncs: the

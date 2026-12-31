@@ -1224,6 +1224,13 @@ impl World {
         if game_frame && !bgm && self.audio.side_band_load.kicks_next() {
             self.audio.poller_read = Some((self.side_band_read_sectors(), 0));
         }
+        if game_frame
+            && !bgm
+            && let Some(part) = self.audio.side_band_load.read_due()
+        {
+            let read = self.side_band_read_vsyncs(part);
+            self.audio.side_band_load.set_next_read(read);
+        }
         if self
             .audio
             .side_band_load
@@ -1245,6 +1252,34 @@ impl World {
         let slot6 = side_band_bank_for_request(self.audio.sound_stream.requested)
             .is_some_and(|bank| bank.slot == 6);
         if slot6 { 0x4B } else { 0x69 }
+    }
+
+    /// Vsyncs the side-band bank's read `part` runs on the field's drive
+    /// ([`Self::field_read_vsyncs`]). `garmel`'s Zeto scene asks for bank `2018`
+    /// with the head in the party's battle files, `24 700` sectors off:
+    /// Mednafen reads it from the kick to the pass that finds it done in `70`
+    /// vsyncs at step `2`, where PCSX-Redux takes `56`.
+    ///
+    /// REF: FUN_800243F0 (0x800249E4, 0x80024A0C, 0x80024A50..0x80024A68)
+    fn side_band_read_vsyncs(&mut self, part: usize) -> u16 {
+        use legaia_engine_system::sound_state::{
+            SIDE_BAND_READ_VSYNCS, SIDE_BAND_SLOT6_READS_VSYNCS,
+        };
+        /// A slot-3 bank's window and a slot-6 bank's two reads, `0x34800`,
+        /// `0x25800` and `0xF000` bytes.
+        const WHOLE: u16 = 0x69;
+        const PARTS: [u16; 2] = [0x4B, 0x1E];
+        let bank = side_band_bank_for_request(self.audio.sound_stream.requested);
+        let to = bank
+            .and_then(|b| self.sound_entry_lba(b.prot_entry))
+            .unwrap_or(super::battle_prestage::SIDE_BAND_BLOCK_LBA);
+        if bank.is_some_and(|b| b.slot == 6) {
+            let part = part.min(1);
+            let behind = if part == 1 { u32::from(PARTS[0]) } else { 0 };
+            self.field_read_vsyncs(to + behind, PARTS[part], SIDE_BAND_SLOT6_READS_VSYNCS[part])
+        } else {
+            self.field_read_vsyncs(to, WHOLE, SIDE_BAND_READ_VSYNCS)
+        }
     }
 
     /// The side-band slot's request and acknowledge words (`_DAT_8007BABC`,

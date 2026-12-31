@@ -64,15 +64,15 @@ impl World {
     /// [`Self::BGM_SWAP_READ_VSYNCS`] on the drive the field runs on: the
     /// read of the track's `104` sectors ([`Self::field_read_vsyncs`]) and
     /// the two vsyncs its poll finds it done behind on a drive that seeks,
-    /// which takes `66` to `70`.
-    pub(crate) fn bgm_swap_read_vsyncs(&mut self) -> u16 {
+    /// which takes `66` to `70`. `text_id` names the track, whose place on the
+    /// disc sets the travel.
+    pub(crate) fn bgm_swap_read_vsyncs(&mut self, text_id: u16) -> u16 {
         const TRACK_SECTORS: u16 = 104;
         const POLL: u16 = 2;
-        let read = self.field_read_vsyncs(
-            crate::world::battle_prestage::MUSIC_BLOCK_LBA,
-            TRACK_SECTORS,
-            Self::BGM_SWAP_READ_VSYNCS - POLL,
-        );
+        let to = legaia_engine_system::music_labels::prot_entry_for_bgm_id(text_id)
+            .and_then(|entry| self.sound_entry_lba(entry))
+            .unwrap_or(crate::world::battle_prestage::MUSIC_BLOCK_LBA);
+        let read = self.field_read_vsyncs(to, TRACK_SECTORS, Self::BGM_SWAP_READ_VSYNCS - POLL);
         read + POLL
     }
 
@@ -186,8 +186,22 @@ impl World {
         }
     }
 
+    /// What installing `stream` costs the frame that runs it: the CPU's work,
+    /// and on Mednafen's timing the wait for its slower sound DMA
+    /// (`legaia_engine_system::chunk_install`).
+    pub fn sound_install_cycles(&self, stream: &[u8]) -> u32 {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        use legaia_engine_system::chunk_install::{install_cycles, mednafen_transfer_cycles};
+        let transfer = if self.toggles.field_cd_timing == CdTiming::Mednafen {
+            mednafen_transfer_cycles(stream)
+        } else {
+            0
+        };
+        install_cycles(stream) + transfer
+    }
+
     /// The CPU cycles the swap poller's install of the track just started
-    /// costs (`legaia_engine_system::chunk_install::install_cycles` of its
+    /// costs ([`Self::sound_install_cycles`] of its
     /// stream): the host resolves the stream, the frame-cost model prices
     /// the frame that installs it.
     pub fn set_bgm_install_cycles(&mut self, cycles: u32) {

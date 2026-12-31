@@ -105,7 +105,7 @@ impl FieldHostImpl<'_> {
                 // The read runs to the stage-3 pass that finds it done; the
                 // stage-4 pass, a game frame on, is the one that raises bit 3.
                 let step = u16::from(self.world.clock.frame_step.max(1));
-                let read = self.world.bgm_swap_read_vsyncs();
+                let read = self.world.bgm_swap_read_vsyncs(text_id);
                 // A walk past its own stage 2 left the slot closed, unless
                 // a sub-op 9 holds the occupant.
                 let audio = &self.world.audio;

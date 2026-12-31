@@ -53,9 +53,10 @@ impl SceneHost {
     pub(crate) fn price_owed_bgm_install(&mut self) -> Result<()> {
         // The second slot's bank, which the poller installs the same way.
         if let Some(bank) = self.world.take_side_band_install_price_owed() {
-            let cycles = self.index.entry_bytes(bank.prot_entry).map_or(0, |entry| {
-                legaia_engine_system::chunk_install::install_cycles(&entry)
-            });
+            let cycles = self
+                .index
+                .entry_bytes(bank.prot_entry)
+                .map_or(0, |entry| self.world.sound_install_cycles(&entry));
             self.world.set_side_band_install_cycles(cycles);
         }
         let Some(text_id) = self.world.take_bgm_install_price_owed() else {
@@ -65,10 +66,8 @@ impl SceneHost {
             return Ok(());
         }
         if let Some(entry) = self.music_bank_entry_bytes(super::bgm_bank_id(text_id))? {
-            self.world
-                .set_bgm_install_cycles(legaia_engine_system::chunk_install::install_cycles(
-                    &entry,
-                ));
+            let cycles = self.world.sound_install_cycles(&entry);
+            self.world.set_bgm_install_cycles(cycles);
         }
         Ok(())
     }
@@ -492,9 +491,8 @@ impl SceneHost {
                             if let Some(entry) =
                                 self.music_bank_entry_bytes(super::bgm_bank_id(text_id))?
                             {
-                                self.world.set_bgm_install_cycles(
-                                    legaia_engine_system::chunk_install::install_cycles(&entry),
-                                );
+                                let cycles = self.world.sound_install_cycles(&entry);
+                                self.world.set_bgm_install_cycles(cycles);
                                 if sub_op == 9 {
                                     self.pending_bgm_swap = Some((text_id, entry));
                                 } else if self.world.audio.bgm_swap_in_flight() {

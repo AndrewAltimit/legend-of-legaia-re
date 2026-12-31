@@ -286,8 +286,8 @@ passes beside them on this clock, without the decode. PCSX-Redux's traces read t
 (`frame_clock::VICTORY_BANK_PASS_WORK`). The interpreter runs them with `--cd-ack`, which answers
 the drive and the SPU. Mednafen's own frames hold about `110` hblanks more on each. Both passes
 install a sound bank, a `4864`-word SPU transfer the game waits out, and the first also sends a
-read's three commands; those are the machine's waits. They are not priced, because the sources in
-hand disagree on the transfer's rate, so the first of the two costs `553` and raises step `3` on
+read's three commands; those are the machine's waits. They are not priced here: a field
+install's transfer is ([its rate](../audio/bgm-swap.md#a-seeking-drive)), a battle's is not, so the first of the two costs `553` and raises step `3` on
 Mednafen and stays on `2` on the port. Grade `capture` (runner and Mednafen).
 
 The install is phase 2's, a pass behind the pick. On this clock the port runs the two phases on one

@@ -490,6 +490,9 @@ impl SceneHost {
                 .index
                 .entry_bytes(EFECT_PROT)
                 .map_or(8, |b| (b.len() >> 11).min(usize::from(u16::MAX)) as u16),
+            sound_lbas: legaia_engine_core::world::SOUND_ENTRIES
+                .map_while(|idx| self.entry_place(idx).map(|(lba, _)| lba))
+                .collect(),
             ..Default::default()
         };
         for (id, &prot) in PLAYER_FILE_PROT.iter().enumerate() {

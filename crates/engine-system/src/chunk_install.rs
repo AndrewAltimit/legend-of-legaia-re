@@ -198,6 +198,37 @@ pub fn install_cycles(stream: &[u8]) -> u32 {
     host.cycles
 }
 
+/// What Mednafen's sound DMA takes over [`install_cycles`] to move `stream`'s
+/// VAB bodies, which the install spins out (`FUN_80069390(1)`): `48` cycles a
+/// word, where PCSX-Redux's is over in half of one.
+///
+/// Three installs on Mednafen's frame ring read the rate, their copies and
+/// neighbours' work off: a voice bank of `4864` words holds `110` hblanks,
+/// side-band bank `2018`'s `18336` about `410`, track `2052`'s `30032` about
+/// `670` (a frame of `1034` between frames of `290`). No console has been
+/// timed, so nothing charges it there.
+///
+/// REF: FUN_8002630C, FUN_80069390
+pub fn mednafen_transfer_cycles(stream: &[u8]) -> u32 {
+    const WORD: u32 = 48;
+    struct Words(u32);
+    impl InstallHost for Words {
+        fn seq_release(&mut self, _id: i8) {}
+        fn raw_copy(&mut self, _dest: CopyDest, _data: &[u8]) {}
+        fn vab_upload(&mut self, _id: i8, data: &[u8], _budget: Option<usize>) {
+            self.0 += data.len() as u32 / 4;
+        }
+        fn seq_install(&mut self, _record: SeqRecord, _id: i8, _data: &[u8]) {}
+        fn set_stream_flag(&mut self) {}
+        fn transfer_mode(&self) -> u32 {
+            2
+        }
+    }
+    let mut host = Words(0);
+    install_chunks(&mut host, &mut SeqSlot::default(), stream, usize::MAX);
+    host.0 * WORD
+}
+
 /// Where a global-pool `music_01` entry's own bank and score sit: the byte
 /// offsets of the `pBAV` VAB header part and of the `pQES` score, both as the
 /// installer walk reaches them.
@@ -342,6 +373,17 @@ mod tests {
 
     /// The install's price is its copies at `14` cycles a byte, the VAB open
     /// and the SEQ open, over the chunks the walk steps.
+    #[test]
+    fn mednafen_waits_for_the_body_and_not_for_the_copies() {
+        let mut stream = Vec::new();
+        for (kind, bytes) in [(0u32, 3_104usize), (1, 73_344), (2, 64)] {
+            stream.extend_from_slice(&(kind << 24 | bytes as u32).to_le_bytes());
+            stream.resize(stream.len() + bytes, 0);
+        }
+        stream.extend_from_slice(&[0; 4]);
+        assert_eq!(mednafen_transfer_cycles(&stream), 18_336 * 48);
+    }
+
     #[test]
     fn the_install_price_follows_the_copied_bytes() {
         let chunk = |kind: u32, body: &[u8]| -> Vec<u8> {
