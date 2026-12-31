@@ -265,6 +265,8 @@
   </table>
   </div>
   <p>Accessories and the Seru setting are not changed. All equipment is restored at the end: the arena copies the party block out on a contest&rsquo;s first entry, ahead of the strip, and settlement copies it back, so equipment, HP, MP, items and gold return to their values before the contest. Only two words of the lead&rsquo;s record keep what the contest did. The port saves the party window on entering the dome and restores it at settlement.</p>
+  <h3 id="ailments-in-a-contest">Ailments</h3>
+  <p>An ailment lasts for the contest and ends with it. The end of an arena round does not clear the fighter&rsquo;s ailments, as the end of any other battle does, so a poison goes on into the next round. The settlement&rsquo;s copy covers them too, and nothing leaves the arena, the Rage state of the Evil Medallion included.</p>
   <p>The curated course rules in <code>casino.toml</code> (no equipment, no items, magic forbidden on Master) are walkthrough labels that agree with these bits.</p>
   <p class="provenance">Ladder tables in PROT 0977: score table <code>0x801D1860</code> (3 x 16 <code>i32</code>), round roster <code>0x801D1920</code> (29 x <code>{name_ptr, monster_id}</code>), course descriptors <code>0x801D1A08</code> (3 x <code>{round_count, first_round}</code>). Master clamp at <code>0x801CED28..0x801CEDA4</code>; course seed at <code>0x801CEB8C..0x801CEBC8</code>.</p>
 </section>

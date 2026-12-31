@@ -75,6 +75,24 @@
   </details>
 </section>
 
+<section class="doc-section" id="what-a-rest-restores">
+  <h2>What a rest restores</h2>
+  <p>One script op does the healing, <code>4C 82 &lt;slot&gt;</code>. It copies the member&rsquo;s maximum HP and MP over the current values and writes nothing else.</p>
+  <div class="table-wrap">
+  <table class="data-table compact narrow">
+    <thead><tr><th>Value</th><th>After a rest</th></tr></thead>
+    <tbody>
+      <tr><td>HP, MP</td><td>full</td></tr>
+      <tr><td>AP gauge</td><td>unchanged</td></tr>
+      <tr><td>Ailments</td><td>unchanged</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>There is nothing for an inn to cure. The end of a battle clears every member&rsquo;s ailments and stands a fallen member up at 1 HP. Only the Muscle Dome keeps ailments from one round to the next, and it <a href="minigame-muscle-dome.html#ailments-in-a-contest">puts the old values back</a> when the contest ends.</p>
+  <p>Every rest in the game uses this op: 221 of them in 33 scenes, for the inns, the free rests such as the one at Vahn&rsquo;s house and the nights and healings of the story.</p>
+  <p class="provenance"><code>0x801E206C..0x801E20A4</code> in PROT 0897; battle exit <code>0x80046EA0..0x80046ECC</code>.</p>
+</section>
+
 <section class="doc-section" id="cost-source">
   <h2>Where the price is stored</h2>
   <p>A <em>scene</em> is one town or dungeon map, and its scripts are run by a bytecode interpreter, the field VM. A <em>record</em> is one script in a scene, here the innkeeper's conversation. &ldquo;Retail&rdquo; is the original game; &ldquo;the port&rdquo; is this project's engine.</p>

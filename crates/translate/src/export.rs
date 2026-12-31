@@ -446,7 +446,7 @@ fn collect_ui_sections(patcher: &DiscPatcher, pack: &mut LanguagePack) {
         for s in ui::scan_pool(&entry, pool) {
             pack.sections.ui_menu.push(Entry {
                 key: format!("ui:{}:0x{:08x}", pool.prot_index, s.va),
-                context: format!("{} overlay UI label", pool.label),
+                context: ui::context(pool, s.va),
                 source: markup::decode(&s.bytes),
                 translation: String::new(),
                 budget: s.budget,
