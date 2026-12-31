@@ -682,6 +682,9 @@ sections:
   - key: 'scus:str:0x8007b4f8'
     translation: '{c1:02}keule'
     budget: 7
+  - key: 'scus:str:0x8007b500'
+    translation: '{c1:00} Hieb'
+    budget: 7
   item_types:
   - key: 'scus:str:0x80011208'
     translation: 'Kauft Geheimwaren|an Sonderorten.'
@@ -924,8 +927,8 @@ sections:
     translation: '{ce:10} Best:{c1:01}/All'
     budget: 15
   - key: 'scus:str:0x800128d4'
-    translation: '{ce:10} Best:{c1}'
-    budget: 9
+    translation: '{ce:10} Best:{c1:00}/Alle'
+    budget: 15
   spells:
   - key: 'scus:str:0x80012aec'
     translation: 'Giftspore'
@@ -1480,6 +1483,9 @@ sections:
   - key: 'scus:str:0x800141d4'
     translation: 'Feuerhieb'
     budget: 11
+  - key: 'scus:str:0x80014268'
+    translation: '{cf:09}{c1:00}s Wut'
+    budget: 15
   accessory_passives:
   - key: 'scus:str:0x80014290'
     translation: 'Geheimkarte'

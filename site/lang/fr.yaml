@@ -682,6 +682,9 @@ sections:
   - key: 'scus:str:0x8007b4f8'
     translation: '{c1:02}Masse'
     budget: 7
+  - key: 'scus:str:0x8007b500'
+    translation: '{c1:00} Gant'
+    budget: 7
   item_types:
   - key: 'scus:str:0x80011208'
     translation: 'Achete objets rares|en lieux secrets.'
@@ -924,8 +927,8 @@ sections:
     translation: '{ce:10} Meil:{c1:01}/All'
     budget: 15
   - key: 'scus:str:0x800128d4'
-    translation: '{ce:10} Meil:{c1}'
-    budget: 9
+    translation: '{ce:10} Meil:{c1:00}/Tous'
+    budget: 15
   spells:
   - key: 'scus:str:0x80012aec'
     translation: 'Spore Venimeuse'
@@ -1474,6 +1477,9 @@ sections:
   - key: 'scus:str:0x800141d4'
     translation: 'Coup de Feu'
     budget: 11
+  - key: 'scus:str:0x80014268'
+    translation: '{cf:09}Folie {c1:00}'
+    budget: 15
   accessory_passives:
   - key: 'scus:str:0x80014290'
     translation: 'Carte Secr.'
