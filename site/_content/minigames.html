@@ -1184,7 +1184,6 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   }
   function purseReset() {
     purse = null;
-    begun = false;
     document.querySelectorAll('.mg-purse').forEach((el) => { el.hidden = true; });
   }
   function purseRead(frame = purseFrame()) {
@@ -1195,7 +1194,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       const there = w && w.location.href === new URL(frame.dataset.at, document.baseURI).href;
       if (there && w.__playMinigameUp) {
         now = JSON.parse(w.__playRuntime.play_mg_wallet_json());
-        overShow(frame, JSON.parse(w.__playRuntime.state_json()).mode);
+        overShow(frame, JSON.parse(w.__playRuntime.state_json()).mode, !!w.__playMinigameBegun);
       }
     } catch (e) { /* the frame is between two pages */ }
     if (!now) return;
@@ -1219,10 +1218,8 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
   }
   /* The engine hands a finished game's player back to the casino, whose own
    * story goes on there: offer the game again. */
-  let begun = false;           /* the game in the frame has been on screen */
-  function overShow(frame, mode) {
+  function overShow(frame, mode, begun) {
     const el = frame.previousElementSibling, field = mode === 'Field' || mode === 'WorldMap';
-    if (!field) begun = true;
     if (el.hidden !== (field && begun)) return;
     el.hidden = !(field && begun);
     el.textContent = '';
@@ -1233,6 +1230,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     b.textContent = 'Play again';
     b.addEventListener('click', () => {
       purseRead();
+      /* The finished game runs on under the same address until the new one
+       * opens, and has nothing more to say. */
+      try { frame.contentWindow.__playMinigameUp = false; } catch (e) { /* between two pages */ }
       if (active === 'muscle') { purseReset(); muscleReset(); return; }
       frame.dataset.game = '';
       engineHostSync(purse && purse.fishing);

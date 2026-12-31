@@ -72,6 +72,13 @@
         for (const k of again) { this.pulse.add(k); this._tickHeld.delete(k); }
         this._repack();
       }
+      /* A game asked for in the address has come up. Noted by the step that
+       * brought it: a page that frames this one looks now and then, and could
+       * miss a game that ended between two looks. */
+      if (window.__playMinigameUp && !window.__playMinigameBegun) {
+        const { mode } = JSON.parse(rt.state_json());
+        window.__playMinigameBegun = mode !== 'Field' && mode !== 'WorldMap';
+      }
       /* The frame's controller rumble (`BootSession::rumble_frame`). */
       if (window.legaiaSetRumble && typeof rt.play_rumble_levels === 'function') {
         try {
