@@ -865,6 +865,9 @@ pub struct ScreenshotConfig {
     /// `LEGAIA_DIAG_RETURN_VIEW_WINDOW`: the same words off a battle state,
     /// seated on the first field frame after the return; taken once.
     pub seat_return_view_window: std::cell::Cell<Option<[i8; 4]>>,
+    /// `LEGAIA_DIAG_RETURN_REGION_BOX`: the walk-region box off a battle
+    /// state, for the field the replay returns to.
+    pub seat_return_region_box: std::cell::Cell<Option<[u8; 4]>>,
     /// `LEGAIA_SEAT_REGION_BOX=<x0:z0:x1:z1>`: a retail state's latched
     /// walk-region box (`World::seat_region_box`).
     pub seat_region_box: Option<[u8; 4]>,
@@ -2555,6 +2558,11 @@ impl ScreenshotConfig {
             seat_view_window: std::env::var("LEGAIA_SEAT_VIEW_WINDOW")
                 .ok()
                 .and_then(|v| legaia_engine_capture::field_seeds::view_window_from_env(&v)),
+            seat_return_region_box: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_REGION_BOX")
+                    .ok()
+                    .and_then(|v| legaia_engine_capture::field_seeds::region_box_from_env(&v)),
+            ),
             seat_return_view_window: std::cell::Cell::new(
                 std::env::var("LEGAIA_DIAG_RETURN_VIEW_WINDOW")
                     .ok()

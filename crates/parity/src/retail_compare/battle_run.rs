@@ -1163,6 +1163,15 @@ pub(super) fn battle_image(
             legaia_engine_capture::field_seeds::view_window_env(&w),
         ));
     }
+    if let Some(b) = retail
+        .return_region_box
+        .filter(|_| !retail.return_part_vm.is_empty())
+    {
+        env.push((
+            "LEGAIA_DIAG_RETURN_REGION_BOX",
+            legaia_engine_capture::field_seeds::region_box_env(&b),
+        ));
+    }
     // ... and its placements' seats and motion streams
     // (`retail_stashed_streams`).
     if !retail.return_streams.is_empty() {

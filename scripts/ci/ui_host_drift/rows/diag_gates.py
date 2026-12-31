@@ -70,6 +70,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "battle-end films in the window: stands up the field's live sheets a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
     },
     {
+        "env": "LEGAIA_DIAG_RETURN_REGION_BOX",
+        "additive": False,
+        "note": "battle-end films in the window: seats the walk-region box the battle state's field had latched (retail's own scratchpad bytes) on the field the fight returns to",
+    },
+    {
         "env": "LEGAIA_DIAG_RETURN_TITLE_ROW",
         "additive": False,
         "note": "battle-end films in the window: seats the title row counter a battle state holds, which the title after a party wipe opens on (retail's own word); draws nothing of its own",

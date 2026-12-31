@@ -140,6 +140,15 @@ impl PlayWindowApp {
                 let views = self.session.host.world.npcs.published_views_mut();
                 self.session.camera.seat_unset_view_window(views, w);
             }
+            // ... and the walk-region box it had latched
+            // (`LEGAIA_DIAG_RETURN_REGION_BOX`).
+            if mode == legaia_engine_mode::mode::SceneMode::Field
+                && sc.seat_return_part_vm_armed.get()
+                && let Some(b) = sc.seat_return_region_box.take()
+                && self.session.host.world.seat_region_box(b)
+            {
+                log::info!("capture: seated the returned field's walk-region box {b:?}");
+            }
             // ... with its placements' streams where the fight stopped them
             // (`LEGAIA_DIAG_RETURN_STREAMS`): the replay's own field ran a
             // few seeded ticks ahead of the battle, so its streams resume in

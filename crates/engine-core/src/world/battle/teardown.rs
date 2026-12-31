@@ -432,6 +432,10 @@ impl World {
     ///   at `0x8003B45C`). A fishing door fades out on a tween that holds
     ///   forever (`34 01 FF FF FF 28`) and its script never takes it back;
     ///   a scene that wants a grade has its entry script install one again.
+    /// - The morph-weight actors (`FUN_8002174C`) gone in the same sweep
+    ///   (`0x801D759C..0x801D75B4`): the entry script's `4C D8` ops stand up
+    ///   a new set at the rest pose, where a set kept across the fight blends
+    ///   the same models a second time.
     /// - Script counter 3 holding the winnings tally: the MAN loader's warp
     ///   arm opens with `lhu v1,0x300(a0)` / `sh v1,0x6466(v0)`
     ///   (`0x8003B524..0x8003B52C`), `_DAT_80084440` into `0x801C6466`. It is
@@ -479,9 +483,12 @@ impl World {
         }
         self.store_arrival_facing_from_player();
         self.field_vm.slot_table[3] = self.minigames.winnings as i16;
-        self.retire_actors_by_handler(
+        for handler in [
             legaia_engine_field::actor_handler::ActorHandler::ColourTween,
-        );
+            legaia_engine_field::actor_handler::ActorHandler::MorphWeights,
+        ] {
+            self.retire_actors_by_handler(handler);
+        }
         self.presentation.effect_tween_slot = None;
         self.recentre_field_window_on_player();
         self.battle.field_camera_reseat = true;

@@ -21642,17 +21642,6 @@ ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "m
 topics = ["battle", "monster clip", "map02", "harvest"]
 
 [[scenarios]]
-label = "battle_ropeway_curry_devil_block_m116"
-backup_fingerprint = "c39afd43bbb8b10cf9454a2806f78cf2e504b68f952f1631689f57a2ce8e3365"
-film_only = "Starts a film; no still is scored from it."
-description = "ropeway battle, two vsyncs into Noa's attack; Curry Devil shows its block clip (monster id 116, clip entry 2). RETAIL disc: ropeway_field_route_walk played forward by autorun_battle_harvest.lua with LEGAIA_WANT_CLIPS (LEGAIA_WANT, LEGAIA_TOUGH) until the action showed the clip."
-phase = "battle"
-expected_game_mode = 0x15
-expected_active_scene = "ropeway"
-ram_poked = ["MAN region rows (formation pick)", "party HP at round prompts", "monster HP at round prompts"]
-topics = ["battle", "monster clip", "ropeway", "harvest"]
-
-[[scenarios]]
 label = "battle_tunnelb_stone_lizard_block_m122"
 backup_fingerprint = "db1f567de0da91474cb758c0f92cdf5b40f6d767bf1d263768b41794d98facaa"
 film_only = "Starts a film; no still is scored from it."

@@ -715,3 +715,20 @@ fn a_talks_second_poke_of_the_same_clip_starts_it_over() {
     w.poke_player_clip_behind_tick(4);
     assert_eq!(w.props.bank.actor_clip(player).unwrap().cursor, 16);
 }
+
+/// The field init's sweep on a battle return retires the morph-weight actors
+/// (`0x801D759C..0x801D75B4`) ahead of the entry script, whose `4C D8` ops
+/// stand up a new set.
+#[test]
+fn a_battle_return_retires_the_morph_weight_actors() {
+    use legaia_engine_field::actor_handler::ActorHandler;
+    let mut w = world_with_anim();
+    w.actors[5].active = true;
+    w.actors[5].handler = ActorHandler::MorphWeights;
+    w.actors[6].active = true;
+    w.actors[6].handler = ActorHandler::ActorTick;
+    w.seat_warp_field_return();
+    w.retire_yielded_actors();
+    assert!(!w.actors[5].active);
+    assert!(w.actors[6].active);
+}

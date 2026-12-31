@@ -80,6 +80,10 @@ pub struct RetailObs {
     /// alone, so it is the one the field it returns to had. Handed to the
     /// child as `LEGAIA_DIAG_RETURN_VIEW_WINDOW`.
     pub return_view_window: Option<[i8; 4]>,
+    /// The walk-region box on a battle state, for the field it returns to
+    /// ([`Self::region_box`]). Handed to the child as
+    /// `LEGAIA_DIAG_RETURN_REGION_BOX`.
+    pub return_region_box: Option<[u8; 4]>,
     /// The title menu's row counter `_DAT_8007B820` on a battle state: no
     /// title resets it, so a party wipe opens the title on the row the
     /// session was started from. Handed to the child as
@@ -829,6 +833,7 @@ impl RetailObs {
             ),
             view_window: None,
             return_view_window: None,
+            return_region_box: None,
             return_title_row: 0,
             region_box: None,
             score_ram: None,
@@ -2683,6 +2688,10 @@ impl RetailObs {
             .map(|b| [b[0] as i8, b[1] as i8, b[2] as i8, b[3] as i8]);
         self.view_window = window.filter(|_| self.class == StateClass::Field);
         self.return_view_window = window.filter(|_| self.class == StateClass::Battle);
+        self.return_region_box = (self.class == StateClass::Battle)
+            .then(|| scratchpad?.get(0x384..0x388))
+            .flatten()
+            .map(|b| [b[0], b[1], b[2], b[3]]);
 
         self.floor_ladder = (self.class == StateClass::Field)
             .then(|| scratchpad?.get(0x35C..0x37C))

@@ -309,7 +309,9 @@ impl PlayWindowApp {
             // Retail blends in place: the actor's `+0x48` is the resident TMD
             // itself, so every environment instance of that model draws the
             // blend. The engine's scene meshes are separate uploads of the same
-            // bytes, and each takes the posed mesh.
+            // bytes, and each takes the posed mesh. The actor's own binding
+            // counts only once the drain above has uploaded it: until then it
+            // is `upload_assets`' placeholder, some other model's mesh.
             let rest = self
                 .session
                 .host
@@ -318,7 +320,9 @@ impl PlayWindowApp {
                 .get(slot as usize)
                 .and_then(|a| a.tmd_ref.as_ref())
                 .map(std::sync::Arc::clone);
-            let targets: Vec<usize> = std::iter::once(mesh_idx)
+            let own = self.drained_spawn_slots.contains(&slot).then_some(mesh_idx);
+            let targets: Vec<usize> = own
+                .into_iter()
                 .chain(
                     self.scene_tmd_data
                         .iter()
