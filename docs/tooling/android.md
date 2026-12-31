@@ -457,10 +457,10 @@ turns into `LEGAIA_DIAG_UPDATE_SERVER`). It needs two release-package builds
 of two versions signed with the same key, and `adb root`:
 
 ```bash
-scripts/android/build-apk.sh 1.90.0 throwaway legend-of-legaia-1.90.0-android-arm64.apk
-scripts/android/build-apk.sh 1.91.0 throwaway legend-of-legaia-1.91.0-android-arm64.apk
+scripts/android/build-apk.sh 1.69.0 throwaway legend-of-legaia-1.69.0-android-arm64.apk
+scripts/android/build-apk.sh 1.70.0 throwaway legend-of-legaia-1.70.0-android-arm64.apk
 python3 scripts/android/e2e_update.py --serial "$LEGAIA_CF_SERIAL" \
-    --old legend-of-legaia-1.90.0-android-arm64.apk --new legend-of-legaia-1.91.0-android-arm64.apk
+    --old legend-of-legaia-1.69.0-android-arm64.apk --new legend-of-legaia-1.70.0-android-arm64.apk
 ```
 
 (`LEGAIA_ANDROID_DEV_KEY_DIR` keeps the throwaway key the same for both.) It

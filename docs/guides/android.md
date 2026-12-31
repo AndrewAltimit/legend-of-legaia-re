@@ -162,7 +162,7 @@ When a newer release is out, the launcher shows an **Update** button beside
 against the release's `SHA256SUMS` and asks Android to install it. Your disc
 copy, saves and settings are kept.
 
-![Left: the launcher on a phone with a blue-framed Update button beside Play online. Right: Android 17's Install apps page for Legend of Legaia 1.90.0, with Always allow not chosen yet](../../site/img/guides/android-update.png)
+![Left: the launcher on a phone with a blue-framed Update button beside Play online. Right: Android 17's Install apps page for Legend of Legaia 1.69.0, with Always allow not chosen yet](../../site/img/guides/android-update.png)
 
 The **Update** button beside *Play online* (left). The first time, the app
 opens Android's page for apps that install other apps (right). Choose
@@ -174,10 +174,9 @@ opens Android's page for apps that install other apps (right). Choose
   or does not match its checksum, it is not installed and the button says
   *Retry update*.
 
-![Left: Android's dialog over the dimmed launcher, Update this app?, Legend of Legaia, with Cancel and Update. Right: the launcher afterwards, its header reading version 1.91.0, up to date, and no Update button](../../site/img/guides/android-update-done.png)
+![Left: Android's dialog over the dimmed launcher, Update this app?, Legend of Legaia, with Cancel and Update. Right: the launcher afterwards, its header reading version 1.70.0, up to date, and no Update button](../../site/img/guides/android-update-done.png)
 
 Android's confirmation (left), and the launcher in the new version (right).
-These two are test builds numbered 1.90.0 and 1.91.0.
 
 You can also update by hand: download the newer APK and install it over the
 old one. You never need to uninstall a release first.
