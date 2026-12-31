@@ -111,6 +111,8 @@ pub struct LinkObject {
     pub(crate) groups: u32,
     /// Those of kinds 18 and 19.
     gouraud_textured_groups: u32,
+    /// Whether any of its primitives carries no texture.
+    untextured: bool,
 }
 
 /// A TMD's primitives, object by object, as the census walks them.
@@ -122,10 +124,7 @@ pub struct LinkMesh {
 impl LinkMesh {
     /// Whether any primitive carries no texture.
     pub(crate) fn has_untextured(&self) -> bool {
-        self.objects
-            .iter()
-            .flat_map(|o| &o.prims)
-            .any(|p| !p.gpu.textured)
+        self.objects.iter().any(|o| o.untextured)
     }
 
     /// The mesh at `tmd`'s corners: a part whose morph lanes are armed hands
@@ -206,6 +205,7 @@ impl LinkMesh {
             static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
             out.objects.push(LinkObject {
                 id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+                untextured: prims.iter().any(|p: &LinkPrim| !p.gpu.textured),
                 verts,
                 prims,
                 groups,
@@ -2265,6 +2265,7 @@ mod tests {
             }],
             groups: 1,
             gouraud_textured_groups: 1,
+            untextured: false,
         }
     }
 

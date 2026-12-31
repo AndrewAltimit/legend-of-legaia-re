@@ -107,7 +107,8 @@ Run from the crate directory, as cargo does: tests read paths relative to it. `c
 
 - Cargo builds everything and hands each program over through its `runner` setting, with the arguments, the environment and the working directory it would have used. Cargo runs the doc tests itself, at the same time.
 - `LEGAIA_DISC_TEST_JOBS` is the number of test threads over all programs (default `RUST_TEST_THREADS`, else every core). A program gets at most half of them and at most eight, so that at least two run at once: a program keeps its threads until its last test ends.
-- The longest program starts first, by the times of the last run, which are kept beside the log in `disc-test-times.json`. Without that file, the largest starts first.
+- The longest program starts first, by the times of the last run, which are kept in the target directory as `disc-test-times.json`. Without that file, the largest starts first.
+- libtest starts a program's tests in alphabetical order, so a long one late in the alphabet runs on alone. The tests that ran over a minute last time (libtest names them as they pass it) therefore run ahead, in a process of their own beside the rest of their program. The two processes are used only if their `--list` together is the whole program's; otherwise it runs as one.
 - The log is in cargo's order, each program's output under its `Running` line, so the skip count and the full gate read it as before.
 - The run fails if a program exits with an error, dies on a signal, does not start, or exits without a `test result:` line. It also fails if cargo names a program that it did not hand over.
 
@@ -115,7 +116,7 @@ With a disc and the extracted tree the longest program is `engine-shell`'s `inte
 
 A test that reads an SPU's registers and envelopes over a long trace does not need the sound: `Spu::advance_silent` moves the voices on without mixing them, at a small part of the cost.
 
-libtest starts tests in alphabetical order, so a long test late in the alphabet runs on alone after the rest are done. A sweep over many scenes is better dealt over several tests, as `retail-exec`'s elevation sweep is, than left as one. Disc-gated tests that open a session read `PROT.DAT` out of the image each time, which is a real but small share next to those, and small enough that sharing one index across a test binary is not worth tests no longer starting from a fresh one.
+Under `cargo test` itself a long test late in the alphabet still runs on alone after the rest are done. A sweep over many scenes is better dealt over several tests, as `retail-exec`'s elevation sweep is, than left as one. Disc-gated tests that open a session read `PROT.DAT` out of the image each time, which is a real but small share next to those, and small enough that sharing one index across a test binary is not worth tests no longer starting from a fresh one.
 
 ## Page faults
 

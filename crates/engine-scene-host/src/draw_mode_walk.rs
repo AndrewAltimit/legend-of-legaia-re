@@ -55,6 +55,15 @@ struct PageLink {
     abr: u8,
 }
 
+impl PageLink {
+    /// The fields' own order as one number; `seq` is each link's own, so the
+    /// rule behind it never decides.
+    fn order(&self) -> u128 {
+        let entry = u128::from(self.entry as u32 ^ 0x8000_0000);
+        entry << 64 | u128::from(self.rank) << 32 | u128::from(self.seq)
+    }
+}
+
 /// How a draw's textured packets link and what its colour word does to their
 /// pages.
 #[derive(Debug, Clone, Copy, Default)]
@@ -175,6 +184,9 @@ impl DrawModeWalk {
     /// The wanted bodies' untextured primitives with the rule each draws
     /// under, in link order a body at a time.
     fn body_modes(&mut self) -> Vec<BodyDrawModes> {
+        if self.open.is_empty() {
+            return Vec::new();
+        }
         self.sort();
         let mut out: Vec<BodyDrawModes> = Vec::new();
         for o in &self.open {
@@ -203,7 +215,7 @@ impl DrawModeWalk {
 
     fn sort(&mut self) {
         if !self.sorted {
-            self.links.sort_unstable();
+            self.links.sort_unstable_by_key(PageLink::order);
             self.sorted = true;
         }
     }
@@ -532,6 +544,28 @@ pub fn frame_draw_modes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The sort's one number stands the links as their fields do.
+    #[test]
+    fn a_links_order_is_its_fields() {
+        let links: Vec<PageLink> = [i32::MIN, -1, 0, 1, i32::MAX]
+            .into_iter()
+            .flat_map(|entry| [0, 7, u32::MAX].map(|rank| (entry, rank)))
+            .flat_map(|(entry, rank)| {
+                [0, 9, u32::MAX].map(|seq| PageLink {
+                    entry,
+                    rank,
+                    seq,
+                    abr: 0,
+                })
+            })
+            .collect();
+        for a in &links {
+            for b in &links {
+                assert_eq!(a.order().cmp(&b.order()), a.cmp(b));
+            }
+        }
+    }
 
     /// The packet drawn just before a link is the oldest of the later links
     /// on its entry, else the oldest of the nearest entry behind.

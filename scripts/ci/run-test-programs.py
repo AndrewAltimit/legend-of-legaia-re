@@ -21,8 +21,11 @@ The log reads as cargo's own would: each program's output follows its
 
 Jobs is a count of test threads. A program holds as many as it has tests to
 fill, up to its cap, and starts when half of that is free, the longest first by
-the times of the last run (`--times`) or, with none, by size. The times decide
-the order and nothing else.
+the times of the last run (`--times`) or, with none, by size. libtest takes a
+program's tests by name, so a test it called slow last time (over a minute)
+could be the last to start: such tests run ahead, as a process of their own, and
+the rest as another. The two are held to the program's own `--list` first. The
+times decide order and process, never what runs.
 
 The exit status is 0 only if cargo succeeded, every program cargo named was
 handed over, started, exited 0 and printed its result line; 101 otherwise, as
@@ -42,7 +45,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 FAILED = 101
@@ -52,6 +55,7 @@ CALLER = "caller"
 RUNNING = re.compile(r"^ +Running .*\((.+)\)$", re.M)
 DOC_TESTS = re.compile(r"^ +Doc-tests ", re.M)
 RESULT = re.compile(r"^test result: ", re.M)
+SLOW = re.compile(r"^test (\S+) has been running for over ", re.M)
 # The end of a test program's file name; a doc test is called `rust_out`.
 HASH = re.compile(r"-[0-9a-f]{16}$")
 
@@ -65,6 +69,7 @@ class Program:
     env: dict[str, str]
     log: Path
     tests: int = 0
+    part: str = ""
     threads: int = 1
     status: int | None = None
     wall: float = 0.0
@@ -78,7 +83,7 @@ class Program:
     @property
     def key(self) -> str:
         """What a program is called from one build to the next."""
-        return f"{self.env.get('CARGO_PKG_NAME', '?')}/{HASH.sub('', Path(self.exe).name)}"
+        return f"{self.env.get('CARGO_PKG_NAME', '?')}/{HASH.sub('', Path(self.exe).name)}{self.part}"
 
 
 def own_env() -> dict[str, str]:
@@ -132,21 +137,46 @@ def read_records(where: Path, logs: Path, caller: dict[str, str]) -> list[Progra
     return out
 
 
-def count_tests(p: Program) -> int:
-    """How many tests the program's own arguments select; 0 if it cannot say."""
+def list_tests(p: Program) -> list[str]:
+    """The tests the program's own arguments select; none if it cannot say."""
     try:
         got = subprocess.run(
             [*p.argv, "--list", "--format", "terse"],
             cwd=p.cwd, env=p.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
         )
     except OSError:
-        return 0
-    return len(re.findall(r": test$", got.stdout, re.M))
+        return []
+    return re.findall(r"^(.*): test$", got.stdout, re.M)
+
+
+def split_slow(p: Program, slow: list[str]) -> list[Program]:
+    """`p`, or its slow tests and the rest of it as two, which together are
+    exactly what it selects."""
+    names = list_tests(p)
+    p.tests = len(names)
+    ahead = [n for n in slow if n in names]
+    if not ahead or len(ahead) == len(names) or len(set(names)) != len(names):
+        return [p]
+    first = replace(p, argv=[*p.argv, "--exact", *ahead], part=" (slow)", log=p.log.with_suffix(".slow.log"))
+    rest = replace(p, argv=[*p.argv, *(a for n in ahead for a in ("--skip", n))])
+    got = [list_tests(first), list_tests(rest)]
+    if sorted(got[0]) != sorted(ahead) or sorted(got[0] + got[1]) != sorted(names):
+        return [p]
+    first.tests, rest.tests = len(got[0]), len(got[1])
+    return [first, rest]
+
+
+def load_slow(path: Path | None) -> dict[str, list[str]]:
+    try:
+        return {k: list(v) for k, v in json.loads(path.read_text())["slow"].items()} if path else {}
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return {}
 
 
 def load_times(path: Path | None) -> dict[str, float]:
     try:
-        return {k: float(v) for k, v in json.loads(path.read_text()).items()} if path else {}
+        known = json.loads(path.read_text()) if path else {}
+        return {k: float(v) for k, v in known.items() if k != "slow"}
     except (OSError, ValueError, TypeError, AttributeError):
         return {}
 
@@ -234,7 +264,9 @@ def _run_all(waiting: list[Program], running: dict, jobs: int, held: "callable")
 def merge(cargo_log: str, programs: list[Program]) -> tuple[str, list[str]]:
     """Cargo's log with each program's output under its `Running` line, and what
     of the two does not match."""
-    left = {os.path.realpath(p.exe): p for p in programs}
+    left: dict[str, list[Program]] = {}
+    for p in programs:
+        left.setdefault(os.path.realpath(p.exe), []).append(p)
     out, wrong = [], []
     for line in cargo_log.splitlines(keepends=True):
         out.append(line)
@@ -242,15 +274,16 @@ def merge(cargo_log: str, programs: list[Program]) -> tuple[str, list[str]]:
         if not named:
             continue
         # Cargo names the program from the workspace root, or in full elsewhere.
-        p = left.pop(os.path.realpath(named.group(1)), None)
-        if p is None:
+        parts = left.pop(os.path.realpath(named.group(1)), None)
+        if parts is None:
             wrong.append(f"{named.group(1)}: named by cargo, never handed over")
             continue
-        text = p.log.read_text(errors="replace") if p.log.exists() else ""
-        out.append(text if text.endswith("\n") or not text else text + "\n")
-        if p.status:
-            out.append(f"error: test failed: {p.key} ({p.error})\n")
-    wrong += [f"{p.exe}: handed over, not named by cargo" for p in left.values()]
+        for p in parts:
+            text = p.log.read_text(errors="replace") if p.log.exists() else ""
+            out.append(text if text.endswith("\n") or not text else text + "\n")
+            if p.status:
+                out.append(f"error: test failed: {p.key} ({p.error})\n")
+    wrong += [f"{exe}: handed over, not named by cargo" for exe in left]
     return "".join(out), wrong
 
 
@@ -273,10 +306,14 @@ def run(a: argparse.Namespace, cargo_args: list[str]) -> int:
             time.sleep(0.2)
         began = time.time()
         programs = read_records(notes, logs, caller)
+        times, slow = load_times(a.times), load_slow(a.times)
         with ThreadPoolExecutor(max(1, a.jobs)) as pool:
-            for p, n in zip(programs, pool.map(count_tests, programs)):
-                p.tests, p.threads = n, max(1, min(n, a.jobs, a.threads))
-        times = load_times(a.times)
+            split = pool.map(lambda p: split_slow(p, slow.get(p.key, [])), programs)
+            programs = [part for parts in split for part in parts]
+        for p in programs:
+            p.threads = max(1, min(p.tests, a.jobs, a.threads))
+            if p.part:
+                times.setdefault(p.key, times.get(p.key.removesuffix(p.part), 0.0))
         run_all(in_order(programs, times), a.jobs, lambda: int(cargo.poll() is None))
         cargo_status = cargo.wait()
         wall = time.time() - began
@@ -293,8 +330,12 @@ def run(a: argparse.Namespace, cargo_args: list[str]) -> int:
 
         if a.times and programs:
             times.update({p.key: round(p.wall, 2) for p in programs if not p.status})
+            for p in programs:
+                key = p.key.removesuffix(p.part)
+                slow[key] = sorted({*slow.get(key, []), *SLOW.findall(p.log.read_text(errors="replace"))})
+            slow = {k: v for k, v in slow.items() if v}
             part = a.times.with_suffix(".part")
-            part.write_text(json.dumps(times, indent=1, sort_keys=True) + "\n")
+            part.write_text(json.dumps({**times, "slow": slow}, indent=1, sort_keys=True) + "\n")
             part.replace(a.times)
         print(
             f"{len(programs)} test programs on {a.jobs} threads: {wall:.0f} s, "
@@ -379,6 +420,29 @@ def self_test() -> int:
                 bad.append(f"{name}: a note holds a value of the caller's")
             if want and not cargo_exit and "error: " not in text:
                 bad.append(f"{name}: the log names no error")
+        # A stand-in that selects as libtest does: a name part, or a whole name with --exact.
+        picks = deps / "picks-00000000000000aa"
+        picks.write_text(f"""#!{sys.executable}
+import sys
+args, exact = sys.argv[1:], "--exact" in sys.argv
+hit = lambda f, n: f == n if exact else f in n
+skip = [args[i + 1] for i, a in enumerate(args) if a == "--skip"]
+want = [a for i, a in enumerate(args) if a[0] != "-" and args[i - 1] not in ("--skip", "--format")]
+for n in ("a::long", "a::short", "b::long", "b::long_too"):
+    if not any(hit(f, n) for f in skip) and (not want or any(hit(f, n) for f in want)):
+        print(n + ": test")
+""")
+        picks.chmod(0o755)
+        for extra, slow, want in (
+            ([], ["a::long", "gone"], [["a::long"], ["a::short", "b::long", "b::long_too"]]),
+            (["--skip", "b::"], ["a::long", "b::long"], [["a::long"], ["a::short"]]),
+            ([], ["b::long"], [["a::long", "a::short", "b::long", "b::long_too"]]),
+            (["a::"], ["a::long"], [["a::long"], ["a::short"]]),
+            ([], [], [["a::long", "a::short", "b::long", "b::long_too"]]),
+        ):
+            p = Program([str(picks), "--show-output", *extra], td, dict(os.environ), root / "picks.log")
+            if (got := [list_tests(q) for q in split_slow(p, slow)]) != want:
+                bad.append(f"split of {extra} by {slow}: {got}")
     for line in bad:
         print(f"self-test: {line}")
     print("self-test: " + ("FAILED" if bad else "ok"))

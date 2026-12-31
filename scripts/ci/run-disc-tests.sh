@@ -17,6 +17,8 @@
 # LEGAIA_DISC_TEST_LOG       where the full log goes (default: under the
 #                            target directory). It holds test output derived
 #                            from the disc, so it is never uploaded.
+#                            How long each program took is kept in the target
+#                            directory itself, for the next run's order.
 # LEGAIA_MAX_OTHER_SKIPS     fail when more tests than this skip on an input
 #                            other than the disc. Unset: reported, not bounded.
 # LEGAIA_DISC_TEST_SKIP      libtest `--skip` filters, space separated, for tests
@@ -52,7 +54,7 @@ jobs="${LEGAIA_DISC_TEST_JOBS:-${RUST_TEST_THREADS:-$(nproc)}}"
 # The run's status is read from the command itself, never from a pipe.
 status=0
 python3 scripts/ci/run-test-programs.py --log "${LOG}" --jobs "${jobs}" \
-    --times "$(dirname "${LOG}")/disc-test-times.json" -- \
+    --times "${CARGO_TARGET_DIR:-target}/disc-test-times.json" -- \
     --workspace --profile release-test --no-fail-fast "$@" \
     -- --show-output "${skip_args[@]}" || status=$?
 

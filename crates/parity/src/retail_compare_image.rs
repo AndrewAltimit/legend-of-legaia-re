@@ -799,6 +799,7 @@ pub fn engine_frame_with(
     if !list.is_empty() {
         own.push(("LEGAIA_CAPTURE_LOOKS", list));
     }
+    let mut settled = Vec::new();
     let frame = child_frame(
         frame_render(),
         exe,
@@ -807,6 +808,7 @@ pub fn engine_frame_with(
         seat,
         extra,
         &own,
+        &mut settled,
         tick,
         out_dir,
         label,
@@ -817,6 +819,7 @@ pub fn engine_frame_with(
             continue;
         }
         eprintln!("retail-compare: {label}: {name} drawn by a child of its own");
+        // The tick is the same one in every look: the child goes to it at once.
         if let Err(e) = child_frame(
             *mode,
             exe,
@@ -825,6 +828,7 @@ pub fn engine_frame_with(
             seat,
             extra,
             env,
+            &mut settled.clone(),
             tick,
             Some(dir),
             label,
@@ -836,7 +840,19 @@ pub fn engine_frame_with(
     Ok(frame)
 }
 
-/// One `play-window` child drawing in `render`, and its retakes.
+/// What a child's retakes and rescues set on the command, [`child_frame`]'s
+/// `settled`.
+const SETTLED: [&str; 4] = [
+    "LEGAIA_DIAG_CAPTURE_TICK",
+    "LEGAIA_BATTLE_CAM_GATE_TARGET",
+    "LEGAIA_BATTLE_STRIKE_AIM",
+    "LEGAIA_BATTLE_PARTY_STEP",
+];
+
+/// One `play-window` child drawing in `render`, and its retakes. `settled` is
+/// taken onto the command, and left holding what the run that drew the frame
+/// had of [`SETTLED`]: the simulation does not read the look, so another look's
+/// child begins where this one's retakes ended.
 #[allow(clippy::too_many_arguments)]
 fn child_frame(
     render: FrameRender,
@@ -846,6 +862,7 @@ fn child_frame(
     seat: Option<(i16, i16)>,
     extra: &[String],
     env: &[(&str, String)],
+    settled: &mut Vec<(&'static str, std::ffi::OsString)>,
     tick: u64,
     out_dir: Option<&Path>,
     label: &str,
@@ -922,6 +939,11 @@ fn child_frame(
         cmd.env("LEGAIA_SEAT_RECOMPILER", "1");
     }
     cmd.env("LEGAIA_CAPTURE_NO_PRESENT", "1");
+    // One picture draws with a few of the pipelines: the child builds those as
+    // it comes to them, and does not warm up the rest.
+    if std::env::var_os("LEGAIA_DIAG_PIPELINE_THREADS").is_none() {
+        cmd.env("LEGAIA_DIAG_PIPELINE_THREADS", "0");
+    }
     cmd.args(["play-window", "--no-audio"])
         .args(render.child_args())
         .args(["--scene", scene])
@@ -951,6 +973,7 @@ fn child_frame(
             );
         }
     }
+    cmd.envs(settled.iter().map(|(k, v)| (k, v)));
     if std::env::var_os("LEGAIA_RC_CHILD_CMD").is_some() {
         eprintln!("[rc-cmd] {cmd:?}");
     }
@@ -1012,6 +1035,12 @@ fn child_frame(
             cmd.env("LEGAIA_BATTLE_STRIKE_AIM", "1");
             out = crate::window_child::output_retrying_startup_race(&mut cmd, label)
                 .context("spawn play-window")?;
+        }
+    }
+    settled.clear();
+    for (k, v) in cmd.get_envs() {
+        if let (Some(&k), Some(v)) = (SETTLED.iter().find(|&&s| k == s), v) {
+            settled.push((k, v.to_owned()));
         }
     }
     let retries = String::from_utf8_lossy(&out.stderr)

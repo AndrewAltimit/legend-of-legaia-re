@@ -222,6 +222,7 @@ fn a_run_of_primitives_tallies_as_each_alone() {
             prims,
             groups: 5,
             gouraud_textured_groups: 2,
+            untextured: false,
             ..Default::default()
         };
         let mut draw = crate::draw_mode_walk::PageDraw::of_word(3, 0x1234_5678);
