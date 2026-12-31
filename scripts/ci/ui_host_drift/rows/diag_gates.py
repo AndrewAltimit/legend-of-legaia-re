@@ -557,6 +557,16 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "startup_guard's unit tests: the child that faults inside the guard; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_FRAME_LATENCY",
+        "additive": False,
+        "note": "pictures queued ahead of a desktop window's display, to measure input delay against missed refreshes; the browser queues its own; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_INPUT_TIMES",
+        "additive": False,
+        "note": "prints when the desktop window read a button and when a tick had it (scripts/profile/input-delay); draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_PAD_FAULT",
         "additive": False,
         "note": "makes the desktop's controller library fail, to test that it is opened again; draws nothing, and the browser has no such library",

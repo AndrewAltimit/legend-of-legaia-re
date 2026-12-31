@@ -279,6 +279,13 @@ impl Reader {
                 }
             };
             let Some(ev) = ev else { break };
+            // The library passes on an event of a controller it has not
+            // listed, and every look at that one panics.
+            if let Library::Open(g) = &self.library {
+                fault::call(|| {
+                    g.gamepad(ev.id);
+                })?;
+            }
             self.event(ev, now, out);
         }
         self.watch.tell_silence();
