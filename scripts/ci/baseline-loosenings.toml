@@ -4347,3 +4347,77 @@ changes = [
   ["floors/stills/field/unexplained", 4762, 10238],
   ["floors/stills/unexplained", 15912, 21328],
 ]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "Field frames priced by the arm a record op takes put one frame just under the edge of a vsync (251 to 257 hblanks against retail's 264) in two talks that end up one step apart; the third is the same frame in another record. Over the whole set the openings sum to 109 vsyncs from 137 and the closings to 182 from 249."
+changes = [
+  ["talks/concnow_room_30_104:59/close", 0, 2],
+  ["talks/concnow_room_30_104:59/open", 0, 2],
+  ["talks/koin2@nivora_cutscene_delilas_intro^001a:59/close", 0, 2],
+  ["talks/koin2@nivora_cutscene_delilas_intro^001a:59/open", 0, 2],
+  ["talks/ropeway@jou_field_card_walk^001a:52/close", 0, 2],
+  ["talks/ropeway@jou_field_card_walk^001a:52/open", 0, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "Retail does not repeat this talk: two recordings part, and the port now plays the second one's."
+changes = [
+  ["talks/geremi_field_door_hop:85/close", 0, 2],
+  ["talks/geremi_field_door_hop:85/open", 0, 2],
+  ["talks/geremi_field_door_hop:85/parts", 0, 1],
+]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "Frames of 499 to 514 hblanks stand on the edge of the second vsync (511), where a few hblanks either way move a talk by one step. The port's price is within 5 of retail's on them."
+changes = [
+  ["talks/koin1_field_route_walk:19/open", 0, 1],
+  ["talks/kor4_field_route_walk:14/close", 0, 2],
+  ["talks/kor5_field_card_boot:12/close", 0, 3],
+  ["talks/kor@v0_1_pre_battle_tetsu^0403:28/close", 0, 2],
+  ["talks/retockin@jou_field_card_walk^0357:34/open", 1, 2],
+  ["talks/retona_field_card_boot:22/open", 0, 2],
+  ["talks/son@chitei2_field_card_boot^001a:12/close", 0, 2],
+  ["talks/son@chitei2_field_card_boot^001a:12/open", 0, 1],
+]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "One frame of each talk costs less in the port than in retail (489 to 503 hblanks against 511 and 542). The work it lacks is not identified; the older price hid it with an error of the other sign."
+changes = [
+  ["talks/koin1_field_route_walk:20/close", 0, 3],
+  ["talks/retona_field_card_boot:16/close", 0, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "The first three frames behind the film's seat cost 700 hblanks in retail and 730 in the port."
+changes = [
+  ["talks/tunnelc_field_route_walk:11/open", 0, 1],
+  ["talks/tunnelc_field_route_walk:12/close", 0, 2],
+  ["talks/tunnelc_field_route_walk:12/open", 1, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The equal random word was a coincidence: the draws were off by one and by minus two from the fifth arm on and cancelled. They are retail's through the ninth arm now, and the port draws eight too many from the tenth on, whose cause is open."
+changes = [
+  ["films/gaza2_s81_kill/states/end_gate/rand", 1, 0],
+  ["films/gaza2_s81_kill/states/stream_hold/rand", 1, 0],
+]
+
+[[loosening]]
+file = "scripts/ci/played-sound-baseline.json"
+reason = "The return to the field lands on retail's vsync, where it stood 0.10 s late. One second scored full before because it matched at a lag of 3.60 s."
+changes = [
+  ["films/gimard_capture/aligned", 1.0, 0.966],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-story-baseline.json"
+reason = "Two vsyncs of a shot whose frames cost 716 to 728 hblanks, on the edge of the fourth vsync, since record ops are priced by arm. On retail's own steps the camera is never off."
+changes = [
+  ["films/conc3_ceremony/camera", 1172, 1174],
+]

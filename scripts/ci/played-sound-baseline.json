@@ -97,7 +97,7 @@
       "missing": 0,
       "extra": 0,
       "steady": 0.966,
-      "aligned": 1.0,
+      "aligned": 0.966,
       "clipped": [
         0,
         0
@@ -139,7 +139,7 @@
       "aligned": 1.0,
       "clipped": [
         350,
-        460
+        431
       ],
       "recording": "76787390c7f8"
     },
@@ -171,11 +171,11 @@
     },
     "map_fight": {
       "within": 0.983,
-      "level": 0.02,
+      "level": 0.03,
       "missing": 0,
       "extra": 0,
       "steady": 0.983,
-      "aligned": 0.975,
+      "aligned": 0.983,
       "clipped": [
         2688,
         3121
@@ -240,7 +240,7 @@
       "missing": 0,
       "extra": 0,
       "steady": 0.983,
-      "aligned": 0.966,
+      "aligned": 0.975,
       "clipped": [
         698,
         796

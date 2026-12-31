@@ -140,13 +140,13 @@
     },
     "gaza2_s81_kill": {
       "recording": "8a1b45bc9b8b",
-      "image": 0.9723,
+      "image": 0.9991,
       "states": {
         "end_gate": {
           "retail": 3,
           "reached": 1,
           "gap": 0,
-          "rand": 1,
+          "rand": 0,
           "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
@@ -155,8 +155,8 @@
           "retail": 30,
           "reached": 1,
           "gap": 0,
-          "rand": 1,
-          "image": 0.9951,
+          "rand": 0,
+          "image": 0.9996,
           "cam_yaw": 0,
           "cam_tr": 0
         },
@@ -165,18 +165,18 @@
           "reached": 1,
           "gap": 0,
           "rand": 1,
-          "image": 0.9917,
+          "image": 0.9978,
           "cam_yaw": 0,
           "cam_tr": 0
         },
         "results_hold": {
           "retail": 256,
           "reached": 1,
-          "gap": 0,
+          "gap": 1,
           "rand": 1,
-          "image": 0.9764,
-          "cam_yaw": 8,
-          "cam_tr": 12
+          "image": 0.9993,
+          "cam_yaw": 1,
+          "cam_tr": 1
         },
         "exit_fade": {
           "retail": 66,
@@ -184,8 +184,8 @@
           "gap": 0,
           "rand": 1,
           "image": 0.9998,
-          "cam_yaw": 2,
-          "cam_tr": 6
+          "cam_yaw": 0,
+          "cam_tr": 0
         },
         "return_load": {
           "retail": 281,
@@ -748,23 +748,23 @@
         "escape_exit": {
           "retail": 195,
           "reached": 1,
-          "gap": 5,
+          "gap": 0,
           "rand": 0,
-          "image": 0.9991,
+          "image": 1.0,
           "cam_yaw": 0,
-          "cam_tr": 34
+          "cam_tr": 0
         },
         "return_load": {
           "retail": 354,
           "reached": 1,
           "gap": 0,
-          "rand": 0
+          "rand": 1
         },
         "field": {
           "retail": 181,
           "reached": 1,
           "gap": 0,
-          "rand": 0,
+          "rand": 1,
           "image": 1.0,
           "cam_yaw": 0,
           "cam_tr": 0
