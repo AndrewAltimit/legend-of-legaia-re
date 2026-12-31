@@ -1491,7 +1491,10 @@ pub fn pause_screen_draws(ctx: &PauseMenuCtx, screen: PauseScreen<'_>) -> PauseM
                     sc.lines,
                     // The pool's strings (`0x801CEA84`, `0x801CEA8C`), `@` lead
                     // and its one pixel included.
-                    &["@Yes", "@No"],
+                    &[
+                        ctx.label(MenuLabel::Yes, "@Yes"),
+                        ctx.label(MenuLabel::No, "@No"),
+                    ],
                     pen,
                 ));
                 if !ctx.chrome_present() {
