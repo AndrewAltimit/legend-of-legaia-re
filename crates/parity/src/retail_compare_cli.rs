@@ -97,9 +97,15 @@ pub struct RetailCompareArgs {
     pub jobs: usize,
     /// Reuse (and fill) per-state results under this directory, keyed on the
     /// binary, the disc, the state and the environment
-    /// ([`crate::retail_compare_cache`]). Refused with the ratchet flags.
+    /// ([`crate::retail_compare_cache`]). Refused with the
+    /// ratchet flags, but for `--check-baseline` with `--reuse`.
     #[arg(long)]
     pub cache: Option<PathBuf>,
+    /// Let `--check-baseline` take a state from `--cache` when every input of its
+    /// result is what it was: a check between two merges. A baseline is still
+    /// never written from one.
+    #[arg(long, requires = "cache")]
+    pub reuse: bool,
     /// One line on stderr as each state finishes.
     #[arg(long, default_value_t = false)]
     pub progress: bool,
@@ -162,10 +168,10 @@ pub fn run(args: RetailCompareArgs) -> Result<()> {
     anyhow::ensure!(
         args.cache.is_none()
             || (args.write_baseline.is_none()
-                && args.check_baseline.is_none()
+                && (args.reuse || args.check_baseline.is_none())
                 && args.smoke_check.is_none()
                 && !args.looks),
-        "--cache is for iterating: a baseline write or check always measures"
+        "--cache is for iterating: a baseline write always measures, and a check unless --reuse"
     );
     crate::retail_compare_image::set_frame_render(args.render);
     let exe = std::env::current_exe()?;

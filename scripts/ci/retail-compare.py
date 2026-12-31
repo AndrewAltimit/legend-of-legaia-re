@@ -16,6 +16,7 @@ directory. See `docs/tooling/retail-compare.md`.
     scripts/ci/retail-compare.py --all --images --check --looks --out D       # the smoke tier's frames drawn beside
     scripts/ci/retail-compare.py --all --smoke clean --drawn --smoke-reference D   # ... and checked, no state run again
     scripts/ci/retail-compare.py --sample 16 --images --check     # every sixteenth state: a check between two pieces of work
+    scripts/ci/retail-compare.py --all --images --check --reuse   # between two merges: measure what a change can have moved
     scripts/ci/retail-compare.py --jobs 1        # one state at a time (default: several, same report)
     scripts/ci/retail-compare.py --fresh         # measure every state, ignoring the result cache
     scripts/ci/retail-compare.py --check-split   # disc-free: the baseline's retail / patched-disc lists match the manifest
@@ -210,7 +211,10 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=default_jobs(),
                     help="states run at once; report.json is the same at any count (default %(default)s)")
     ap.add_argument("--fresh", action="store_true",
-                    help="measure every state: read no cached result (--bless, --check and --smoke always do)")
+                    help="measure every state: read no cached result (--bless and --smoke always do, --check unless --reuse)")
+    ap.add_argument("--reuse", action="store_true",
+                    help="--check: take a state's cached result when every input is what it was (a check between "
+                         "two merges; the full gate never passes it)")
     ap.add_argument("--check-split", action="store_true",
                     help="disc-free: check the baseline's retail / patched-disc lists against the manifest, run nothing")
     ap.add_argument("--verbose", action="store_true", help="--check-split: list the patched-disc states")
@@ -246,6 +250,8 @@ def main() -> int:
         ap.error("--smoke is the smoke tier: it never blesses or checks the ratchet")
     if a.looks and (a.smoke or not a.images):
         ap.error("--looks belongs to an accuracy run with --images")
+    if a.reuse and (not a.check or a.bless or a.looks or a.fresh):
+        ap.error("--reuse belongs to --check, without --bless, --looks or --fresh")
     if a.drawn and not (a.smoke and a.smoke_reference):
         ap.error("--drawn needs --smoke and --smoke-reference")
     if a.smoke and a.out == str(REPO / "captures" / "retail-compare"):
@@ -279,7 +285,9 @@ def main() -> int:
         return subprocess.run(cmd, cwd=REPO).returncode
     if a.looks:
         cmd.append("--looks")
-    if not (a.fresh or a.bless or a.check or a.smoke or a.looks):
+    if a.reuse:
+        cmd += ["--cache", str(CACHE), "--reuse"]
+    elif not (a.fresh or a.bless or a.check or a.smoke or a.looks):
         cmd += ["--cache", str(CACHE)]
     if a.images or a.smoke:
         cmd.append("--images")

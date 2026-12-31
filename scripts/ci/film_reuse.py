@@ -265,5 +265,5 @@ def self_test() -> bool:
     # What the real driver imports is in the key, and the full gate asks for no reuse.
     names = {p.name for p in scripts([CI / "cast-sequence.py"], [CI, CI.parent / "pcsx-redux"])}
     ok.append({"cast-sequence.py", "lane_guards.py", "sstate_vram.py"} <= names)
-    ok.append(not re.search(r"film-strict\.py[^\]\n]*--reuse", (CI / "full-gate.py").read_text()))
+    ok.append(not re.search(r"(film-strict|retail-compare)\.py[^\]\n]*--reuse", (CI / "full-gate.py").read_text()))
     return all(ok)
