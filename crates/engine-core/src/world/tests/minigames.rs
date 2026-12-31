@@ -993,6 +993,70 @@ fn a_minigame_left_by_a_scene_load_leaves_nothing_behind() {
     assert_eq!(world.minigames.winnings, 40);
 }
 
+/// A launch goes with the scene it was asked for in, and the story flags it
+/// borrowed come back.
+#[test]
+fn a_launch_left_by_a_scene_load_is_dropped() {
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    world.request_host_minigame_warp(5);
+    assert!(world.system_flag_test(0x509));
+    world.abandon_live_minigame();
+    assert_eq!(world.minigames.pending_warp, None);
+    assert!(world.minigames.scene_backup.is_none());
+    assert!(!world.system_flag_test(0x509));
+    assert!(world.minigames.host_launch_flags.is_empty());
+}
+
+/// A New Game starts with empty purses and records, whatever was played
+/// before it, a slot machine left up included.
+#[test]
+fn a_new_game_owes_the_last_one_nothing() {
+    let mut world = World::new();
+    world.mode = SceneMode::Field;
+    let m = &mut world.minigames;
+    (m.casino_coins, m.fishing_points, m.dance_best) = (500, 40, 9);
+    (m.fishing_rod, m.fishing_prizes_purchased) = (2, 1);
+    world.request_host_minigame_warp(3);
+    world.minigames.pending_warp = None;
+    let payouts = legaia_minigame_formats::slot_payout::SlotPayoutTable {
+        payouts: [2; legaia_minigame_formats::slot_payout::SLOT_SYMBOL_COUNT],
+    };
+    world.enter_slot_machine(legaia_engine_minigames::slot_machine::SlotMachine::new(
+        payouts, 1, 800,
+    ));
+    world.minigames.host_launch_flags = vec![(0x35, true)];
+    world.begin_new_game();
+    let m = &world.minigames;
+    assert!(m.slot_machine.is_none() && m.scene_backup.is_none());
+    assert_eq!((m.casino_coins, m.fishing_points, m.dance_best), (0, 0, 0));
+    assert_eq!((m.fishing_rod, m.fishing_prizes_purchased), (0, 0));
+    assert!(!world.system_flag_test(0x35));
+}
+
+/// A host starts a game from the field alone, with no script running.
+#[test]
+fn a_host_starts_no_game_over_a_fight_a_menu_or_another_game() {
+    let mut world = World::new();
+    for (mode, why) in [
+        (SceneMode::Field, None),
+        (SceneMode::WorldMap, None),
+        (SceneMode::Battle, Some("Finish the fight first.")),
+        (SceneMode::Menu, Some("Close the menu first.")),
+        (SceneMode::SlotMachine, Some("Leave this game first.")),
+        (SceneMode::Expansion, Some("Leave this game first.")),
+    ] {
+        world.mode = mode;
+        assert_eq!(world.host_launch_refusal(), why, "{mode:?}");
+    }
+    world.mode = SceneMode::Field;
+    world.cutscene.opening_chain_active = true;
+    assert_eq!(
+        world.host_launch_refusal(),
+        Some("Wait for the scene to finish first.")
+    );
+}
+
 /// The exit latches MAIN INIT, so the script the floor was left on takes no
 /// further slice: the entry re-run installs it afresh. A slice on the old copy
 /// spends a return latch (`koin1`'s `0x509`) before the re-run can read it.

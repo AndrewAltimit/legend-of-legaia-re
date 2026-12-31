@@ -954,7 +954,8 @@ impl PlayWindowApp {
                 }
             }
             ToolRow::Enter(key) => {
-                if let Some(why) = self.session.host.world.host_launch_refusal() {
+                let refusal = self.session.host.world.host_launch_refusal();
+                if let Some(why) = refusal.filter(|_| !self.leaves_running_game(key)) {
                     self.tools_page.note = Some(why.into());
                     return;
                 }

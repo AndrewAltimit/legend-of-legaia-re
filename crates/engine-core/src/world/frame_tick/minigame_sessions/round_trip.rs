@@ -168,7 +168,8 @@ impl World {
     /// beside the frame and its backed-up scene name for the next exit. The
     /// session's own words are kept as its exit keeps them (fishing points,
     /// the slot balance); a duel or a contest in progress pays nothing, and the
-    /// party stays where the load puts it. No-op outside a minigame.
+    /// party stays where the load puts it. A launch no tick has drained yet
+    /// goes too. No-op outside a minigame.
     pub fn abandon_live_minigame(&mut self) {
         match self.mode {
             SceneMode::Fishing => {
@@ -189,7 +190,13 @@ impl World {
                 self.minigames.muscle_dome = None;
                 self.minigames.muscle_contest = None;
             }
-            _ => return,
+            _ => {
+                if self.minigames.pending_warp.take().is_some() {
+                    self.minigames.scene_backup = None;
+                }
+                self.give_back_minigame_story_flags();
+                return;
+            }
         }
         self.give_back_minigame_story_flags();
         self.minigames.scene_backup = None;

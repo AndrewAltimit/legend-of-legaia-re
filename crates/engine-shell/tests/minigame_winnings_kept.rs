@@ -306,3 +306,75 @@ fn points_fished_are_kept() {
     assert_eq!(world.minigames.fishing_points, 290);
     assert_eq!(after_a_reload(world).1, 290);
 }
+
+/// A second game, picked while a slot machine is up, is refused: it took the
+/// player away from a machine that was never cashed out. The machine's own
+/// row still leaves it.
+#[test]
+fn a_game_picked_over_the_slots_keeps_the_machines_coins() {
+    let Some(mut w) = window("town01") else {
+        return;
+    };
+    w.tools_press("Slot machine").expect("the row");
+    idle(&mut w, 60);
+    let payouts = legaia_minigame_formats::slot_payout::SlotPayoutTable {
+        payouts: [2; legaia_minigame_formats::slot_payout::SLOT_SYMBOL_COUNT],
+    };
+    w.session_mut().host.world.minigames.slot_machine = Some(
+        legaia_engine_minigames::slot_machine::SlotMachine::new(payouts, 1, 800),
+    );
+    for row in ["Fishing", "Dance", "Dance how-to", "Muscle Dome"] {
+        let note = w.tools_press(row).expect("the row");
+        assert_eq!(note.as_deref(), Some("Leave this game first."), "{row}");
+        idle(&mut w, 10);
+        assert_eq!(w.session().host.world.mode, SceneMode::SlotMachine);
+    }
+    w.tools_press("Slot machine").expect("the row");
+    idle(&mut w, 100);
+    let world = &w.session().host.world;
+    assert_eq!(world.mode, SceneMode::Field);
+    assert_eq!(world.minigames.casino_coins, 800);
+}
+
+/// No game starts over a scripted scene: the script keeps the pad, so the
+/// player could not leave it.
+#[test]
+fn no_game_starts_over_a_cutscene() {
+    let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN").map(PathBuf::from) else {
+        return;
+    };
+    let mut w = HeadlessPlayWindow::open(&disc, "opdeene").unwrap();
+    idle(&mut w, 120);
+    assert!(w.session().host.world.cutscene_timeline_active());
+    let note = w.tools_press("Slot machine").expect("the row");
+    assert_eq!(note.as_deref(), Some("Wait for the scene to finish first."));
+    idle(&mut w, 60);
+    assert_eq!(w.session().host.world.mode, SceneMode::Field);
+}
+
+/// A file written during a game started from the list holds the story flags
+/// the player had, not the ones the game borrowed, and the pond's points.
+#[test]
+fn a_save_during_a_listed_game_holds_the_players_own_flags_and_points() {
+    let Some(mut w) = window("town01") else {
+        return;
+    };
+    w.tools_press("Muscle Dome").expect("the row");
+    idle(&mut w, 60);
+    let reload = |w: &mut HeadlessPlayWindow| {
+        let mut fresh = World::default();
+        fresh.load_full(w.session_mut().host.world.save_full());
+        fresh
+    };
+    assert!(w.session().host.world.system_flag_test(0x509));
+    let saved = reload(&mut w);
+    assert!(!saved.system_flag_test(0x509));
+    assert!(!saved.system_flag_test(COURSE_UNLOCK_FLAGS[0].0));
+
+    let mut w = window("town01").unwrap();
+    w.tools_press("Fishing").expect("the row");
+    idle(&mut w, 60);
+    let world = &mut w.session_mut().host.world;
+    world.minigames.fishing.as_mut().unwrap().record.points = 250;
+    assert_eq!(reload(&mut w).minigames.fishing_points, 250);
+}

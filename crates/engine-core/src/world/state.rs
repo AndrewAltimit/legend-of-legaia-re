@@ -1017,8 +1017,10 @@ impl World {
     // REF: FUN_800560B4
     // REF: FUN_8004F0E8
     pub fn begin_new_game(&mut self) {
-        // A New Game started over a live battle leaves that battle first.
+        // A New Game started over a live battle leaves that battle first, and
+        // a minigame, whose coins and story flags are the old game's.
         self.abandon_live_battle();
+        self.abandon_live_minigame();
         // The credits latch goes with the executable reload a new game
         // follows.
         self.audio.credits_latch = false;
@@ -1065,7 +1067,10 @@ impl World {
         self.party.party_actor_slots.clear();
         self.party.field_list_emptied = false;
         self.party.picker_party = false;
-        self.minigames.point_card = 0;
+        // The purses and records live in the same zeroed window: coins, points,
+        // the pond's words and the dance's (`FUN_8001DCF8`,
+        // `0x8001DE70..0x8001DE98`).
+        self.minigames.clear_saved_words();
         self.party.inventory.clear();
         self.pending_scene_transition = None;
         self.pending_named_scene_transition = None;

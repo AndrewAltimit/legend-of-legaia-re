@@ -403,6 +403,21 @@ pub struct MinigameState {
 }
 
 impl MinigameState {
+    /// Zero the words the save window holds, as a New Game does.
+    pub fn clear_saved_words(&mut self) {
+        self.casino_coins = 0;
+        self.point_card = 0;
+        self.fishing_points = 0;
+        self.fishing_lure = 0;
+        self.fishing_rod = 0;
+        self.fishing_best_points = 0;
+        self.fishing_best_fish = 0;
+        self.fishing_casts = 0;
+        self.fishing_prizes_purchased = 0;
+        self.dance_best = 0;
+        self.dance_free_play_song = 0;
+    }
+
     /// The GTE projection distance of the minigame stage that frames through a
     /// camera of its own: the dance hall's entry pose or the Baka duel's.
     pub fn stage_h(&self) -> Option<f32> {

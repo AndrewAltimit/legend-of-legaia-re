@@ -167,7 +167,19 @@ impl WorldSaveState for World {
             let window = &mut story_flag_bits[SYSTEM_FLAG_WINDOW..];
             window.fill(0);
             window[..self.flags.system_flags.len()].copy_from_slice(&self.flags.system_flags);
+            // A game started from a list or a key borrows some story flags
+            // until it ends (`World::hold_minigame_story_flags`): the save
+            // holds what they were.
+            for &(flag, set) in &self.minigames.host_launch_flags {
+                let bit = 0x80 >> (flag & 7);
+                if let Some(byte) = window.get_mut(usize::from(flag >> 3)) {
+                    *byte = if set { *byte | bit } else { *byte & !bit };
+                }
+            }
         }
+        // The pond's points, casts and records are the session's until it ends.
+        let fishing = (self.minigames.fishing.as_ref())
+            .map_or_else(|| self.fishing_persist(), |pond| pond.persist());
         legaia_save::SaveFile {
             party,
             ext: legaia_save::SaveExt {
@@ -182,13 +194,13 @@ impl WorldSaveState for World {
                     casino_coins: (self.minigames.slot_machine.as_ref())
                         .map_or(self.minigames.casino_coins, |m| m.balance().max(0) as u32),
                     point_card: self.minigames.point_card,
-                    fishing_points: self.minigames.fishing_points,
-                    fishing_lure: self.minigames.fishing_lure,
-                    fishing_rod: self.minigames.fishing_rod,
-                    fishing_best_points: self.minigames.fishing_best_points,
-                    fishing_best_fish: self.minigames.fishing_best_fish,
-                    fishing_casts: self.minigames.fishing_casts,
-                    fishing_prizes_purchased: self.minigames.fishing_prizes_purchased,
+                    fishing_points: fishing.record.points,
+                    fishing_lure: fishing.lure,
+                    fishing_rod: fishing.rod.max(0) as u32,
+                    fishing_best_points: fishing.record.best_points,
+                    fishing_best_fish: fishing.record.best_fish as u32,
+                    fishing_casts: fishing.casts,
+                    fishing_prizes_purchased: fishing.purchased_mask,
                     dance_best: self.minigames.dance_best,
                     dance_free_play_song: self.minigames.dance_free_play_song,
                 },

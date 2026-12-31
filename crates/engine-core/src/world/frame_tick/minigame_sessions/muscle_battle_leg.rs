@@ -81,15 +81,30 @@ impl World {
     }
 
     /// Why a host may not start a minigame, a game mode or the card screen
-    /// over the running field, as a sentence for the player; `None` when it
-    /// may. Retail starts none of them from under a conversation or a shop:
-    /// the script that owns the box is the one that opens the door. A launch
-    /// over an open box left the box on top of the minigame, with the pad.
+    /// now, as a sentence for the player; `None` when it may. Retail starts
+    /// each of them from the field, by a door whose script has nothing else
+    /// open. A launch over an open box left the box on top of the minigame,
+    /// with the pad; one from a slot machine lost what the machine held; one
+    /// from a fight ended the fight; and one over a scripted scene could not
+    /// be left, because the script holds the pad.
     pub fn host_launch_refusal(&self) -> Option<&'static str> {
+        match self.mode {
+            SceneMode::Battle => return Some("Finish the fight first."),
+            SceneMode::Menu => return Some("Close the menu first."),
+            SceneMode::Dance
+            | SceneMode::Fishing
+            | SceneMode::SlotMachine
+            | SceneMode::BakaFighter
+            | SceneMode::MuscleDome
+            | SceneMode::Expansion => return Some("Leave this game first."),
+            _ => {}
+        }
         if self.dialogue_owns_input() {
             Some("Finish the conversation first.")
         } else if self.shops.shop_open || self.shops.prize_exchange_open {
             Some("Leave the shop first.")
+        } else if !self.host_save_allowed() || self.host_save_mid_script() {
+            Some("Wait for the scene to finish first.")
         } else {
             None
         }

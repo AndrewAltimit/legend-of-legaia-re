@@ -6682,8 +6682,9 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * session that opens is the one the door installs. Fishing enters
    * directly (`play_fishing_start`), as the native window's `L` does. */
   const mgWarpEl = document.getElementById('play-mg-warp');
-  /* True, with the reason on the status line, when a conversation or a shop
-   * is up: nothing starts over an open text box. */
+  /* True, with the reason on the status line, when the game is not on the
+   * field with nothing open: a conversation, a shop, a fight, a scripted
+   * scene or another game (`World::host_launch_refusal`). */
   const launchRefused = (rt) => {
     if (!rt || typeof rt.play_launch_refusal !== 'function') return false;
     const why = rt.play_launch_refusal();

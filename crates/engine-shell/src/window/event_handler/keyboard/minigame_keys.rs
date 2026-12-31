@@ -38,7 +38,7 @@ impl PlayWindowApp {
             || state != ElementState::Pressed
             || self.boot_ui.is_active()
             || world.card_screen_open()
-            || !matches!(world.mode, SceneMode::Field | SceneMode::WorldMap)
+            || self.leaves_running_game(code)
         {
             return false;
         }
@@ -47,6 +47,24 @@ impl PlayWindowApp {
         };
         self.show_notice(why.into());
         true
+    }
+
+    /// `true` when `code` is the key of the game that is running, which it
+    /// leaves (each `key_*` below).
+    pub(in crate::window) fn leaves_running_game(&self, code: KeyCode) -> bool {
+        let own = match self.session.host.world.mode {
+            SceneMode::Dance => KeyCode::KeyK,
+            SceneMode::Fishing => KeyCode::KeyL,
+            SceneMode::SlotMachine => KeyCode::KeyO,
+            SceneMode::MuscleDome => KeyCode::KeyM,
+            SceneMode::BakaFighter => KeyCode::KeyB,
+            SceneMode::Expansion if self.session.host.world.card_screen_open() => {
+                KeyCode::Backslash
+            }
+            SceneMode::Expansion => KeyCode::Backquote,
+            _ => return false,
+        };
+        code == own
     }
 
     /// `\` (backslash): open the active pack's card menu (binder, boosters,
