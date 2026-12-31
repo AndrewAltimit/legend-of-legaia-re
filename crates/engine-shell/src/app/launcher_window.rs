@@ -1123,9 +1123,11 @@ struct LauncherApp {
     pad: Option<crate::window::GamepadHost>,
     /// The controllers connected now and what each holds, for the Controls
     /// page's last row and the page it opens ([`controllers`]).
-    controllers: Vec<crate::window::ControllerStatus>,
+    controllers: Vec<legaia_engine_controllers::watch::ControllerStatus>,
     /// A held controller direction's auto-repeat.
     nav_repeat: NavRepeat,
+    /// A button held on the controllers page ([`controllers::Hold`]).
+    pad_hold: controllers::Hold,
     /// The Controls page's table and the key it may be waiting for. Read from
     /// [`launcher::INPUT_FILE`] when the page opens; every bound key is
     /// written straight back, the same file the game's Key Config writes.
@@ -1272,6 +1274,7 @@ impl LauncherApp {
             pad: None,
             controllers: controllers::for_capture(panel_env.as_deref()),
             nav_repeat: NavRepeat::default(),
+            pad_hold: Default::default(),
         };
         app.set_disc(disc);
         app.refresh_recent_offer();
@@ -1986,14 +1989,14 @@ impl LauncherApp {
         // An earlier game's, so it is not taken for this one's.
         let _ = take_crash_file();
         self.stop_preparing();
+        // The controllers are the game's until it ends (`open_window` takes
+        // them back). Before the start: gilrs opens a device so that a program
+        // started meanwhile would keep it open too.
+        self.pad = None;
         match spawn_game(&info, &self.settings, online, resume) {
             Ok(g) => {
                 log::info!("launcher: game started on {}", info.bin.display());
                 self.game = Some(g);
-                // The controllers are the game's until it ends: read here
-                // too, each would be held open by both. `open_window` takes
-                // them back.
-                self.pad = None;
                 self.status = None;
                 self.failure_report = None;
                 self.failure_file = None;
@@ -2007,6 +2010,7 @@ impl LauncherApp {
                 ));
             }
             Err(e) => {
+                self.pad = crate::window::GamepadHost::open();
                 self.status = Some(vec![(format!("Could not start the game: {e:#}"), WARN)]);
             }
         }
@@ -2729,8 +2733,12 @@ impl LauncherApp {
         let pressed = pressed | self.nav_repeat.step(poll.edges.held, now);
         evl.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(16)));
         let controllers = pad.controllers();
-        for name in &poll.connected {
-            self.status = Some(vec![(format!("Controller connected: {name}"), GOOD)]);
+        if let Some(line) = poll.trouble {
+            self.status = Some(vec![(line.into(), WARN)]);
+            self.win.request_redraw();
+        }
+        for line in &poll.connected {
+            self.status = Some(vec![(line.clone(), GOOD)]);
             self.win.request_redraw();
         }
         for name in &poll.disconnected {
@@ -2756,7 +2764,10 @@ impl LauncherApp {
             }
             return;
         }
-        if pressed == 0 {
+        // Every button is tried on this page, so none acts by a press there.
+        let testing = self.panel == Panel::Device && self.patching.is_none();
+        let held = self.pad_hold.step(testing, poll.edges, now);
+        if pressed == 0 && held == 0 {
             return;
         }
         if let Some((_, glyphs)) = poll.capture {
@@ -2773,6 +2784,11 @@ impl LauncherApp {
             }
             return;
         }
+        let pressed = if testing {
+            held | pressed & controllers::STILL_MOVES
+        } else {
+            pressed
+        };
         for nav in pad_nav(pressed) {
             match nav {
                 PadNav::Focus(d) => self.step_focus(d),
@@ -2800,8 +2816,7 @@ impl LauncherApp {
                     }
                 }
                 PadNav::Play => {
-                    // The device page is where every button is tried.
-                    if self.can_play() && self.panel != Panel::Device {
+                    if self.can_play() {
                         self.activate(Item::Play, 1, evl);
                     }
                 }
@@ -3925,7 +3940,14 @@ impl LauncherApp {
         match self.pad_last {
             None if crate::platform::get().is_some() => mobile::TOUCH_HINT.to_string(),
             None => KEY_HINT.to_string(),
-            Some(g) => pad_key_hint(&self.pad_label("Cross", g), &self.pad_label("Circle", g)),
+            Some(g) => {
+                let hint = pad_key_hint(&self.pad_label("Cross", g), &self.pad_label("Circle", g));
+                if self.panel == Panel::Device {
+                    format!("Hold: {hint}")
+                } else {
+                    hint
+                }
+            }
         }
     }
 

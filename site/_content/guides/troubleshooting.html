@@ -70,11 +70,12 @@
   </ul>
 
   <h3 id="ts-controller">A controller does not work</h3>
-  <p>In the launcher, open <em>Controls</em> and choose the last row, which ends in <em>Test</em>. The page lists every controller found, and the buttons you press on it.</p>
+  <p>In the launcher, open <em>Controls</em> and choose the last row, which ends in <em>Test</em>. The page lists every controller found, and the buttons you press on it. A press does nothing else there: hold Circle to go back, or hold Cross to copy the report.</p>
   <ul class="bullets">
     <li><strong>The controller is not in the list.</strong> Check that the system itself sees it (on Windows: <em>Settings &gt; Bluetooth &amp; devices</em>). Then close Steam and other programs that take over controllers, and start the game again.</li>
     <li><strong>It says <em>buttons guessed</em>.</strong> The game does not know this controller and assumes the usual button order. Press each button on the page. If one is wrong, go back to <em>Controls</em>, choose the row of the button you want and press it on the controller.</li>
     <li><strong>It says <em>known</em>, but nothing happens when you press a button.</strong> Click the window once. Windows passes a controller's buttons only to the window in front.</li>
+    <li><strong>The game says <em>Controllers stopped working</em>.</strong> The part that reads the controllers failed. It is started again up to three times, and the keyboard works meanwhile. After the third time, restart the game.</li>
   </ul>
   <p><em>Copy this report</em> on that page copies each controller's name, its maker and model numbers and how the game reads it. Add it to your bug report. The log (<code>legaia-engine-game.log</code>) has the same lines from the game itself.</p>
 

@@ -205,7 +205,8 @@ image, and says why.
 Open **Controls › Test controllers, device report** in the launcher. It lists
 every input device the app detects, what kind of device it thinks each one is,
 and the live button and axis values. Use *Share* or *Copy* to include the list in a bug
-report.
+report. A controller's buttons are only shown there: hold Cross to choose a
+line, or Circle to go back.
 
 ### The game closed unexpectedly
 

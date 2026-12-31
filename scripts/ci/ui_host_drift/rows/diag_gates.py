@@ -556,6 +556,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "additive": False,
         "note": "startup_guard's unit tests: the child that faults inside the guard; draws nothing",
     },
+    {
+        "env": "LEGAIA_DIAG_PAD_FAULT",
+        "additive": False,
+        "note": "makes the desktop's controller library fail, to test that it is opened again; draws nothing, and the browser has no such library",
+    },
 ]
 
 
@@ -565,6 +570,7 @@ DIAG_GATES: list[dict[str, object]] = [
 DIAG_ROOTS = [
     REPO / "crates" / "engine-shell",
     REPO / "crates" / "engine-render",
+    REPO / "crates" / "engine-controllers",
     REPO / "crates" / "engine-core",
     REPO / "crates" / "engine-menu-runtime",
     REPO / "crates" / "engine-scene-host",

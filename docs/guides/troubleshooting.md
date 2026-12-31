@@ -152,7 +152,8 @@ try](https://andrewaltimit.github.io/legend-of-legaia-re/guides/faq.html#slow-de
 
 In the launcher, open *Controls* and choose the last row, which ends in
 *Test*. The page lists every controller found, and the buttons you press on
-it.
+it. A press does nothing else there: hold Circle to go back, or hold Cross to
+copy the report.
 
 - **The controller is not in the list.** Check that the system itself sees it
   (on Windows: *Settings > Bluetooth & devices*). Then close Steam and other
@@ -164,6 +165,9 @@ it.
 - **It says *known*, but nothing happens when you press a button.** Click the
   window once. Windows passes a controller's buttons only to the window in
   front.
+- **The game says *Controllers stopped working*.** The part that reads the
+  controllers failed. It is started again up to three times, and the keyboard
+  works meanwhile. After the third time, restart the game.
 
 *Copy this report* on that page copies each controller's name, its maker and
 model numbers and how the game reads it. Add it to your bug report. The log

@@ -154,6 +154,7 @@
      "label": "rank 1",
      "crates": [
       "engine-camera",
+      "engine-controllers",
       "engine-dev-menu",
       "engine-mode",
       "engine-modes",
@@ -555,6 +556,7 @@
     "engine-audio",
     "engine-battle",
     "engine-battle-vm",
+    "engine-controllers",
     "engine-core",
     "engine-dialog",
     "engine-field",
@@ -1475,6 +1477,31 @@
     "web-play"
    ],
    "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-cheats/README.md"
+  },
+  "engine-controllers": {
+   "package": "legaia-engine-controllers",
+   "deps": [
+    "engine-system"
+   ],
+   "dev_deps": [],
+   "bins": [],
+   "lib": true,
+   "modules": [
+    "fault",
+    "reopen",
+    "watch"
+   ],
+   "band": "kernels",
+   "track": "engine",
+   "rank": 1,
+   "role": "the desktop's controllers: which buttons a pad has, the library's faults and reopening",
+   "scope": "The desktop's controllers, read through gilrs for the game, the launcher, the asset viewer and Explorer: which button is which on a listed, unlisted or oddly mapped pad, and a library fault that does not end the program.",
+   "dependents": [
+    "asset-viewer",
+    "engine-shell",
+    "explorer"
+   ],
+   "readme": "https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/crates/engine-controllers/README.md"
   },
   "engine-core": {
    "package": "legaia-engine-core",
@@ -2857,6 +2884,7 @@
     "engine-camera",
     "engine-capture",
     "engine-cheats",
+    "engine-controllers",
     "engine-core",
     "engine-dialog",
     "engine-effects",
@@ -2998,6 +3026,7 @@
     "engine-capture",
     "engine-cast",
     "engine-cheats",
+    "engine-controllers",
     "engine-core",
     "engine-dev-menu",
     "engine-effects",
@@ -3372,6 +3401,7 @@
     "container-formats",
     "disc-audit",
     "engine-audio",
+    "engine-controllers",
     "engine-export",
     "engine-scene",
     "engine-system",

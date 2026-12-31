@@ -234,8 +234,11 @@ impl PlayWindowApp {
             self.last_pad = Some(crate::window::mobile::TOUCH_STYLE);
             self.pad_identified = None;
         }
-        for name in &poll.connected {
-            self.show_notice(format!("Controller connected: {name}"));
+        if let Some(line) = poll.trouble {
+            self.show_notice(line.to_string());
+        }
+        for line in &poll.connected {
+            self.show_notice(line.clone());
         }
         for name in &poll.disconnected {
             self.show_notice(format!("Controller disconnected: {name}"));

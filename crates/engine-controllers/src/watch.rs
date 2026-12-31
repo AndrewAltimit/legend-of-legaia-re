@@ -32,6 +32,11 @@
 //!   `ABS_RZ`, or `ABS_BRAKE` and `ABS_GAS`; gilrs looks for them on the
 //!   second hat alone and loses L2 and R2 ([`trigger_of`]).
 //!
+//! - A row can put both triggers on one axis (`lefttrigger:+a2,
+//!   righttrigger:-a2`), or one on a falling or inverted axis. gilrs keeps one
+//!   name per axis and no sign, so the signs of those rows are repeated here
+//!   ([`trigger_parts`]).
+//!
 //! The log lines carry ids, names and button numbers, never a serial number
 //! or a Bluetooth address ([`clean_name`]).
 
@@ -84,25 +89,6 @@ impl ControllerStatus {
             }
         }
         words.join(", ")
-    }
-}
-
-impl From<crate::platform::Controller> for ControllerStatus {
-    /// A platform's controller, whose buttons it named itself.
-    fn from(c: crate::platform::Controller) -> Self {
-        let bits = |word: u32, space| {
-            (0..32usize)
-                .filter(move |i| word & (1 << i) != 0)
-                .map(move |i| (space, i))
-        };
-        Self {
-            held: bits(c.held, ButtonSpace::Standard)
-                .chain(bits(c.raw, ButtonSpace::Raw))
-                .collect(),
-            name: c.name,
-            glyphs: c.glyphs,
-            ..Default::default()
-        }
     }
 }
 
@@ -186,6 +172,13 @@ fn west_is_north(os: Os, has_row: bool, vendor: Option<u16>) -> bool {
     os == Os::Linux && !has_row && !matches!(vendor, Some(SONY | NINTENDO))
 }
 
+/// Whether Windows offers a Microsoft controller as a plain joystick, which
+/// it should not: `nil_id` as for [`layout_of`].
+#[cfg_attr(not(gilrs), allow(dead_code))]
+fn misread(os: Os, nil_id: bool, vendor: Option<u16>) -> bool {
+    os == Os::Windows && !nil_id && vendor == Some(0x045E)
+}
+
 /// The layout of a controller, from what its library entry tells.
 ///
 /// `nil_id`: the id is all zeros, which on Windows marks the gamepad class
@@ -218,6 +211,76 @@ fn trigger_of(code: u32, right_stick: bool) -> Option<usize> {
         Element::Axis(0x05) if right_stick => Some(7),
         _ => None,
     }
+}
+
+/// Which part of its axis a trigger is on.
+#[cfg_attr(not(gilrs), allow(dead_code))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Part {
+    Whole,
+    /// All of it, pulled at the low end (`a3~`).
+    Inverted,
+    /// From the middle up (`+a2`), or down (`-a2`).
+    Rising,
+    Falling,
+}
+
+#[cfg_attr(not(gilrs), allow(dead_code))]
+impl Part {
+    /// The trigger's value on an axis that reads `0` to `1`.
+    fn value(self, axis: f32) -> f32 {
+        match self {
+            Self::Whole => axis,
+            Self::Inverted => 1.0 - axis,
+            Self::Rising => axis * 2.0 - 1.0,
+            Self::Falling => 1.0 - axis * 2.0,
+        }
+        .clamp(0.0, 1.0)
+    }
+}
+
+/// The left and the right trigger's [`Part`], by the id gilrs gives the pad:
+/// the rows of its controller database that put both on one axis, or one on a
+/// falling or inverted axis. Where a row has the same axis twice and no sign,
+/// the pad is an Xbox 360 one, and the parts are those of the other rows of
+/// that driver.
+#[cfg_attr(not(gilrs), allow(dead_code))]
+fn trigger_parts(id: &str) -> Option<[Part; 2]> {
+    use Part::*;
+    #[rustfmt::skip]
+    const ROWS: [(&str, [Part; 2]); 27] = [
+        // Windows.
+        ("03000000ab1200000103000000000000", [Rising, Falling]), // Afterglow Xbox Controller (no signs in the row)
+        ("030000003807000002cb000000000000", [Rising, Falling]), // Cyborg (no signs in the row)
+        ("03000000a306000022f6000000000000", [Rising, Falling]), // Cyborg V.3 Rumble
+        ("030000000d0f00006401000000000000", [Rising, Falling]), // Hori Fighting Commander Octa
+        ("030000006d0400000bc2000000000000", [Inverted, Inverted]), // Logitech WingMan Action Pad
+        ("0300000038070000efbe000000000000", [Rising, Falling]), // NEO SE (no signs in the row)
+        ("030000005509000000b4000000000000", [Rising, Falling]), // NVIDIA Virtual
+        ("0300000009120000072f000000000000", [Falling, Falling]), // OrangeFox86 DreamPicoPort
+        ("030000004c0500006802000000000000", [Inverted, Inverted]), // PS3 Controller
+        ("0300000032150000a602000000000000", [Rising, Falling]), // Razer Huntsman V3 Pro
+        ("030000006f0e00001f01000000000000", [Rising, Falling]), // Rock Candy (no signs in the row)
+        ("03000000341a00000208000000000000", [Falling, Whole]), // Speedlink 6555
+        ("03000000de280000ff11000000000000", [Rising, Falling]), // Steam Virtual Gamepad
+        ("030000004f04000003d0000000000000", [Falling, Falling]), // Thrustmaster Run N Drive PlayStation Controller
+        ("030000004f04000008d0000000000000", [Inverted, Inverted]), // Thrustmaster Run N Drive PlayStation Controller
+        ("030000004f04000087b6000000000000", [Falling, Rising]), // TWCS Throttle
+        ("030000005e0400008e02000000000000", [Rising, Falling]), // Xbox 360 Controller
+        ("03000000ad1b00008e02000000000000", [Rising, Falling]), // Xbox 360 Controller (no signs in the row)
+        ("030000005e040000a102000000000000", [Rising, Falling]), // Xbox 360 Receiver
+        ("030000005e0400000a0b000000000000", [Rising, Falling]), // Xbox Adaptive Controller
+        ("03000000120c00001088000000000000", [Inverted, Inverted]), // Xbox Controller
+        ("030000005e040000ea02000000000000", [Rising, Falling]), // Xbox One Controller
+        ("030000002c3600000100000000000000", [Falling, Rising]), // Yawman Arrow
+        // Mac OS X.
+        ("03000000a306000022f6000001030000", [Rising, Falling]), // Cyborg V3 Rumble Pad PlayStation Controller
+        // Linux.
+        ("05000000503200000210000047010000", [Rising, Falling]), // Atari VCS Modern Controller
+        ("03000000a306000022f6000011010000", [Rising, Falling]), // Cyborg V3 Rumble
+        ("03000000401700007f05000001010000", [Falling, Falling]), // Raphnet GC and N64 Adapter
+    ];
+    ROWS.iter().find(|(row, _)| *row == id).map(|(_, p)| *p)
 }
 
 /// The two directions of an axis read as one button's value, `0` to `1` with
@@ -259,8 +322,86 @@ fn bus_name(bus: u8) -> &'static str {
     }
 }
 
+/// The W3C standard-mapping index of a gilrs button, or `None` for one the
+/// standard layout has no slot for (`Mode`, `C`, `Z`, `Unknown`).
 #[cfg(gilrs)]
-pub(super) use backend::PadWatch;
+pub(crate) fn standard_index(button: gilrs::Button) -> Option<usize> {
+    use gilrs::Button::*;
+    Some(match button {
+        South => 0,
+        East => 1,
+        West => 2,
+        North => 3,
+        LeftTrigger => 4,
+        RightTrigger => 5,
+        LeftTrigger2 => 6,
+        RightTrigger2 => 7,
+        Select => 8,
+        Start => 9,
+        LeftThumb => 10,
+        RightThumb => 11,
+        DPadUp => 12,
+        DPadDown => 13,
+        DPadLeft => 14,
+        DPadRight => 15,
+        _ => return None,
+    })
+}
+
+/// Every gilrs button with a standard-mapping slot, for the per-poll fold.
+#[cfg(gilrs)]
+pub(crate) const MAPPED_BUTTONS: [gilrs::Button; 16] = {
+    use gilrs::Button::*;
+    [
+        South,
+        East,
+        West,
+        North,
+        LeftTrigger,
+        RightTrigger,
+        LeftTrigger2,
+        RightTrigger2,
+        Select,
+        Start,
+        LeftThumb,
+        RightThumb,
+        DPadUp,
+        DPadDown,
+        DPadLeft,
+        DPadRight,
+    ]
+};
+
+/// A controller's name as the notices and the Controls page show it: without
+/// the maker's company name, and short enough for a line.
+pub fn shown_name(name: &str) -> String {
+    const MAKERS: [&str; 3] = [
+        "Sony Interactive Entertainment ",
+        "Sony Computer Entertainment ",
+        "Microsoft Corporation ",
+    ];
+    const LONGEST: usize = 30;
+    let short = (MAKERS.iter())
+        .find_map(|m| name.strip_prefix(m))
+        .unwrap_or(name)
+        .trim();
+    if short.chars().count() <= LONGEST {
+        return short.to_string();
+    }
+    let cut: String = short.chars().take(LONGEST - 3).collect();
+    format!("{}...", cut.trim_end())
+}
+
+/// The maker's labels of a controller.
+#[cfg(gilrs)]
+pub(crate) fn glyphs_of(pad: &gilrs::Gamepad<'_>) -> GlyphSet {
+    legaia_engine_system::pad_identity::identify(pad.vendor_id(), pad.product_id(), pad.name())
+}
+
+#[cfg(gilrs)]
+pub use backend::PadState;
+#[cfg(gilrs)]
+pub(crate) use backend::PadWatch;
 
 #[cfg(gilrs)]
 mod backend {
@@ -279,17 +420,35 @@ mod backend {
     const TRIGGERS: [Button; 2] = [Button::LeftTrigger2, Button::RightTrigger2];
 
     /// One controller's state at a poll.
-    #[derive(Default)]
-    pub(crate) struct PadNow {
+    #[derive(Debug, Clone, Default)]
+    pub struct PadState {
         /// `(standard index, value)`.
-        pub(crate) standard: Vec<(usize, f32)>,
+        pub standard: Vec<(usize, f32)>,
         /// Raw indices held.
-        pub(crate) raw: Vec<usize>,
-        /// Standard indices held that send no press event: read off an axis
-        /// gilrs knows as no button.
-        pub(crate) quiet: Vec<usize>,
+        pub raw: Vec<usize>,
         /// The left stick, down-positive.
-        pub(crate) stick: (f32, f32),
+        pub stick: (f32, f32),
+        /// The right stick up or down, down-positive; still on a controller
+        /// whose buttons are guessed, where it can be any axis.
+        pub right_y: f32,
+        pub glyphs: GlyphSet,
+        /// Standard indices held that send no press event of their own: read
+        /// off a shared axis, or one gilrs knows as no button.
+        pub(crate) quiet: Vec<usize>,
+    }
+
+    impl PadState {
+        /// The buttons held, without the stick.
+        pub fn held(&self) -> Vec<(ButtonSpace, usize)> {
+            let standard = (self.standard.iter())
+                .filter(|(_, v)| *v > BUTTON_PRESS_THRESHOLD)
+                .map(|(i, _)| (ButtonSpace::Standard, *i));
+            let raw = self.raw.iter().map(|i| (ButtonSpace::Raw, *i));
+            let mut held: Vec<_> = standard.chain(raw).collect();
+            held.sort_unstable_by_key(|(space, i)| (*space == ButtonSpace::Raw, *i));
+            held.dedup();
+            held
+        }
     }
 
     struct Seen {
@@ -297,12 +456,14 @@ mod backend {
         swap_faces: bool,
         /// A Linux gamepad with no database row ([`trigger_of`]).
         unlisted_linux: bool,
+        /// Where a database row put the triggers, if gilrs cannot say.
+        parts: Option<[Part; 2]>,
         since: Instant,
         silence_told: bool,
         buttons: BTreeSet<u32>,
         axes: BTreeSet<u32>,
         detail: String,
-        /// [`PadNow::quiet`] at the last poll.
+        /// [`PadState::quiet`] at the last poll.
         quiet: Vec<usize>,
     }
 
@@ -313,14 +474,8 @@ mod backend {
     }
 
     impl PadWatch {
-        /// Take in the controllers that are there without having said so
-        /// (those connected before the first poll).
-        pub(crate) fn sync(&mut self, gilrs: &gilrs::Gilrs) {
-            for (id, gp) in gilrs.gamepads() {
-                if !self.seen.contains_key(&id.into()) {
-                    self.connected(id, &gp);
-                }
-            }
+        pub(crate) fn knows(&self, id: GamepadId) -> bool {
+            self.seen.contains_key(&id.into())
         }
 
         /// A controller came: work out its layout and log what it is.
@@ -360,7 +515,7 @@ mod backend {
                 if gp.is_ff_supported() { "yes" } else { "no" },
             );
             log::info!("gamepad {id}: connected: {detail}");
-            if OS == Os::Windows && !nil_id && gp.vendor_id() == Some(0x045E) {
+            if misread(OS, nil_id, gp.vendor_id()) {
                 log::warn!(
                     "gamepad {id}: a Microsoft controller that Windows does not offer as a \
                      gamepad; its buttons may be read wrongly"
@@ -371,6 +526,7 @@ mod backend {
                 Seen {
                     layout,
                     unlisted_linux: OS == Os::Linux && !has_row && layout == Layout::Known,
+                    parts: trigger_parts(&id_text).filter(|_| has_row),
                     swap_faces: west_is_north(OS, has_row, gp.vendor_id()),
                     since: Instant::now(),
                     silence_told: false,
@@ -381,6 +537,11 @@ mod backend {
                 },
             );
             layout
+        }
+
+        /// Whether a controller is one the library classed too early.
+        pub(crate) fn misread(gp: &Gamepad<'_>) -> bool {
+            misread(OS, gp.uuid() == [0; 16], gp.vendor_id())
         }
 
         /// A controller left.
@@ -443,6 +604,10 @@ mod backend {
             self.seen.get(&id.into()).is_some_and(|s| s.swap_faces)
         }
 
+        fn parts(&self, id: GamepadId) -> Option<[Part; 2]> {
+            self.seen.get(&id.into()).and_then(|s| s.parts)
+        }
+
         /// What a press event stands for.
         pub(crate) fn press(
             &self,
@@ -450,12 +615,19 @@ mod backend {
             button: Button,
             code: gilrs::ev::Code,
         ) -> Option<(ButtonSpace, usize)> {
-            let index = super::super::gamepad::standard_index(button);
+            let index = standard_index(button);
             let dpad = index.filter(|i| (12..16).contains(i));
             if let Some(i) = dpad {
                 // The upper half of a split axis is Down or Right.
                 let half = matches!(element(OS, code.into_u32()), Element::Axis(_));
                 return Some((ButtonSpace::Standard, if half { i | 1 } else { i }));
+            }
+            // Read off the axis with the other trigger's name on it.
+            if matches!(index, Some(6 | 7))
+                && self.parts(id).is_some()
+                && matches!(element(OS, code.into_u32()), Element::Axis(_))
+            {
+                return None;
             }
             match self.layout(id) {
                 Layout::Guessed => raw_slot(OS, code.into_u32()).map(|i| (ButtonSpace::Raw, i)),
@@ -465,8 +637,8 @@ mod backend {
             }
         }
 
-        /// A button of [`PadNow::quiet`] that was not held at the last call.
-        pub(crate) fn quiet_press(&mut self, id: GamepadId, now: &PadNow) -> Option<usize> {
+        /// A button of [`PadState::quiet`] that was not held at the last call.
+        pub(crate) fn quiet_press(&mut self, id: GamepadId, now: &PadState) -> Option<usize> {
             let s = self.seen.get_mut(&id.into())?;
             let new = now.quiet.iter().find(|i| !s.quiet.contains(i)).copied();
             s.quiet.clone_from(&now.quiet);
@@ -474,11 +646,17 @@ mod backend {
         }
 
         /// What `gp` holds now.
-        pub(crate) fn read(&self, id: GamepadId, gp: &Gamepad<'_>) -> PadNow {
-            let mut now = PadNow {
+        pub(crate) fn read(&self, id: GamepadId, gp: &Gamepad<'_>) -> PadState {
+            let mut now = PadState {
                 // gilrs' stick Y is up-positive; the layout reads the W3C
                 // down-positive axis.
                 stick: (gp.value(Axis::LeftStickX), -gp.value(Axis::LeftStickY)),
+                right_y: if self.layout(id) == Layout::Known {
+                    -gp.value(Axis::RightStickY)
+                } else {
+                    0.0
+                },
+                glyphs: glyphs_of(gp),
                 ..Default::default()
             };
             let guessed = self.layout(id) == Layout::Guessed;
@@ -497,7 +675,30 @@ mod backend {
                 (12, halves(Button::DPadUp, Button::DPadDown)),
                 (14, halves(Button::DPadLeft, Button::DPadRight)),
             ];
-            for (i, b) in super::super::gamepad::MAPPED_BUTTONS.iter().enumerate() {
+            // Triggers on parts of an axis, which may carry one's name for
+            // both.
+            let axis_of = |b: Button| {
+                (gp.button_code(b))
+                    .filter(|c| matches!(element(OS, c.into_u32()), Element::Axis(_)))
+            };
+            let axes = TRIGGERS.map(axis_of);
+            let mut parted = [false; 2];
+            for (i, part) in self.parts(id).into_iter().flatten().enumerate() {
+                let Some(code) = axes[i].or(axes[1 - i]) else {
+                    continue;
+                };
+                parted[i] = true;
+                let axis = gp.state().button_data(code).map(|d| d.value());
+                let value = axis.map_or(0.0, |v| part.value(v));
+                now.standard.push((6 + i, value));
+                if value > BUTTON_PRESS_THRESHOLD {
+                    now.quiet.push(6 + i);
+                }
+            }
+            for (i, b) in MAPPED_BUTTONS.iter().enumerate() {
+                if matches!(i, 6 | 7) && parted[i - 6] {
+                    continue;
+                }
                 let split = pairs.iter().find(|(at, _)| i & !1 == *at);
                 if let Some((_, Some((low, high)))) = split {
                     let held = if i & 1 == 0 { *low } else { *high };
@@ -544,36 +745,25 @@ mod backend {
             now
         }
 
-        /// The controllers connected now, for the Controls page.
-        pub(crate) fn statuses(
+        /// One controller, for the Controls page.
+        pub(crate) fn status(
             &self,
-            gilrs: &gilrs::Gilrs,
+            id: GamepadId,
+            gp: &Gamepad<'_>,
+            now: &PadState,
             dead_zone: f32,
-        ) -> Vec<ControllerStatus> {
-            gilrs
-                .gamepads()
-                .map(|(id, gp)| {
-                    let now = self.read(id, &gp);
-                    let standard = (now.standard.iter())
-                        .filter(|(_, v)| *v > BUTTON_PRESS_THRESHOLD)
-                        .map(|(i, _)| (ButtonSpace::Standard, *i));
-                    let raw = now.raw.iter().map(|i| (ButtonSpace::Raw, *i));
-                    let mut held: Vec<_> = standard.chain(raw).collect();
-                    held.sort_unstable_by_key(|(space, i)| (*space == ButtonSpace::Raw, *i));
-                    held.dedup();
-                    ControllerStatus {
-                        name: super::super::gamepad::shown_name(&clean_name(gp.name())),
-                        layout: self.layout(id),
-                        glyphs: super::super::gamepad::glyphs_of(&gp),
-                        held,
-                        stick: stick_dpad_with(now.stick.0, now.stick.1, dead_zone),
-                        detail: self
-                            .seen
-                            .get(&id.into())
-                            .map_or_else(String::new, |s| s.detail.clone()),
-                    }
-                })
-                .collect()
+        ) -> ControllerStatus {
+            ControllerStatus {
+                name: shown_name(&clean_name(gp.name())),
+                layout: self.layout(id),
+                glyphs: now.glyphs,
+                held: now.held(),
+                stick: stick_dpad_with(now.stick.0, now.stick.1, dead_zone),
+                detail: self
+                    .seen
+                    .get(&id.into())
+                    .map_or_else(String::new, |s| s.detail.clone()),
+            }
         }
     }
 
@@ -655,6 +845,31 @@ mod tests {
         assert_eq!(trigger_of(abs(3), true), None);
     }
 
+    #[test]
+    fn two_triggers_on_one_axis_are_both_read() {
+        // An Xbox 360 pad as Windows' joystick interface shows it.
+        let parts = trigger_parts("030000005e0400008e02000000000000").unwrap();
+        let read = |v: f32| parts.map(|p| p.value(v));
+        assert_eq!(read(1.0), [1.0, 0.0]);
+        assert_eq!(read(0.0), [0.0, 1.0]);
+        for rest in [0.5, 0.444] {
+            assert!(read(rest).iter().all(|v| *v < 0.2), "{rest}");
+        }
+        // A trigger that reads its axis backwards rests at the top.
+        let parts = trigger_parts("030000004c0500006802000000000000").unwrap();
+        assert_eq!(parts.map(|p| p.value(1.0)), [0.0; 2]);
+        assert_eq!(parts.map(|p| p.value(0.0)), [1.0; 2]);
+        assert_eq!(trigger_parts("030000004c050000e60c000000000000"), None);
+    }
+
+    #[test]
+    fn a_microsoft_pad_windows_calls_a_joystick_is_misread() {
+        assert!(misread(Os::Windows, false, Some(0x045E)));
+        assert!(!misread(Os::Windows, true, Some(0x045E)), "as it should be");
+        assert!(!misread(Os::Windows, false, Some(0x054C)), "a DualSense");
+        assert!(!misread(Os::Linux, false, Some(0x045E)));
+    }
+
     /// gilrs' dead zone moves the middle of the axis from 0.5 to 0.44.
     #[test]
     fn a_dpad_on_an_axis_has_two_directions() {
@@ -690,5 +905,35 @@ mod tests {
         s.held.clear();
         s.stick = 0;
         assert_eq!(s.held_words(ButtonPictures::Automatic), "");
+    }
+
+    #[test]
+    fn a_long_controller_name_fits_its_line() {
+        assert_eq!(shown_name("Xbox 360 Controller"), "Xbox 360 Controller");
+        assert_eq!(
+            shown_name("Sony Interactive Entertainment DualSense Wireless Controller"),
+            "DualSense Wireless Controller"
+        );
+        let long = shown_name("Generic Maker   USB  Joystick With Twelve Buttons");
+        assert!(long.len() <= 30 && long.ends_with("..."), "{long}");
+    }
+
+    #[cfg(gilrs)]
+    #[test]
+    fn gilrs_buttons_land_on_the_shared_layout_by_position() {
+        for (i, b) in MAPPED_BUTTONS.iter().enumerate() {
+            assert_eq!(standard_index(*b), Some(i), "{b:?}");
+        }
+        assert_eq!(MAPPED_BUTTONS.len(), STANDARD_BUTTONS.len());
+        use legaia_engine_system::gamepad::{STANDARD_BUTTONS, standard_button};
+        use legaia_engine_system::pad::PadButton;
+        // A PlayStation pad through gilrs: South is Cross, East Circle,
+        // West Square, North Triangle.
+        let psx = |b| standard_index(b).and_then(standard_button);
+        assert_eq!(psx(gilrs::Button::South), Some(PadButton::Cross));
+        assert_eq!(psx(gilrs::Button::East), Some(PadButton::Circle));
+        assert_eq!(psx(gilrs::Button::West), Some(PadButton::Square));
+        assert_eq!(psx(gilrs::Button::North), Some(PadButton::Triangle));
+        assert_eq!(psx(gilrs::Button::Mode), None);
     }
 }

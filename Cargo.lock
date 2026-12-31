@@ -1804,7 +1804,6 @@ dependencies = [
  "clap",
  "dirs",
  "env_logger",
- "gilrs",
  "glam",
  "legaia-actor-formats",
  "legaia-app-theme",
@@ -1813,6 +1812,7 @@ dependencies = [
  "legaia-engine-audio",
  "legaia-engine-battle",
  "legaia-engine-battle-vm",
+ "legaia-engine-controllers",
  "legaia-engine-core",
  "legaia-engine-dialog",
  "legaia-engine-field",
@@ -2133,6 +2133,15 @@ dependencies = [
  "legaia-engine-system",
  "legaia-game-tables",
  "legaia-save",
+]
+
+[[package]]
+name = "legaia-engine-controllers"
+version = "0.1.0"
+dependencies = [
+ "gilrs",
+ "legaia-engine-system",
+ "log",
 ]
 
 [[package]]
@@ -2716,7 +2725,6 @@ dependencies = [
  "clap",
  "dirs",
  "env_logger",
- "gilrs",
  "glam",
  "legaia-actor-formats",
  "legaia-app-theme",
@@ -2732,6 +2740,7 @@ dependencies = [
  "legaia-engine-camera",
  "legaia-engine-capture",
  "legaia-engine-cheats",
+ "legaia-engine-controllers",
  "legaia-engine-core",
  "legaia-engine-dialog",
  "legaia-engine-effects",
@@ -2928,13 +2937,13 @@ dependencies = [
  "dirs",
  "eframe",
  "env_logger",
- "gilrs",
  "legaia-actor-formats",
  "legaia-app-theme",
  "legaia-art",
  "legaia-container-formats",
  "legaia-disc-audit",
  "legaia-engine-audio",
+ "legaia-engine-controllers",
  "legaia-engine-export",
  "legaia-engine-scene",
  "legaia-engine-system",

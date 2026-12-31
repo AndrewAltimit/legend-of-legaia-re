@@ -19,7 +19,7 @@ dirs.workspace = true
 eframe.workspace = true
 # Controllers (`gamepad`): each button becomes the key a keyboard user
 # presses, so a pad walks every view the keyboard does.
-gilrs.workspace = true
+legaia-engine-controllers = { workspace = true, features = ["read"] }
 log.workspace = true
 env_logger.workspace = true
 rayon.workspace = true

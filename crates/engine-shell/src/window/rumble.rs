@@ -16,6 +16,7 @@
 //! for [`STALE`] (a load, a window that draws nothing), and when the host is
 //! dropped. A process that dies takes its Linux effects with it.
 
+use legaia_engine_controllers::reopen::Device as RumblePad;
 use legaia_engine_system::rumble::RumbleFrame;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -31,15 +32,6 @@ const STALE: Duration = Duration::from_millis(500);
 const AGAIN: Duration = Duration::from_secs(4);
 /// How long the way out waits for the motors to stop.
 const LAST_WRITE: Duration = Duration::from_millis(300);
-
-/// A connected controller that can rumble, as gilrs knows it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-pub(super) struct RumblePad {
-    pub(super) name: String,
-    pub(super) vendor: Option<u16>,
-    pub(super) product: Option<u16>,
-}
 
 /// The motors' levels, strong and weak.
 type Level = [u16; 2];

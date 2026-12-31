@@ -468,7 +468,15 @@ impl LauncherApp {
         let st = self.stage();
         let c = self.canvas(st);
         let room = panel_rect(&st).w - 26;
-        for text in self.device_lines() {
+        let hold = (!self.controllers.is_empty()).then(|| {
+            let g = self.controllers[0].glyphs;
+            format!(
+                "A press is only shown here. Hold {} to choose, or {} to go back.",
+                self.pad_label("Cross", g),
+                self.pad_label("Circle", g)
+            )
+        });
+        for text in hold.into_iter().chain(self.device_lines()) {
             for l in c.wrap(&text, room) {
                 lines.push(RecentLine::Row(rows.len()));
                 rows.push(RecentEntry::note(&l));
