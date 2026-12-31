@@ -3215,8 +3215,9 @@ impl PlayWindowApp {
     /// (`legaia_parity::retail_compare::score_blank_cycles_after`). An audio
     /// recording with no film (`LEGAIA_DIAG_AUDIO_WAV`) is seated on the tick
     /// it opens on, the state's instant.
-    /// `LEGAIA_DIAG_FILM_SCORE_SHIFT` moves the seat by whole vblanks, a
-    /// probe. A harness seat of the score's position; a play host never
+    /// `LEGAIA_DIAG_FILM_SCORE_SHIFT` moves the seat by whole vblanks: less
+    /// than zero for a recording whose first frame stands that far past its
+    /// state. A harness seat of the score's position; a play host never
     /// sets it.
     pub(super) fn seat_film_score(&mut self) {
         static STATE: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
@@ -3277,15 +3278,15 @@ impl PlayWindowApp {
             .and_then(|v| v.parse::<usize>().ok())
             .unwrap_or(6000)
             + 64;
-        let calcs = legaia_parity::retail_compare::score_blank_cycles_after_state(
-            &self.session.host,
-            path,
-            ahead,
-        );
         let shift = std::env::var("LEGAIA_DIAG_FILM_SCORE_SHIFT")
             .ok()
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(0);
+        let calcs = legaia_parity::retail_compare::score_blank_cycles_after_state(
+            &self.session.host,
+            path,
+            ahead + usize::try_from(-shift).unwrap_or(0),
+        );
         if let Some(owned) = legaia_parity::retail_compare::score_voices_of_state(path) {
             self.session.score_shadow.seat_owned_voices(owned);
         }
@@ -3316,7 +3317,13 @@ impl PlayWindowApp {
         } else {
             0
         };
-        let first = (world.score_tick as i64 + lead + shift).max(0) as u64;
+        // A recording that plays its state on before the filmed action opens
+        // starts that far into the score. The run-in's calcs lie ahead of the
+        // world's first tick and are dropped.
+        let first = world.score_tick as i64 + lead + shift;
+        let past = usize::try_from(-first).unwrap_or(0);
+        let calcs = calcs.map(|c| c.get(past..).unwrap_or_default().to_vec());
+        let first = first.max(0) as u64;
         eprintln!(
             "cast sequence: score seat {} ({} vblanks from world tick {first})",
             if calcs.is_some() {
