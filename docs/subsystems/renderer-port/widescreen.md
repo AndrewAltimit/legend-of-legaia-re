@@ -378,8 +378,8 @@ clear colour beyond (`suimon`, `vell`, `vozz`, `retona`, `deene`).
 mirrored about its last cell and level with it:
 
 - A piece is open ground when it has at least `400` cells joined edge to edge and fills
-  60% of the rectangle round it. Room floors have under `200`, and a cave's passages
-  leave most of their rectangle empty.
+  55% of the rectangle round it (`keikoku`'s bent canyons fill 56%). Room floors have
+  under `200`, and a cave's passages leave most of their rectangle empty.
 - The scene must clear to a colour. Maps shown to their edge have one near their
   ground's (`(8, 8, 8)` in the forests, `(168, 168, 176)` in `suimon`); rooms and
   halls clear to black and keep their black surround. Two scenes of open ground clear
