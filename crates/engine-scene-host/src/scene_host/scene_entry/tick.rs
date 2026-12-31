@@ -217,6 +217,7 @@ impl SceneHost {
             // REF: FUN_80016230 (0x80016398..0x800163B4)
             player_pack_read: std::mem::take(&mut self.world.player_pack_dropped)
                 || departure.movie,
+            player_pack_seek: self.door_player_pack_seek(departure.movie),
             field_overlay_read: departure.movie,
             block_read_vsyncs: self.entered_scene_block_vsyncs(),
             seeking: self.field_drive_seeks(),
@@ -274,11 +275,7 @@ impl SceneHost {
         // The decrescendo follows the player pack's read where the init makes
         // one: a Door of Light's ramp starts `48` vsyncs into mode `2`.
         use legaia_engine_system::mode_entry_init as init;
-        let ahead = if door.player_pack_read {
-            init::DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS
-        } else {
-            0
-        };
+        let ahead = init::door_player_pack_vsyncs(door);
         // The init reaches the decrescendo at its counter zero, the
         // departing frame's step and a vsync into mode `2`, and the flush
         // steps the volume on the vsync after: `korout` -> `kor` stores
@@ -298,6 +295,31 @@ impl SceneHost {
                 close_left: poll,
                 step: DoorBgmCloseStep::Waiting,
             });
+    }
+
+    /// The read of the player pack (PROT 0874's `51` sectors) in a door's init
+    /// on a drive that takes time to seek, from the end of the scene's main
+    /// entry, which the departure streamed last. `None` on PCSX-Redux's drive,
+    /// and behind a movie, whose reads ahead of the pack are not timed on such
+    /// a drive.
+    // REF: FUN_801D6704, FUN_8001E890
+    fn door_player_pack_seek(&self, movie: bool) -> Option<u32> {
+        const PLAYER_PACK: u32 = 874;
+        const PLAYER_PACK_SECTORS: u32 = 51;
+        if movie || !self.field_drive_seeks() {
+            return None;
+        }
+        let (start, _) = self
+            .index
+            .block_range_extraction(&self.world.active_scene_label)?;
+        let (block, sectors) = self.entry_place(start + 3)?;
+        Some(
+            legaia_engine_battle_vm::battle_cd_drive::seeking_read_vsyncs_milli(
+                block + sectors,
+                self.entry_place(PLAYER_PACK)?.0,
+                PLAYER_PACK_SECTORS,
+            ),
+        )
     }
 
     /// Whether the field's loads run on a drive that takes time to seek: a
@@ -487,7 +509,7 @@ impl SceneHost {
     }
 
     /// Where PROT entry `idx` opens on the disc, and its sectors.
-    fn entry_place(&self, idx: u32) -> Option<(u32, u32)> {
+    pub(super) fn entry_place(&self, idx: u32) -> Option<(u32, u32)> {
         /// Where `PROT.DAT` opens on the disc.
         const PROT_LBA: u32 = 242;
         let e = self.index.entries().get(idx as usize)?;

@@ -194,6 +194,10 @@ the field's pre-stage left the head, and takes `77.1` and `63.5` against `64.1` 
 Console and Mednafen timing take both (`door_poll_vsyncs`, `SceneHost::departure_chunk_vsyncs`),
 with the load pauses kept.
 
+The player's pack (PROT 874) is read ahead of the block and its length depends on the door too. From
+`opurud` into `map01` the head comes from the far end of PROT, and the read takes `57` vsyncs where
+PCSX-Redux's takes `45` (`mode_entry_init::door_player_pack_vsyncs`). Grade `capture` (Mednafen).
+
 ## Return from a battle
 
 A battle's return to the field runs the same init without the floor, so its length is the length
@@ -250,7 +254,9 @@ takes time to seek ([the law](../../tooling/emulator-timing.md#data-reads)) hold
 frame-stepped on Mednafen, `477` vsyncs on `town0b` and `405` on `map01`, against PCSX-Redux's
 `424` and `346`. The head opens on the scene's own block, where the battle's teardown read its
 staging chunk under the results hold. The init's work between the reads runs at about `.69` of
-PCSX-Redux's. `SceneHost::battle_return_reads` prices the same reads that way whenever
+PCSX-Redux's. Two frames of the departing step stand ahead of the scene's reads, as they do on
+PCSX-Redux (`battle_return_lead_past_vsyncs`): a fight that ends on frames of three vsyncs returns
+two vsyncs later than one that ends on frames of two. `SceneHost::battle_return_reads` prices the same reads that way whenever
 `WorldToggles::field_cd_timing` is not PCSX-Redux's, which is every player's session; with the
 load pauses skipped there is no hold on either.
 
