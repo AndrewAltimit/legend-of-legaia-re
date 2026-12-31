@@ -836,6 +836,19 @@ pub(super) fn battle_image(
             legaia_engine_capture::bar_seeds::bar_seeds_to_env(&engine.hp_seed),
         ),
     ];
+    // The party stats an earlier spell or item of the fight changed, for a
+    // film's own action.
+    if !battle.changed_stats.is_empty() {
+        let row = |(seat, stats): &(u8, [u16; 10])| {
+            std::iter::once(u16::from(*seat))
+                .chain(*stats)
+                .map(|w| w.to_string())
+                .collect::<Vec<_>>()
+                .join(":")
+        };
+        let rows: Vec<_> = battle.changed_stats.iter().map(row).collect();
+        env.push(("LEGAIA_SEAT_PARTY_STATS", rows.join(",")));
+    }
     // HARNESS: a prompt capture's party readouts caught mid-roll, stood on
     // at the capture tick (`LEGAIA_BATTLE_READOUT`) as the displayed frame
     // drew them: the RAM's roll walked back the passes the display lags it

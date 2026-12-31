@@ -1061,6 +1061,44 @@ impl PlayWindowApp {
                     }
                 }
             }
+            // ... and the stats a spell or an item changed earlier in the
+            // fight (`LEGAIA_SEAT_PARTY_STATS=<slot>:<+0x158..+0x16A>,..`).
+            if let Ok(v) = std::env::var("LEGAIA_SEAT_PARTY_STATS") {
+                let b = &mut self.session.host.world.battle;
+                for cell in v.split(',') {
+                    let f: Vec<u16> = cell
+                        .split(':')
+                        .filter_map(|w| w.trim().parse().ok())
+                        .collect();
+                    let [
+                        slot,
+                        atk,
+                        atk_base,
+                        udf,
+                        udf_base,
+                        ldf,
+                        ldf_base,
+                        spd,
+                        spd_base,
+                        int,
+                        int_base,
+                    ] = f[..]
+                    else {
+                        continue;
+                    };
+                    let i = usize::from(slot);
+                    if i >= b.attack.len() {
+                        continue;
+                    }
+                    (b.attack[i], b.attack_base[i]) = (atk, atk_base);
+                    b.defense_split[i] = Some((udf, ldf));
+                    b.defense_base[i] = Some((udf_base, ldf_base));
+                    b.defense[i] = udf.max(ldf);
+                    (b.speed[i], b.speed_base[i]) = (spd, spd_base);
+                    (b.accuracy[i], b.accuracy_base[i]) = (int, int_base);
+                    b.evasion[i] = int;
+                }
+            }
             if let Some(sc) = self.screenshot.as_mut() {
                 sc.battle_burn_accum = None;
             }
