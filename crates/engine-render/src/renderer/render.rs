@@ -970,14 +970,16 @@ impl Renderer {
                         if let Some(wrap) = wrap.as_ref() {
                             // Ends the pass.
                             open = None;
-                            self.probe_wraps(&mut enc, wrap, &mut list, |rp, e| {
-                                let (vbuf, ibuf, off) = entry_buffers(e);
+                            let shared = |rp: &mut wgpu::RenderPass<'_>| {
                                 set_draw_vp(rp);
+                                rp.set_bind_group(1, &scene.vram.bind_group, &[]);
+                                rp.set_bind_group(2, &self.scene_lights_bg, &[]);
+                            };
+                            self.probe_wraps(&mut enc, wrap, &mut list, shared, |rp, e| {
+                                let (vbuf, ibuf, off) = entry_buffers(e);
                                 rp.set_vertex_buffer(0, vbuf.slice(..));
                                 rp.set_index_buffer(ibuf.slice(..), wgpu::IndexFormat::Uint32);
                                 rp.set_bind_group(0, bg, &[off]);
-                                rp.set_bind_group(1, &scene.vram.bind_group, &[]);
-                                rp.set_bind_group(2, &self.scene_lights_bg, &[]);
                             });
                         }
                         psx_blend::coalesce_sorted(&list, |head, start, count| {
