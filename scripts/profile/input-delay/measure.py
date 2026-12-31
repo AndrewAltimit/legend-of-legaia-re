@@ -108,7 +108,9 @@ def main():
             time.sleep(0.11 + rng.random() * 0.05)
         ended = time.monotonic()
         time.sleep(0.5)
-        subprocess.run(["pkill", "-TERM", "-f", re.escape(f"--save-dir {a.out} ")])
+        # The game alone: xvfb-run has the same words in its command line, and
+        # ended by a signal it leaves its display server running.
+        subprocess.run(["pkill", "-TERM", "-P", str(game.pid), "-f", re.escape(f"--save-dir {a.out} ")])
         game.wait()
     pad.close()
 
