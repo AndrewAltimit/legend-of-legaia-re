@@ -209,13 +209,22 @@ fn shipped_packs_carry_no_source_text() {
     }
 }
 
-/// Labels with no word short enough for the English one's place: the importer
-/// moves them, as `translate space` reports on a disc.
-const LONGER_AND_MOVED: &[(&str, &str)] = &[("de", "ui:897:0x801cf110")];
+/// Labels a pack writes past the span of the English one, because no short form
+/// of the word reads well: the importer moves each and rewrites what points at
+/// it ([`shipped_packs_apply_to_a_real_disc`] proves they land).
+const MOVED_LABELS: &[(&str, &str)] = &[
+    ("pt-BR", "ui:899:0x801ce8cc"),   // Run (field movement)
+    ("pt-BR", "ui:899:0x801ce948"),   // Far (battle camera)
+    ("pt-BR", "ui:899:0x801cea00"),   // Load
+    ("pt-BR", "ui:899:0x801cea8c"),   // No
+    ("pt-BR", "scus:str:0x8007b684"), // Run (battle)
+    ("de", "ui:897:0x801cf110"),      // No (coin counter)
+];
 
 /// Every translation encodes into the retail glyph set (printable ASCII - the
 /// font has no accented Latin, so packs must be ASCII-folded), and every name
-/// and label fits the byte budget of the string it replaces. A dialog line's
+/// and label fits the byte budget of the string it replaces, save the
+/// [`MOVED_LABELS`]. A dialog line's
 /// `budget` is the English line's length, not a bound: a longer (or shorter)
 /// line is relocated inside its scene's MAN and the whole scene must fit its
 /// compressed footprint - which only a disc can check
@@ -225,6 +234,7 @@ fn shipped_pack_translations_encode_within_budget() {
     for (name, pack) in shipped_packs() {
         let mut keys = std::collections::BTreeSet::new();
         let mut filled = 0usize;
+        let mut moved = 0usize;
         for (section, entries) in pack.sections.iter() {
             for e in entries {
                 assert!(
@@ -241,11 +251,11 @@ fn shipped_pack_translations_encode_within_budget() {
                     Target::Segment
                 };
                 let dialog = e.key.starts_with("man:") || e.key.starts_with("raw:");
+                let movable = MOVED_LABELS.contains(&(name.as_str(), e.key.as_str()));
                 match markup::encode(&e.translation, target) {
+                    Ok(bytes) if movable => moved += usize::from(bytes.len() > e.budget),
                     Ok(bytes) => assert!(
-                        dialog
-                            || bytes.len() <= e.budget
-                            || LONGER_AND_MOVED.contains(&(name.as_str(), e.key.as_str())),
+                        dialog || bytes.len() <= e.budget,
                         "{name}.yaml [{section}] {}: {} bytes over its {} byte budget",
                         e.key,
                         bytes.len(),
@@ -260,6 +270,8 @@ fn shipped_pack_translations_encode_within_budget() {
                 filled += 1;
             }
         }
+        let listed = MOVED_LABELS.iter().filter(|(n, _)| *n == name).count();
+        assert_eq!(moved, listed, "{name}.yaml: a listed label fits its budget");
         assert!(
             filled > 500,
             "{name}.yaml has only {filled} entries - the name tables should all be filled"
