@@ -93,6 +93,7 @@ impl World {
         // vsync wait (`0x801D72D4..0x801D7320`): a walk in flight ends with
         // the load, and the install slice's own start loads the same way.
         self.audio.bgm_swap.cancel();
+        self.audio.poller_read = None;
         self.audio.bgm_field_init_open = true;
         self.audio.field_init_side_band_park = false;
         // The same loop runs until the side-band pair is level too
@@ -135,6 +136,7 @@ impl World {
     // REF: FUN_8003AEB0, FUN_8003AB2C, FUN_800243F0
     pub fn open_battle_return_field_init(&mut self) {
         self.audio.bgm_swap.cancel();
+        self.audio.poller_read = None;
         self.audio.bgm_field_init_open = true;
         self.audio.bgm_muted_attach = None;
         self.audio.field_init_side_band_park = false;

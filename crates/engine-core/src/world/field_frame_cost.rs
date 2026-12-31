@@ -3362,8 +3362,10 @@ impl World {
         // by the curvature table its scene load (or the map display) built.
         let bend = (table.overworld && self.toggles.field_cost_overworld_paths)
             .then_some(self.world_map.curve_bias);
+        let angles = (self.npcs.cull_camera.as_ref()).map_or([0; 3], |c| c.angles());
         let sweep_view = outcome_gte.as_ref().map(|g| SweepView {
             gte: *g,
+            angles,
             cells,
             bend,
             exact_paths: self.toggles.field_cost_exact_paths,
@@ -5485,6 +5487,9 @@ fn field_table_hblanks(units: u64) -> u16 {
 #[derive(Debug, Clone, PartialEq)]
 struct SweepView {
     gte: legaia_render_kernels::gte::FieldGteView,
+    /// The camera's angles, which a camera-facing cell leaves one of out
+    /// ([`facing_cell_turn`]): other angles can make the same matrix.
+    angles: [i32; 3],
     cells: legaia_engine_scene::field_view_window::ViewCells,
     bend: Option<i16>,
     exact_paths: bool,
@@ -6215,6 +6220,60 @@ mod tests {
         assert_eq!(lifted, price(&world(-4000)));
     }
 
+    /// Two sets of angles make one matrix, but a camera-facing cell that
+    /// leaves the pitch out is turned differently by each: the sweep of one is
+    /// not held for the other.
+    #[test]
+    fn a_held_sweep_is_not_another_camera_of_the_same_matrix() {
+        let geom = super::super::field_deco_outcomes::DecoGeom {
+            verts: vec![[-90, 0, 0], [90, 0, 0], [-90, -200, 0], [90, -200, 0]],
+            prims: vec![super::super::field_deco_outcomes::DecoPrim {
+                v: [0, 1, 2, 3],
+                quad: true,
+                kind: 17,
+                uv: [[0, 0], [31, 0], [0, 31], [31, 31]],
+                page: 0,
+            }],
+            ..Default::default()
+        };
+        let cell = |i: u8| CostCell {
+            col: 22 + i % 20,
+            row: 80 + i / 20,
+            pos: [
+                (22 + i32::from(i % 20)) * 128,
+                0,
+                (80 + i32::from(i / 20)) * 128,
+            ],
+            prims: 1,
+            verts: 4,
+            quads: 1,
+            view_skip: 0x80,
+            ..CostCell::default()
+        };
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_cost_counted_paths = true;
+        w.install_field_cost_table(Some(FieldCostTable {
+            decorations: (0..200).map(cell).collect(),
+            decoration_geoms: vec![std::sync::Arc::new(geom)],
+            ..FieldCostTable::default()
+        }));
+        w.npcs.cull_view = Some(town01_view());
+        let one = vahn_camera();
+        let mut other = one;
+        let [p, y, r] = one.angles();
+        other.0[..3].copy_from_slice(&[p + 0x800, 0x800 - y, r + 0x800]);
+        assert_eq!(placed_cull_gte(&one), placed_cull_gte(&other));
+        w.npcs.cull_camera = Some(other);
+        let fresh = w.field_frame_features().unwrap();
+        w.field_cost_scratch.borrow_mut().sweep = None;
+        w.npcs.cull_camera = Some(one);
+        assert_ne!(w.field_frame_features().unwrap(), fresh);
+        w.npcs.cull_camera = Some(other);
+        assert_eq!(w.field_frame_features().unwrap(), fresh);
+    }
+
     /// Every figure of a frame whose sweep is held is the one a fresh sweep
     /// gives, under a view, a camera and a path count that each move.
     #[test]
@@ -6777,6 +6836,31 @@ mod tests {
         let install = costs.iter().position(|&c| c > 25).unwrap();
         assert_eq!(costs[install], 32, "{costs:?}");
         assert!(costs[install + 1..].iter().all(|&c| c == 0), "{costs:?}");
+    }
+
+    /// A field init runs a read in flight to its end: the next scene's frames
+    /// carry none of its sectors.
+    #[test]
+    fn a_field_init_ends_the_read_it_lands() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_battle_prestage = false;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        let quiet = w.clock.frame_cost;
+        for init in [
+            World::release_field_init_voices,
+            World::open_battle_return_field_init,
+        ] {
+            w.audio.poller_read = Some((World::BGM_SWAP_READ_SECTORS, 20));
+            w.price_field_frame();
+            assert!(w.clock.frame_cost > quiet, "the sectors");
+            init(&mut w);
+            w.price_field_frame();
+            assert_eq!(w.clock.frame_cost, quiet);
+        }
     }
 
     /// The derived per-unit table prices the frame under its toggle (the
