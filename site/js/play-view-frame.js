@@ -2029,7 +2029,7 @@
       if (r._taaBroken || typeof window.LegaiaTaaPass !== 'function') return;
       try {
         if (!this._taaPass) this._taaPass = new window.LegaiaTaaPass(r.gl);
-        this._taaPass.draw(r.lastTaa, r.lastGbuf || null, r.taaTarget || null);
+        this._taaPass.draw(r.lastTaa, r.lastGbuf || null, r.taaTarget || null, r.lastGbufGuard);
       } catch (e) {
         r._taaBroken = true;
         try { console.warn('temporal aa pass disabled:', e); } catch (_) { /* no console */ }

@@ -729,8 +729,9 @@ function boxCurveRows(curve, wMin, wMax) {
  * null when flat) lowers each corner by its rows (2 / 240 of w a row): a box
  * wholly in front of the eye is judged on Y past the most and the least it can
  * move, one behind it on X alone. The half-space test holds for any w, so a
- * box behind the eye reads correctly. */
-function boxOffScreen(m, cx, cy, cz, ex, ey, ez, curve) {
+ * box behind the eye reads correctly. `reach` is how far the picture and what is
+ * drawn past it go on each axis, in half pictures (1 for the picture alone). */
+function boxOffScreen(m, cx, cy, cz, ex, ey, ez, curve, reach) {
   const wc = m[3] * cx + m[7] * cy + m[11] * cz + m[15];
   const wr0 = m[3] * ex, wr1 = m[7] * ey, wr2 = m[11] * ez;
   const wSpan = Math.abs(wr0) + Math.abs(wr1) + Math.abs(wr2);
@@ -741,9 +742,10 @@ function boxOffScreen(m, cx, cy, cz, ex, ey, ez, curve) {
     const r0 = m[axis] * ex, r1 = m[axis + 4] * ey, r2 = m[axis + 8] * ez;
     const pc = m[axis] * cx + m[axis + 4] * cy + m[axis + 8] * cz + m[axis + 12];
     /* Bottom: y - t w / 120 < -w for every t the box can take, i.e. at the
-     * least; top: > w at the most. Flat, both are 1. */
-    const kb = rows && axis === 1 ? 1 - rows[0] / 120 : 1;
-    const kt = rows && axis === 1 ? 1 + rows[1] / 120 : 1;
+     * least; top: > w at the most. Flat, both are the reach. */
+    const k = reach ? reach[axis] : 1;
+    const kb = rows && axis === 1 ? k - rows[0] / 120 : k;
+    const kt = rows && axis === 1 ? k + rows[1] / 120 : k;
     if (kb * wc + pc + Math.abs(kb * wr0 + r0) + Math.abs(kb * wr1 + r1) + Math.abs(kb * wr2 + r2) < -slack) return true;
     if (kt * wc - pc + Math.abs(kt * wr0 - r0) + Math.abs(kt * wr1 - r1) + Math.abs(kt * wr2 - r2) < -slack) return true;
   }
@@ -762,8 +764,8 @@ function boxOffScreen(m, cx, cy, cz, ex, ey, ez, curve) {
  * 0xFFFF; SX / SY clamped to +-0x400, still off that side), and the snap and
  * the centre stay inside the margin. Each bound is a linear form, whose
  * extreme over a box is at a corner, so the box's extremes bound every
- * vertex inside it. `curve` as for boxOffScreen. */
-function boxOffScreenGte(m, cx, cy, cz, ex, ey, ez, curve, sat, margin) {
+ * vertex inside it. `curve` and `reach` as for boxOffScreen. */
+function boxOffScreenGte(m, cx, cy, cz, ex, ey, ez, curve, sat, margin, reach) {
   const wc = m[3] * cx + m[7] * cy + m[11] * cz + m[15];
   const wr0 = m[3] * ex, wr1 = m[7] * ey, wr2 = m[11] * ez;
   const wSpan = Math.abs(wr0) + Math.abs(wr1) + Math.abs(wr2);
@@ -773,7 +775,6 @@ function boxOffScreenGte(m, cx, cy, cz, ex, ey, ez, curve, sat, margin) {
   const limits = szpw > 0 && h > 0;
   if (limits && wMin * szpw < h * 0.5) return false;
   const rows = boxCurveRows(curve, wMin, wMax);
-  const k = 1 + margin;
   for (let axis = 0; axis < 2; axis++) {
     const r0 = m[axis] * ex, r1 = m[axis + 4] * ey, r2 = m[axis + 8] * ez;
     const pc = m[axis] * cx + m[axis + 4] * cy + m[axis + 8] * cz + m[axis + 12];
@@ -791,6 +792,7 @@ function boxOffScreenGte(m, cx, cy, cz, ex, ey, ez, curve, sat, margin) {
     }
     /* p - t w / 120 + k w < 0 at the box's most for the least t, or
      * p - t w / 120 - k w > 0 at its least for the most t. */
+    const k = (reach ? reach[axis] : 1) + margin;
     const kb = k - lo / 120, kt = k + hi / 120;
     if (pc + kb * wc + Math.abs(r0 + kb * wr0) + Math.abs(r1 + kb * wr1) + Math.abs(r2 + kb * wr2) < 0) return true;
     if (pc - kt * wc - Math.abs(r0 - kt * wr0) - Math.abs(r1 - kt * wr1) - Math.abs(r2 - kt * wr2) > 0) return true;

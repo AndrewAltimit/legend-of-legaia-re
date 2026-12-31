@@ -1410,6 +1410,9 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     const curved = this.overworldCurve > 0 || this.overworldCurveBias !== 0;
     const curve = curved ? { scale: this.overworldCurve, bias: this.overworldCurveBias || 0 } : null;
     const cullMvp = this._cullMvp || (this._cullMvp = new Float32Array(16));
+    /* The SSAO pre-pass draws a band past the picture, from the same lists. */
+    const ssao = this._stageSsao(vp, w, h);
+    const reach = this.cullReach;
     let semiRank = 0;
     for (const p of placements) {
       /* The placement's place in the frame's submission order, for the
@@ -1422,12 +1425,12 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       const b = m.aabb;
       if (cullOff && b) {
         this._clipInto(cullMvp, vp, p, this._placementModel(p, m));
-        if (boxOffScreen(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve)) continue;
+        if (boxOffScreen(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve, reach)) continue;
       } else if (cullGte && b) {
         /* The model the draw takes, a coplanar lift included. */
         this._clipInto(cullMvp, vp, p, this._liftedModel(p, this._placementModel(p, m)));
         if (boxOffScreenGte(cullMvp, b.cx, b.cy, b.cz, b.sx * 0.5, b.sy * 0.5, b.sz * 0.5, curve,
-          this.gteSat, PSX_CULL_MARGIN)) continue;
+          this.gteSat, PSX_CULL_MARGIN, reach)) continue;
       }
       list.push(p);
     }
@@ -1608,16 +1611,17 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
      * program's pre-pass switch on, then the AO multiplies the frame -
      * before the blend pass, so the semi-transparent prims, the glow and
      * every later layer stay undarkened. `ssaoFrame(vp)` is the page's
-     * hook into the engine's packet (`play_ssao_frame`); empty = off. */
+     * hook into the engine's packet (`play_ssao_frame`); empty = off
+     * (`_stageSsao`). */
     /* The pass resolves onto the frame the right way up; its pre-pass keeps
      * the scene pass's way up, so both cover the same pixels on an edge
      * through pixel centres. Temporal AA reads the G-buffer itself, upright. */
-    if (this.ssaoFrame) {
+    if (ssao) {
       flipEnd(flipped);
       /* The G-buffer keeps each draw's own depth, as the window's does. */
       const keyed = stageKeys;
       stageKeys = false;
-      this._drawSsao(vp, w, h, drawOpaque, flipped && !this.lastTaa);
+      this._drawSsao(ssao, w, h, drawOpaque, flipped && !this.lastTaa);
       stageKeys = keyed;
       flipped = flipped && flipBegin();
     }
@@ -1976,16 +1980,30 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     this.lastVp = vp;
   }
 
-  /* The SSAO pre-pass and resolve inside renderAssembled. Inert unless the
-   * page installed `ssaoFrame` and it returns a packet; a driver that
-   * cannot build the pass turns it off for the session. */
-  _drawSsao(vp, w, h, drawOpaque, flipped) {
-    if (!this.ssaoFrame || this._ssaoBroken || !this.locGbuf) return;
-    if (typeof window.LegaiaSsaoPass !== 'function') return;
+  /* This frame's SSAO packet and the band its pre-pass draws past each side of
+   * the picture, `{ frame, full, guard }`; null unless the page installed
+   * `ssaoFrame` and it returns a packet. Sets `cullReach`, what every cull of
+   * the frame keeps to: null for the picture alone. */
+  _stageSsao(vp, w, h) {
+    this.cullReach = null;
+    if (!this.ssaoFrame || this._ssaoBroken || !this.locGbuf) return null;
+    if (typeof window.LegaiaSsaoPass !== 'function' || !(w > 0 && h > 0)) return null;
     let frame = null;
     try { frame = this.ssaoFrame(vp); } catch (e) { frame = null; }
-    if (!frame || frame.length < 24) return;
+    if (!frame || frame.length < 24) return null;
     if (!(frame instanceof Float32Array)) frame = Float32Array.from(frame);
+    /* The packet's last word: `0` fills the G-buffer alone (temporal AA's
+     * motion source while SSAO itself is off), which needs no band. */
+    const full = frame.length < 25 || frame[24] > 0.5;
+    const guard = full ? window.LegaiaSsaoPass.guardPx(frame, h) : 0;
+    if (guard > 0) this.cullReach = [1 + 2 * guard / w, 1 + 2 * guard / h];
+    return { frame, full, guard };
+  }
+
+  /* The SSAO pre-pass and resolve inside renderAssembled, on `_stageSsao`'s
+   * answer. A driver that cannot build the pass turns it off for the session. */
+  _drawSsao(ssao, w, h, drawOpaque, flipped) {
+    const { frame, full, guard } = ssao;
     const gl = this.gl;
     /* A WebXR session draws each eye into its own framebuffer and viewport;
      * the pass stays out of VR (an eye's G-buffer would need the eye's
@@ -1995,7 +2013,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     try {
       if (!this._ssaoPass) this._ssaoPass = new window.LegaiaSsaoPass(gl);
       const pass = this._ssaoPass;
-      if (pass.beginPrepass(w, h)) {
+      if (pass.beginPrepass(w, h, guard)) {
         /* (Re)creating the pass's targets binds them on the active unit: a
          * pre-pass drawn over one samples a colour target through `u_vram`,
          * and every draw of that frame fails with a sampler-type mismatch. */
@@ -2004,17 +2022,18 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
         gl.uniform1i(this.locGbuf, 1);
         gl.uniform4f(this.locGbufK, frame[0], frame[1], frame[2], 0);
         gl.uniform4f(this.locGbufView, 0, 0, w, h);
+        gl.uniform1i(this.locGbufGuard, guard);
         if (flipped && this.locFlipY) gl.uniform1i(this.locFlipY, 1);
         drawOpaque();
         if (flipped && this.locFlipY) gl.uniform1i(this.locFlipY, 0);
         gl.uniform1i(this.locGbuf, 0);
+        gl.uniform1i(this.locGbufGuard, 0);
         gl.bindVertexArray(null);
-        /* The packet's last word: `0` fills the G-buffer alone (temporal
-         * AA's motion source while SSAO itself is off). */
-        if (frame.length < 25 || frame[24] > 0.5) {
+        if (full) {
           pass.resolve(frame, outFbo, !!this.ssaoDebug, !!flipped && !!this.locFlipY);
         }
         this.lastGbuf = pass.targets.gbuf;
+        this.lastGbufGuard = guard;
       }
     } catch (e) {
       this._ssaoBroken = true;
@@ -2031,6 +2050,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     gl.useProgram(this.program);
     if (this.locFlipY) gl.uniform1i(this.locFlipY, 0);
     gl.uniform1i(this.locGbuf, 0);
+    gl.uniform1i(this.locGbufGuard, 0);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
@@ -2040,7 +2060,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
   }
 
   /* Whether a sphere in the draw frame can touch no pixel and no shadow this
-   * frame: off screen by the sides `renderAssembled` culls on, and out of reach
+   * frame: past the picture (and the last frame's `cullReach`) by the sides `renderAssembled` culls on, and out of reach
    * of every light's frustum. False under PSX mode, whose vertex stage can bring
    * a far corner back on screen. */
   sphereUnseen(vp, x, y, z, r) {
@@ -2051,10 +2071,11 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     let off = false;
     for (let axis = 0; axis < (xOnly ? 1 : 2) && !off; axis++) {
       const pc = vp[axis] * x + vp[axis + 4] * y + vp[axis + 8] * z + vp[axis + 12];
+      const k = this.cullReach ? this.cullReach[axis] : 1;
       for (let sign = 1; sign >= -1; sign -= 2) {
-        const reach = r * Math.hypot(vp[3] + sign * vp[axis], vp[7] + sign * vp[axis + 4],
-          vp[11] + sign * vp[axis + 8]);
-        if (wc + sign * pc + reach < -slack) off = true;
+        const reach = r * Math.hypot(k * vp[3] + sign * vp[axis], k * vp[7] + sign * vp[axis + 4],
+          k * vp[11] + sign * vp[axis + 8]);
+        if (k * wc + sign * pc + reach < -slack) off = true;
       }
     }
     if (!off) return false;

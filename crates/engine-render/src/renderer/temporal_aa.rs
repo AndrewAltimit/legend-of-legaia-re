@@ -106,7 +106,8 @@ struct TaaU {
     jitter: vec4<f32>,
     // (alpha_min, alpha_max, velocity_full_px, clip_gamma).
     params: vec4<f32>,
-    // xy = 1 / the presented target's size, z = internal / shown ratio.
+    // xy = 1 / the presented target's size, z = internal / shown ratio, w = the
+    // band the G-buffer holds past each side of the target.
     hist: vec4<f32>,
     // The current camera's reprojection basis and the previous camera.
     cur_inv: mat4x4<f32>,
@@ -187,7 +188,7 @@ fn fs_prep(in: VOut) -> PrepOut {
     out.color = vec4<f32>(textureLoad(t_color, src, 0).rgb, 1.0);
     var w = 0.0;
     if (tu.jitter.w > 0.5) {
-        w = textureLoad(t_aux, src, 0).r;
+        w = textureLoad(t_aux, src + vec2<i32>(i32(tu.hist.w)), 0).r;
     }
     out.motion = vec4<f32>(taa_motion(p + 0.5, w), w, 0.0);
     out.depth = vec4<f32>(upscaler_depth(w), 0.0, 0.0, 0.0);
@@ -962,7 +963,7 @@ impl Renderer {
         let Some(frame) = self.temporal_frame.get() else {
             return;
         };
-        let gbuf = self.ssao_depth_view();
+        let (gbuf, band) = self.ssao_depth_view().unzip();
         let cam = self.ssao_camera.get();
         let mut guard = self.temporal.borrow_mut();
         let t = &mut *guard;
@@ -982,7 +983,12 @@ impl Renderer {
                 if motion_ok { 1.0 } else { 0.0 },
             ],
             params: ktaa::resolve_params(),
-            hist: [1.0 / tw as f32, 1.0 / th as f32, frame.ratio, 0.0],
+            hist: [
+                1.0 / tw as f32,
+                1.0 / th as f32,
+                frame.ratio,
+                band.unwrap_or(0) as f32,
+            ],
             cur_inv: basis.unwrap_or(Mat4::IDENTITY).to_cols_array_2d(),
             prev_vp: prev_cam.unwrap_or(Mat4::IDENTITY).to_cols_array_2d(),
         };

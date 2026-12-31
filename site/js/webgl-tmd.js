@@ -656,6 +656,7 @@ class TmdRenderer {
     this.locGbuf     = gl.getUniformLocation(this.program, 'u_gbuf');
     this.locGbufK    = gl.getUniformLocation(this.program, 'u_gbuf_k');
     this.locGbufView = gl.getUniformLocation(this.program, 'u_gbuf_view');
+    this.locGbufGuard = gl.getUniformLocation(this.program, 'u_gbuf_guard');
     /* Battle effects over the stage by link (webgl-stage-keys.js). */
     this.locStageLink = gl.getUniformLocation(this.program, 'u_stage_link');
     this.locStageDown = gl.getUniformLocation(this.program, 'u_stage_down');

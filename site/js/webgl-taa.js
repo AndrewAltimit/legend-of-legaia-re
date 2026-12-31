@@ -207,7 +207,7 @@ void main() {
   vec2 p = vec2(floor(gl_FragCoord.x), u_in_rect.w - 1.0 - floor(gl_FragCoord.y));
   float w = 0.0;
   if (u_jitter.w > 0.5) {
-    w = texelFetch(u_aux, ivec2(gl_FragCoord.xy), 0).w;
+    w = texelFetch(u_aux, ivec2(gl_FragCoord.xy) + ivec2(int(u_hist.w)), 0).w;
   }
   o_color = vec4(taa_motion(p + 0.5, w), w, 0.0);
 }`;
@@ -359,7 +359,7 @@ void main() {
       return this._blit(w, h);
     }
 
-    _frame(prog, packet, iw, ih, w, h, motionOk, historyOk) {
+    _frame(prog, packet, iw, ih, w, h, motionOk, historyOk, band) {
       const gl = this.gl;
       const L = prog.loc;
       gl.useProgram(prog.p);
@@ -367,9 +367,10 @@ void main() {
       gl.uniform4f(L.u_out_rect, 0, 0, w, h);
       gl.uniform4f(L.u_jitter, packet[2], packet[3], historyOk ? 1 : 0, motionOk ? 1 : 0);
       gl.uniform4f(L.u_params, packet[6], packet[7], packet[8], packet[9]);
-      /* `z`: the internal width over the shown, the resolve's upsample switch
-       * (the native `TaaUniforms::hist`). */
-      gl.uniform4f(L.u_hist, 1 / w, 1 / h, packet.length >= 45 ? packet[42] : 1, 0);
+      /* `z`: the internal width over the shown, the resolve's upsample switch;
+       * `w`: the band the G-buffer holds past each side of the picture (the
+       * native `TaaUniforms::hist`). */
+      gl.uniform4f(L.u_hist, 1 / w, 1 / h, packet.length >= 45 ? packet[42] : 1, band || 0);
       gl.uniformMatrix4fv(L.u_cur_inv, false, packet.subarray(10, 26));
       gl.uniformMatrix4fv(L.u_prev_vp, false, packet.subarray(26, 42));
     }
@@ -383,10 +384,11 @@ void main() {
 
     /* Resolve the frame in the default framebuffer. `packet` is the
      * engine's (`play_taa_frame`); `gbuf` the SSAO pre-pass G-buffer when it
-     * ran this frame (its `w` feeds the motion), else null. `target`: the
+     * ran this frame (its `w` feeds the motion), else null, and `band` the pixels
+     * it holds past each side of the picture. `target`: the
      * `TaaTarget` the 3D half drew into below Native quality, live until the
      * scene is copied out of it, and the canvas bound again after. */
-    draw(packet, gbuf, target) {
+    draw(packet, gbuf, target, band) {
       const gl = this.gl;
       if (!(packet instanceof Float32Array)) packet = Float32Array.from(packet);
       const up = !!(target && target.live);
@@ -430,7 +432,7 @@ void main() {
       gl.viewport(0, 0, iw, ih);
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.motion.fbo);
       if (motionOk) {
-        this._frame(this.prep, packet, iw, ih, w, h, true, historyOk);
+        this._frame(this.prep, packet, iw, ih, w, h, true, historyOk, band);
         this._bind(1, this.prep.loc.u_aux, gbuf);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       } else {
