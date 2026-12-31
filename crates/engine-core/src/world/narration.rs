@@ -28,6 +28,21 @@ pub struct FrameGrade {
     /// The view-depth DPCS ramp, `None` to clear it.
     pub depth_cue: Option<legaia_engine_system::fade::DepthCueRamp>,
 }
+
+/// What plays a scene onward without the player: its cutscene, and a scene
+/// change it has queued ([`World::take_running_script`]).
+#[derive(Debug)]
+pub struct RunningScript {
+    narration: Option<legaia_engine_field::cutscene_narration::CutsceneNarration>,
+    card: Option<Vec<String>>,
+    timeline: Option<legaia_engine_field::cutscene_timeline::CutsceneTimeline>,
+    transition: Option<(String, u8, u8, u8)>,
+    hold: Option<legaia_engine_field::scene_transition_actor::SceneTransitionHold>,
+    opening_chain_active: bool,
+    entering_town01_opening: bool,
+    prologue_skip_fade: Option<u16>,
+}
+
 mod field_channels;
 pub use field_channels::draws_near_buckets;
 mod record_install;
@@ -567,6 +582,38 @@ impl World {
         self.cutscene.entering_town01_opening = false;
         self.cutscene.prologue_skip_fade = None;
         was_live
+    }
+
+    /// Take out everything [`Self::abandon_opening_chain`] would drop, for a
+    /// host whose next start may come to nothing
+    /// ([`Self::put_back_running_script`]).
+    pub fn take_running_script(&mut self) -> RunningScript {
+        let c = &mut self.cutscene;
+        RunningScript {
+            narration: c.narration.take(),
+            card: c.card.take(),
+            timeline: c.timeline.take(),
+            transition: self.pending_named_scene_transition.take(),
+            hold: self.scene_transition_hold.take(),
+            opening_chain_active: std::mem::take(&mut c.opening_chain_active),
+            entering_town01_opening: std::mem::take(&mut c.entering_town01_opening),
+            prologue_skip_fade: c.prologue_skip_fade.take(),
+        }
+    }
+
+    /// The start that interrupted the scene came to nothing and the scene
+    /// goes on: its script does too. A door whose fade had already covered
+    /// the screen would otherwise stay black, with nothing left to load.
+    pub fn put_back_running_script(&mut self, script: RunningScript) {
+        let c = &mut self.cutscene;
+        c.narration = script.narration;
+        c.card = script.card;
+        c.timeline = script.timeline;
+        c.opening_chain_active = script.opening_chain_active;
+        c.entering_town01_opening = script.entering_town01_opening;
+        c.prologue_skip_fade = script.prologue_skip_fade;
+        self.pending_named_scene_transition = script.transition;
+        self.scene_transition_hold = script.hold;
     }
 
     /// Whether a held Select would skip the opening on this frame

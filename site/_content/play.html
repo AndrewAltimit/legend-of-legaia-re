@@ -2802,7 +2802,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     };
     let hasScene = false;
     try { hasScene = JSON.parse(runtime.play_pack_modes_json()).modes.length > 0; } catch (e) { hasScene = false; }
-    if (hasScene && view && !loading) { showStage(); seat(); return; }
+    if (hasScene && view && !loading && !slicing) { showStage(); seat(); return; }
     /* The pack's games are listed as soon as it is on, before the map is in,
      * and an entry clears the seat: seat the game once the entry is over. */
     if (map) whenEntered(expansionEnterMap(map, ''), seat);
@@ -2837,23 +2837,37 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     return !JSON.parse(runtime.play_net_state_json()).joined;
   }
 
+  /* A start came to nothing over a game that was running: it plays on, with
+   * the music and the door or cutscene the start had cut short. */
+  function keepPlaying() {
+    try { if (typeof runtime.play_keep_playing === 'function') runtime.play_keep_playing(); } catch (e) { console.warn('keep playing', e); }
+  }
+
   async function expansionEnterInSlices(name, id, spawn) {
     statusEl.textContent = `Entering ${name}…`;
     showStage();
     ensureView();
-    view.holdPad(true);
     let mine = true;
     try {
-      mine = await expansionOpenMap(id, spawn, () => {}, true);
+      /* Replaces what was starting before it returns, so what this entry
+       * holds is taken after. */
+      const entry = expansionOpenMap(id, spawn, () => {}, true);
+      slicing = true;
+      view.holdPad(true);
+      mine = await entry;
       return mine;
     } catch (err) {
+      keepPlaying();
       statusEl.textContent = `${name}: ${err.message || err}`;
       window.__playState = null;
       console.warn(err);
       return false;
     } finally {
-      /* A start that took over holds the pad for itself. */
-      if (mine) view.holdPad(false);
+      /* A start that took over has let go of the pad (`dropLoad`). */
+      if (mine) {
+        slicing = false;
+        view.holdPad(false);
+      }
     }
   }
 
@@ -2952,7 +2966,12 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * the disc again (asked first: the game in progress ends). */
   async function expansionUnload() {
     if (!runtime) return;
-    const onPackMap = !!activePackMap;
+    /* A map still being entered goes with its pack: the scene behind it plays
+     * on, unless the engine has left it already. */
+    const entering = slicing;
+    if (entering) supersedeStarts();
+    let onPackMap = !!activePackMap;
+    if (entering) { try { onPackMap = !!JSON.parse(runtime.state_json()).expansion_map; } catch (e) { onPackMap = true; } }
     try { runtime.unload_expansion(); } catch (e) { console.warn(e); }
     expansionBytes = null;
     expansionShow(null);
@@ -2960,6 +2979,12 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     if (onPackMap) {
       supersedeStarts();
       if (view) { try { view.stop(); } catch (e) {} }
+      statusEl.textContent = 'The pack\'s map is gone with it. Enter a scene to play on.';
+    } else if (entering && view) {
+      keepPlaying();
+      view.resyncClock();
+      view.start();
+      if (statusScene) statusEl.textContent = runningStatus(statusScene);
     }
     let partyNote = '';
     if (partyInstalled()) {
@@ -3244,11 +3269,17 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   /* The load under way; a later start replaces it (`dropLoad`). */
   let loadSeq = 0;
   let loading = false;
+  /* A pack map's entry in slices, with no window (`expansionEnterInSlices`). */
+  let slicing = false;
   function dropLoad() {
     loadSeq++;
-    if (!loading) return;
-    loading = false;
-    try { runtime.play_load_cut_audio(300, true); runtime.play_load_dismiss(); } catch (e) { /* a trapped engine */ }
+    if (!loading && !slicing) return;
+    const behindWindow = loading;
+    loading = slicing = false;
+    try {
+      if (behindWindow) runtime.play_load_cut_audio(300, true);
+      runtime.play_load_dismiss();
+    } catch (e) { /* a trapped engine */ }
     /* The next start may open no window, and so never hand the pad back. */
     if (view) view.holdPad(false);
   }
@@ -3424,6 +3455,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       lastEntryMs = performance.now() - t0;
       sceneEntered(label, st);
     } catch (err) {
+      if (view && view.raf) keepPlaying();
       statusEl.textContent = `${label}: ${err.message || err}`;
       window.__playState = null;
       console.warn(err);

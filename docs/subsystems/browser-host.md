@@ -1097,6 +1097,11 @@ captured an older generation bails, so a scene picked during the title card is
 never replaced by the New Game it interrupted, and a New Game over a running
 scene stops that scene's loop until its own outcome enters the opening.
 
+A start can come to nothing: a pack map fails to load, or its pack is turned off during
+the entry. The scene behind it then plays on, and the page calls `play_keep_playing`. That
+restores what `play_cancel_start` took from the scene: its music, its cutscene, and a door
+the player was on the way through.
+
 ## Loading in steps (`play_loading`)
 
 The engine, its audio mix and the page's picture share the main thread, so an entry
@@ -1122,7 +1127,7 @@ about 12 ms of it at a time with a frame of the window between
 
 In retail mode, or with *Skip loading pauses* off, no loading window opens. A pack map then
 goes in slices of about 30 ms (`expansionMapSlices`), as in the workbench's preview, under
-the picture of the scene before it. Automated browsers, VR and multiplayer rooms keep the
+the picture of the scene before it, with the pad held. Automated browsers, VR and multiplayer rooms keep the
 entry in one call.
 
 The page fills the audio queue to half a second before the first step, and to twice the

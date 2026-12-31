@@ -516,6 +516,12 @@ pub struct LegaiaRuntime {
     /// the scene entry once the save has landed, or by the next tick when
     /// the page declined the entry.
     pub(crate) bgm_handoff_pending: bool,
+    /// What the running scene was doing when a start was cancelled over it,
+    /// and when that was ([`LegaiaRuntime::play_keep_playing`]).
+    pub(crate) interrupted_script: Option<(
+        Option<(String, u64)>,
+        legaia_engine_core::world::RunningScript,
+    )>,
     /// The loading window over the page's long loads ([`crate::play_loading`]).
     pub(crate) load_window: legaia_engine_screens::load_window::LoadWindow,
     /// The next entry leaves its render state to a second call
@@ -698,6 +704,7 @@ impl LegaiaRuntime {
             page_output_on: true,
             bgm_handoff_pending: false,
             load_window: Default::default(),
+            interrupted_script: None,
             load_split_entry: false,
             staged_reload: None,
             page_toggles: Default::default(),

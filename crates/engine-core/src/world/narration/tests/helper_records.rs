@@ -254,6 +254,26 @@ fn abandon_opening_chain_tears_down_and_reports() {
     assert!(!w.abandon_opening_chain(), "nothing live the second time");
 }
 
+/// A start that came to nothing gives the scene its cutscene and its door
+/// back; one that did not leaves the world as an abandoned chain does.
+#[test]
+fn an_interrupted_scene_gets_its_script_and_its_door_back() {
+    let mut w = World::default();
+    w.cutscene.timeline =
+        Some(legaia_engine_field::cutscene_timeline::CutsceneTimeline::new(vec![0], 0));
+    w.pending_named_scene_transition = Some(("map01".into(), 1, 2, 3));
+    let script = w.take_running_script();
+    assert!(!w.cutscene_timeline_active());
+    assert!(w.pending_named_scene_transition.is_none());
+    assert!(!w.abandon_opening_chain(), "nothing is left to drop");
+    w.put_back_running_script(script);
+    assert!(w.cutscene_timeline_active());
+    assert_eq!(
+        w.pending_named_scene_transition,
+        Some(("map01".into(), 1, 2, 3))
+    );
+}
+
 /// A card whose `0x24` byte keeps its rows up hands them to the next line
 /// whatever opens it: an ordinary text segment takes them too, so nothing is
 /// left to draw again once that line's box has closed.

@@ -536,6 +536,125 @@ const FLOWS = {
     }
   },
 
+  /* With the loading window off a pack map is entered in slices, and the page stays live meanwhile:
+   * whatever is started or turned off during one has to be what plays. */
+  async 'pack maps entered with no loading window: twice, left, turned off, failing'() {
+    const ctx = await visitor();
+    try {
+      const page = await openPage(ctx, 'play.html');
+      await page.setInputFiles('#play-file', DISC);
+      await toTitle(page);
+      await pick(page, 'town0c');
+      await walks(page, 'town0c');
+      await page.evaluate(() => {
+        const box = document.getElementById('play-skip-load-pauses');
+        box.checked = false;
+        box.dispatchEvent(new Event('change', { bubbles: true }));
+        /* The slices each entry was given and how it ended. */
+        window.__entries = [];
+        const slices = window.PlayView.prototype.expansionMapSlices;
+        window.PlayView.prototype.expansionMapSlices = function* (map, spawn) {
+          const entry = { map, slices: 0, end: 'left' };
+          window.__entries.push(entry);
+          const run = slices.call(this, map, spawn);
+          try {
+            for (;;) {
+              const { value, done } = run.next();
+              if (done) { entry.end = 'entered'; return value; }
+              entry.slices++;
+              yield value;
+            }
+          } catch (e) { entry.end = 'failed'; throw e; }
+        };
+      });
+      must(!(await page.evaluate(() => window.LegaiaPlayLoading.allowed(window.__playRuntime))), 'the loading window is still on');
+      const enable = async () => {
+        await page.evaluate(() => [...document.querySelectorAll('#expansion-library button')].find((b) => b.textContent === 'Enable').click());
+        await page.waitForSelector('#play-scene-list [data-pack-map="isles_grotto"]', { state: 'attached', timeout: WAIT_MS });
+      };
+      await enable();
+      const state = () => page.evaluate(() => {
+        const s = JSON.parse(window.__playRuntime.state_json());
+        return { map: s.expansion_map ? s.expansion_map.id : '', scene: s.scene, sounding: s.bgm.sounding };
+      });
+      const click = (map) => page.evaluate((m) => document.querySelector(`#play-scene-list [data-pack-map="${m}"]`).click(), map);
+      const entries = () => page.evaluate(() => window.__entries);
+      const reach = (n) => page.waitForFunction((k) => { const e = window.__entries.at(-1); return e && (e.slices >= k || e.end !== 'left'); }, n, { polling: 5, timeout: WAIT_MS });
+      const on = (map) => until(`${map} entered`, async () => (await entries()).at(-1).end === 'entered' && (await state()).map === map);
+      const plays = async (what) => {
+        await page.locator('#play-canvas').focus();
+        const from = await game(page), keys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'];
+        for (let i = 0; i < 16; i++) {
+          await page.keyboard.down(keys[i % 4]);
+          await page.waitForTimeout(400);
+          await page.keyboard.up(keys[i % 4]);
+          const now = await game(page);
+          if (now.x !== from.x || now.z !== from.z) return;
+        }
+        throw new Error(`${what}: the player does not walk`);
+      };
+
+      await click('isles_grotto');
+      await on('isles_grotto');
+      must((await entries())[0].slices > 3, 'the map was entered in one call');
+      await plays('a map entered');
+
+      /* Another map during one. */
+      await click('isles_village');
+      await reach(2);
+      await click('isles_beach');
+      await on('isles_beach');
+      const both = (await entries()).slice(-2).map((e) => e.end).join();
+      must(both === 'left,entered', `two maps picked ended as ${both}`);
+      await plays('the second of two maps');
+
+      /* A scene of the disc during one. */
+      await click('isles_thornwood');
+      await reach(2);
+      await page.evaluate(() => document.querySelector('#play-scene-list [data-scene="town0c"]').click());
+      await walks(page, 'town0c');
+      must((await state()).map === '' && (await entries()).at(-1).end === 'left', 'the map left for a scene came up');
+
+      /* A game of the pack during one: it is played once its own map is in. */
+      await click('isles_village');
+      await reach(2);
+      await page.evaluate(() => document.querySelector('#play-scene-list [data-pack-mode]:not([data-mode-map=""])').click());
+      await until('the game picked during an entry', async () => (await entries()).at(-1).end === 'entered' && (await game(page)).moded);
+      await page.evaluate(() => document.querySelector('#play-scene-list [data-scene="town0c"]').click());
+      await walks(page, 'town0c');
+
+      /* The pack turned off during one: the scene behind it plays on, on through the door the
+       * player was walking into, and with its music. */
+      await page.keyboard.down('ArrowUp');
+      let z = 0;
+      await until('the door out of the village', async () => { const was = z; z = (await game(page)).z; return z > 5850 && z === was; });
+      await page.keyboard.up('ArrowUp');
+      await page.evaluate(() => {
+        document.querySelector('#play-scene-list [data-pack-map="isles_village"]').click();
+        document.getElementById('expansion-unload').click();
+      });
+      await until('the scene past the door', async () => { const s = await state(); return s.scene === 'map01' && s.sounding; });
+      must((await state()).map === '' && (await entries()).at(-1).end === 'left', 'the map of a pack turned off came up');
+      await plays('the scene behind a pack turned off');
+
+      /* A map that is not there says so, and what was playing plays on. */
+      await enable();
+      await page.evaluate(() => {
+        const row = document.querySelector('#play-scene-list [data-pack-map="isles_beach"]');
+        row.dataset.packMap = 'no_such_map';
+        row.click();
+      });
+      await until('the failed map', async () => (await entries()).at(-1).end === 'failed');
+      must(await page.evaluate(() => /no_such_map/.test(document.getElementById('play-status').textContent)), 'the failed map gives no reason');
+      await plays('the scene behind a failed map');
+      await page.evaluate(() => document.getElementById('play-scene-search').dispatchEvent(new Event('input')));
+      await click('isles_grotto');
+      await on('isles_grotto');
+      await plays('a map after a failed one');
+      return page;
+    } finally { await ctx.close(); }
+  },
+
   /* The bigger pack came last and won, and a double click saved the file twice. */
   async 'the language chosen last opens, and a double click downloads once'(open) {
     const page = await open('tooling/translation-workbench.html');
