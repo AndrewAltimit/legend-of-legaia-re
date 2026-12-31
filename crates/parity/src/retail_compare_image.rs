@@ -819,7 +819,7 @@ pub fn engine_frame_with(
             continue;
         }
         eprintln!("retail-compare: {label}: {name} drawn by a child of its own");
-        // The tick is the same one in every look: the child goes to it at once.
+        // The child starts with the rescues the state needed.
         if let Err(e) = child_frame(
             *mode,
             exe,
@@ -840,19 +840,15 @@ pub fn engine_frame_with(
     Ok(frame)
 }
 
-/// What a child's retakes and rescues set on the command, [`child_frame`]'s
-/// `settled`.
-const SETTLED: [&str; 4] = [
-    "LEGAIA_DIAG_CAPTURE_TICK",
-    "LEGAIA_BATTLE_CAM_GATE_TARGET",
-    "LEGAIA_BATTLE_STRIKE_AIM",
-    "LEGAIA_BATTLE_PARTY_STEP",
-];
+/// What a child's rescues set on the command, [`child_frame`]'s `settled`. Not
+/// the retake's tick: two looks can reach one state on different ticks
+/// (`cort_mystic_circle_mid_cast`: 694 in the accuracy look, 675 in the others),
+/// so each look's child names its own.
+const SETTLED: [&str; 2] = ["LEGAIA_BATTLE_STRIKE_AIM", "LEGAIA_BATTLE_PARTY_STEP"];
 
 /// One `play-window` child drawing in `render`, and its retakes. `settled` is
 /// taken onto the command, and left holding what the run that drew the frame
-/// had of [`SETTLED`]: the simulation does not read the look, so another look's
-/// child begins where this one's retakes ended.
+/// had of [`SETTLED`], so another look's child does not search for them again.
 #[allow(clippy::too_many_arguments)]
 fn child_frame(
     render: FrameRender,
