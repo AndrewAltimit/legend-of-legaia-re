@@ -18,13 +18,18 @@ scripts/ci/widescreen-sweep.py --out /scratch/ws --report           # rank what 
 
 `--shape` sets the window's width over its height (a 21:9 monitor is 2.389) and `--ui-layout`
 the HUD preset, so a sweep can run in the mode a player has. The default is a phone's shape
-with the original layout. The run draws with the options a new install has, so the enhanced
+with the original layout. The desktop shrinks a window wider than its work area, so on a small
+display a 21:9 sweep needs `--lines 240`; the report's first line names the shapes that were
+drawn. The run draws with the options a new install has, so the enhanced
 lighting, the ambient occlusion, the occlusion fade and the *Far* camera are all on:
 
 ```bash
 scripts/ci/widescreen-sweep.py --out /scratch/look --shape 2.389 --ui-layout wide-large \
     --looks nolight,nossao,nofade,plain --keep
 ```
+
+`--wide-only` leaves the 4:3 and 16:9 twins out and takes a third of the time. It is for a
+survey of what the margins show: only `edge`, `void`, `gap`, `flat`, `dark` and `streak` are measured.
 
 `--looks` draws each captured tick again without one of those enhancements, or without the
 three (`plain`), through `play-window --screenshot-looks`. A defect that is still there in
@@ -44,6 +49,7 @@ runs it anyway. It is not a gate: it ranks suspects for a person to look at. Eve
 | Group | Covers |
 |---|---|
 | `films` | Every beat of the cutscene film set, confirm tapped through its boxes |
+| `beats`, `story` | The films of the `cutscene` and `cutscene-story` sets, each on the session its retail save state seeds (`LEGAIA_DIAG_FILM_WINDOW`), so the opening, the story scenes and the credits are drawn where the story reaches them. Needs a build with `--features oracles` and the local recordings |
 | `scenes` | Every scene with a script bundle: its entry view and a walk four ways; the overworlds; the opening and credit scenes left to play |
 | `battles` | Every party spell and enemy cast id dispatched at the first prompt, and fights confirmed through in scenes of each stage family |
 | `screens` | The minigames, the pause menu's rows, the boot logos and title |
@@ -68,6 +74,7 @@ report names such a case.
 | `void` | Clear colour in a margin well past the column's own share of it |
 | `streak` | Rows of one colour across a whole margin beside a row that varies: a primitive pulled to the widened edge |
 | `gap` | The marker clear colour in the column or either margin: nothing drew there |
+| `edge` | The marker clear colour in a margin beside a column that has none, at the run's shape and in its 16:9 middle (`edge169`): the scene fills a 4:3 picture and ends inside the wide one |
 | `flat` | One flat colour over most of the frame, black apart: the camera inside geometry |
 | `dark` | A black frame |
 | `light` | `--looks`: a block the enhanced lighting lifts, drops or blows out to white by a lot |
