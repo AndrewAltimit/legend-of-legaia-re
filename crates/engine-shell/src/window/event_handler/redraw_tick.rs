@@ -19,7 +19,13 @@ impl PlayWindowApp {
     /// Drain this redraw's sim ticks (the shared `frame_step::SimStepper`
     /// rule, or one tick under a `--screenshot` capture), ending a finished
     /// windowed movie first.
+    ///
+    /// The picture the frame draws into is waited for first: under vsync that
+    /// wait is most of a frame, and a press made during it is read after it.
     pub(in crate::window) fn run_frame_ticks(&mut self) {
+        if let Some(r) = self.win.renderer.as_ref() {
+            r.begin_frame();
+        }
         let dt = self.win.advance_tick(FRAME_TIME_MAX_MS);
         self.run_frame_after(dt);
     }
@@ -234,6 +240,10 @@ impl PlayWindowApp {
         let let_go =
             (before & !(self.pad | poll.edges.held)) | (poll.taps & self.gamepad_held & !self.pad);
         self.gamepad_held = poll.edges.held;
+        crate::window::input_times::note(
+            crate::window::input_times::Seen::Poll,
+            self.gamepad_held | poll.taps,
+        );
         self.pad_taps.release(let_go);
         self.pad_taps.press(poll.edges.pressed | poll.taps);
         let after = self.pad | self.gamepad_held;
@@ -434,6 +444,7 @@ impl PlayWindowApp {
             } else {
                 held_pad
             };
+            crate::window::input_times::note(crate::window::input_times::Seen::Tick, self.pad);
             self.tick_no += 1;
             // `LEGAIA_DIAG_IMMEDIATE_PAD_UNTIL=<tick>`: a one-tick drive ends
             // on its tick and the retail pad pipeline takes over, so a film

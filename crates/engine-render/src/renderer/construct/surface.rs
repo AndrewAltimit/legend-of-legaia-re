@@ -207,6 +207,15 @@ async fn first_configure(
     } else {
         wgpu::PresentMode::AutoVsync
     };
+    // Pictures queued ahead of the display. One in place of two shows a press
+    // a refresh sooner, and a frame whose own time and the graphics card's do
+    // not fit one refresh together then misses it, where two let them overlap.
+    // `LEGAIA_DIAG_FRAME_LATENCY=<n>` measures the trade
+    // (docs/tooling/frame-bench.md#input-delay).
+    let queued = std::env::var("LEGAIA_DIAG_FRAME_LATENCY")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2);
     let config = wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         format,
@@ -217,7 +226,7 @@ async fn first_configure(
         width: width.max(1),
         height: height.max(1),
         present_mode,
-        desired_maximum_frame_latency: 2,
+        desired_maximum_frame_latency: queued,
         alpha_mode,
         view_formats: if view_format == format {
             vec![]

@@ -83,6 +83,12 @@ scripts/ci/frame-bench.py --exe new --base-exe old --repeat 5   # the two builds
   <div class="cli"><code>scripts/ci/frame-bench.py --entry --base-exe old --repeat 7   # paired against another build
 scripts/ci/frame-bench.py --entry --entry-scenes town01,koin1</code></div>
   <p><code>legaia-engine entry-bench</code> enters each scene and forces a fight from it with no window and no GPU, one <code>[entry] &lt;scene&gt; &lt;step&gt; &lt;ms&gt;</code> line per step. The first round enters through the scene picker and includes the work that is done once per process. The second, labelled <code>scene+</code>, is the cost of going back into the scene through a door. The further steps that a window needs (surface, pipelines, mesh upload, draw lists) are in the frame table&rsquo;s startup row.</p>
+  <h3 id="input-delay">Input delay</h3>
+  <div class="cli"><code>scripts/profile/input-delay/measure.py target/release/legaia-engine --out /tmp/delay --hz 60
+scripts/profile/input-delay/measure.py target/release/legaia-engine --out /tmp/delay --hz 144 --gpu-ms 4</code></div>
+  <p>The script presses a button on an imitated controller and reports the time until the frame that answers the press is on the display. The controller is made through <code>/dev/uinput</code>, and the script also counts what the game writes to its motors. A Vulkan layer takes the display&rsquo;s place: it shows one finished picture per refresh, in the order they were presented. The figures leave out the controller&rsquo;s radio link and its driver, the desktop&rsquo;s compositor and the screen&rsquo;s own delay. They compare two builds; they are not the delay a player sees.</p>
+  <p>A frame first waits for the display&rsquo;s next picture, then handles the window&rsquo;s events, reads the controllers, runs the ticks that are due, draws and presents. The wait is most of a frame under vertical sync, so a press made during it is still in time for the frame that follows. When the wait comes after the ticks, every press takes one refresh longer.</p>
+  <p>Two frames can be queued ahead of the display. <code>LEGAIA_DIAG_FRAME_LATENCY=1</code> allows one, and a press is then shown one refresh sooner. The processor and the graphics card then no longer work on two frames at the same time, so a frame misses its refresh when their times together are longer than one. Two is the default for that reason.</p>
 </section>
 
 <section class="doc-section" id="browser" data-doc="browser">

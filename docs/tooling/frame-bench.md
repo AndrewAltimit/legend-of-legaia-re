@@ -85,6 +85,46 @@ build the two binaries alternate run by run, so a busy box hits both alike. The 
 that a window needs (surface, pipelines, mesh upload, draw lists) are in the frame table's
 startup row.
 
+<a id="input-delay"></a>
+
+### Input delay
+
+```bash
+cargo build --release -p legaia-engine-shell
+scripts/profile/input-delay/measure.py target/release/legaia-engine --out /tmp/delay --hz 60
+scripts/profile/input-delay/measure.py target/release/legaia-engine --out /tmp/delay --hz 144 --gpu-ms 4
+```
+
+The script presses a button on an imitated controller and reports the time until the frame that
+answers the press is on the display. It needs write access to `/dev/uinput`, `gcc` with the Vulkan headers, `xvfb-run` and `LEGAIA_DISC_BIN`.
+
+- `pad.py` makes the controller through `/dev/uinput`. The game reads it as it reads any Linux
+  controller. The script also counts what the game writes to its motors.
+- `display_layer.c` is a Vulkan layer that takes the display's place, because Xvfb has no refresh.
+  It shows one finished picture per refresh, in the order they were presented. `--images` sets
+  how many pictures it gives out at least: drivers under Wayland often give out more than are asked for.
+  `--gpu-ms` adds work to the graphics card with every frame.
+- `LEGAIA_DIAG_INPUT_TIMES=1` makes the window print when it read a button and when a tick had it.
+
+The figures leave out the controller's radio link and its driver, the desktop's compositor and the
+screen's own delay. They compare two builds; they are not the delay a player sees.
+
+A frame takes these steps in this order:
+
+1. wait for the display's next picture (`Renderer::begin_frame`);
+2. handle the window's events, the keys among them;
+3. read the controllers;
+4. run the ticks that are due;
+5. draw and present.
+
+The wait is most of a frame under vertical sync, so a press made during it is still in time for
+the frame that follows. When the wait comes after the ticks, every press takes one refresh longer.
+
+Two frames can be queued ahead of the display. `LEGAIA_DIAG_FRAME_LATENCY=1` allows one, and a press is
+then shown one refresh sooner. The processor and the graphics card then no longer work on
+two frames at the same time, so a frame misses its refresh when their times together are longer than
+one. Two is the default for that reason.
+
 ## Browser
 
 ```bash

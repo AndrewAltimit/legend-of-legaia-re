@@ -541,6 +541,13 @@ impl PlayWindowApp {
         // The transition emitter was taken out of `self` for the render
         // borrow; put it back so its working set survives to the next frame.
         self.battle_intro = battle_intro;
+        // The next frame's picture is waited for here, so that the keys
+        // pressed meanwhile are handed over before that frame's redraw and it
+        // reads the controllers after the wait (`run_frame_ticks`).
+        if let Some(r) = self.win.renderer.as_ref() {
+            r.begin_frame();
+            legaia_engine_render::profile::mark("acquire");
+        }
         legaia_engine_render::profile::end_frame();
         self.win.request_redraw();
         if self.sweep_view.is_none()
