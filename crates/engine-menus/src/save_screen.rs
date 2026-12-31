@@ -115,6 +115,12 @@ pub struct SaveScreenFlow {
     /// Cursor over the previewed port's 5x3 block grid. Only meaningful
     /// while the session is past the pill row in card-ports mode.
     grid_cursor: u8,
+    /// The save number of the last confirmed Load or Save, the cell the block
+    /// cursor opens on. Retail's word is `_DAT_8007B7CC` in the executable's
+    /// own data, so it outlasts the card screen, the menu and the scene:
+    /// written on the "Yes" (`0x801DED2C`), read into the list position by
+    /// the init arm (`0x801DD910`) and every pill-row frame (`0x801DDF78`).
+    save_number: u8,
     /// The cell this frame's grid draws: retail hands the drawers the block
     /// cursor (`0x801DFD94`) ahead of the d-pad's step, so a
     /// move shows on the next frame.
@@ -301,6 +307,20 @@ impl SaveScreenFlow {
         self.pause_preroll = true;
     }
 
+    /// The save number the block cursor opens on: the last one a Load or a
+    /// Save was confirmed on.
+    pub fn save_number(&self) -> u8 {
+        self.save_number
+    }
+
+    /// Open the block cursor on `cell`: a host whose card screens each have
+    /// their own flow hands the number from one to the next.
+    pub fn seat_save_number(&mut self, cell: u8) {
+        self.save_number = cell.min(SLOT_GRID_CELLS - 1);
+        self.grid_cursor = self.save_number;
+        self.drawn_cursor = self.save_number;
+    }
+
     /// Cursor over the previewed port's 5x3 block grid (cell index, not a
     /// block number).
     pub fn grid_cursor(&self) -> u8 {
@@ -375,12 +395,13 @@ impl SaveScreenFlow {
         }
     }
 
-    /// Forget the cached read and park the cursor. Called on the way into a
+    /// Forget the cached read and park the cursor on the last save number
+    /// used. Called on the way into a
     /// fresh screen so a second visit does not draw the previous card.
     pub fn reset(&mut self) {
         self.closing = None;
-        self.grid_cursor = 0;
-        self.drawn_cursor = 0;
+        self.grid_cursor = self.save_number;
+        self.drawn_cursor = self.save_number;
         self.blocks = None;
         self.io = CardIoMachine::new();
         self.io_poll = 0;
@@ -619,8 +640,8 @@ impl SaveScreenFlow {
             .is_some_and(SaveScreenMachine::input_active);
         if session.backing_out() {
             // Sub-mode `0x14` steps two timers and reads no pad.
-            self.grid_cursor = 0;
-            self.drawn_cursor = 0;
+            self.grid_cursor = self.save_number;
+            self.drawn_cursor = self.save_number;
             return 0;
         }
         if !session.pills_read_pad() || session.confirm_sliding() {
@@ -652,18 +673,18 @@ impl SaveScreenFlow {
             SelectPhase::SlotPreview { .. } => {
                 self.grid_cursor = step_grid_cursor(self.grid_cursor, edge);
             }
-            // The grid is not up yet: park the cursor on the first cell so
-            // each card read starts at the top-left block, and (on the pill
+            // The grid is not up yet: park the cursor on the last save
+            // number used (`0x801DDF78..0x801DDFC0`), and (on the pill
             // row) drop the previous read - the player may be about to pick
             // the other port.
             SelectPhase::Browsing { .. } => {
-                self.grid_cursor = 0;
-                self.drawn_cursor = 0;
+                self.grid_cursor = self.save_number;
+                self.drawn_cursor = self.save_number;
                 self.blocks = None;
             }
             SelectPhase::NowChecking { .. } => {
-                self.grid_cursor = 0;
-                self.drawn_cursor = 0;
+                self.grid_cursor = self.save_number;
+                self.drawn_cursor = self.save_number;
                 // The card under check, once lifted, sets the block scan's
                 // length: retail's scan walks the card's Legaia saves.
                 if !mounted {
@@ -683,6 +704,7 @@ impl SaveScreenFlow {
         // `0x801DF91C`) - so the edge is narrowed to one Cross, which the
         // shared menu-cue rule turns into exactly that cue.
         if let SelectPhase::Committing { .. } = session.phase() {
+            self.save_number = self.grid_cursor;
             // The read's checksum verify (sub-mode `0x05`, `0x801DF880`):
             // a block whose stored sum disagrees routes to the damaged-data
             // box instead of "Load successful.".
@@ -2229,6 +2251,47 @@ mod tests {
         flow.before_tick(&mut s, 0);
         assert!(flow.blocks().is_empty(), "the card read went with the grid");
         assert_eq!(flow.grid_cursor(), 0);
+    }
+
+    /// The block cursor opens on the last save number a Yes was answered on,
+    /// on every later visit (`0x801DED2C` stores it, `0x801DDF78` reads it).
+    /// A cell only walked to is not remembered.
+    #[test]
+    fn the_grid_opens_on_the_last_save_number_used() {
+        let rack = card_rack(&[true, true]);
+        let mut flow = SaveScreenFlow::new();
+        flow.grid_cursor = 7;
+        let mut s = SaveSelectSession::for_rack(SaveSelectMode::Save, &rack);
+        flow.before_tick(&mut s, 0);
+        assert_eq!((flow.grid_cursor(), flow.save_number()), (0, 0));
+
+        let mut s = SaveSelectSession::for_rack(SaveSelectMode::Load, &rack);
+        s.tick(SelectInput {
+            cross: true,
+            ..Default::default()
+        });
+        let beat =
+            s.now_checking_frames() + 1 + crate::save_select::card_scan_frames(SLOT_GRID_CELLS);
+        run_beat(&mut flow, &mut s, beat);
+        flow.install_blocks(0, (0..15).map(|i| block(i, true)).collect());
+        flow.grid_cursor = 7;
+        // The question alone stores nothing.
+        let edge = flow.before_tick(&mut s, cross());
+        s.tick(SelectInput::from_pad_edge(edge));
+        assert_eq!(flow.save_number(), 0);
+        confirm_yes_and_run_out(&mut flow, &mut s);
+        assert_eq!(flow.save_number(), 7);
+        flow.reset();
+        assert_eq!(flow.grid_cursor(), 7);
+        let mut s = SaveSelectSession::for_rack(SaveSelectMode::Save, &rack);
+        flow.before_tick(&mut s, 0);
+        assert_eq!(flow.grid_cursor(), 7);
+
+        // Another screen's flow, handed the number.
+        let mut other = SaveScreenFlow::new();
+        other.seat_save_number(flow.save_number());
+        other.before_tick(&mut s, 0);
+        assert_eq!(other.grid_cursor(), 7);
     }
 }
 

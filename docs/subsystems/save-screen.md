@@ -736,13 +736,26 @@ stops. The port's timer is `SaveSelectSession::confirm_t`; a film of an
 overwrite refused with No matches on every frame *(disassembly + capture)*.
 
 Circle on the grid plays the opening movement in reverse (sub-mode `0x14`,
-`0x801DE030..0x801DE060`). The block cursor goes back to cell 0, the fade
+`0x801DE030..0x801DE060`). The block cursor goes back to the
+[last save number used](#the-last-save-number), the fade
 `0x801EF1A0` falls by the frame step `<< 8`, which moves the grid off to the
 right and the panel down over sixteen frames. From the frame it reaches zero,
 the slide timer `0x801EF194` falls the same way and brings the picked pill back
 to the row. No pad is read during the movement. The port's
 `SaveSelectSession::backing_out` steps the two timers, and a film of the Save
 grid in `conc` matches it on every frame *(disassembly + capture)*.
+
+#### The last save number
+
+The block cursor opens on the save number last loaded or saved. Answering Yes
+to the question stores the cell in `_DAT_8007B7CC` (`0x801DED2C`), for a Load
+and a Save alike. The init arm (`0x801DD910`) and the pill row's sub-mode `0x14`
+(`0x801DDF78`) derive the cursor's row and column from it. The word is part of
+the executable's data and starts at `0`, and nothing else on the disc writes it,
+so it lasts until the console is reset. A game continued from save No.3 opens its Save
+grid on No.3 *(disassembly + capture, on the four European discs)*. The port
+keeps the number in `SaveScreenFlow::save_number`, and both hosts pass it from
+the title's Continue to the pause menu's Save and back.
 
 The grid draws the block cursor before it applies the d-pad (`jal 0x801E06C0`
 at `0x801DFD94`), so a move is visible one frame after its press

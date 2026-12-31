@@ -78,6 +78,7 @@
   <ul class="bullets">
     <li>"Now checking" is shown for at least 270 frames (4.5 seconds) the first time the screen reads a card and for at least 120 frames after that, and it ends only once the card has answered.</li>
     <li>Backing out of the grid plays the opening movement in reverse. The grid and its panel slide off for sixteen frames, then the selected pill returns to the row. No button is read during the movement.</li>
+    <li>The grid opens on the save number last loaded or saved. Answering Yes stores the number in <code>_DAT_8007B7CC</code>, which starts at 0 and lasts until the console is reset. The port keeps it in <code>SaveScreenFlow::save_number</code>.</li>
     <li>Backing out of the pills leaves the screen black for 108 frames before the pause menu's list returns. Nothing is loading during this time. The routine runs the pause meant for a result message although there is no message to show. Pressing a button ends the pause early.</li>
     <li>A formatted card with nothing on it is read like any other card and can take the first save.</li>
     <li>A damaged save is refused only when the player tries to load it. The grid classifies a block by its file name, so a save with a wrong checksum still shows its cell and preview, and the load then ends with &ldquo;Damaged data.&rdquo;</li>

@@ -730,6 +730,11 @@ impl HeadlessPlayWindow {
         }
     }
 
+    /// The cell the pause menu's Load / Save grid stands its cursor on.
+    pub fn save_grid_cursor(&self) -> u8 {
+        self.app.save_flow.grid_cursor()
+    }
+
     /// Whether the window's pause menu owns the frame (the boot-UI arm).
     pub fn boot_ui_active(&self) -> bool {
         self.app.boot_ui.is_active()

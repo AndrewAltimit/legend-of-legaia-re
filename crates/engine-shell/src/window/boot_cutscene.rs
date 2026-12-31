@@ -580,7 +580,8 @@ impl PlayWindowApp {
                         // too, with no field gate in front.
                         self.refresh_cards();
                         self.boot_ui = BootUiState::Continue(
-                            legaia_engine_session::ContinueScreen::open(self.card_ports()),
+                            legaia_engine_session::ContinueScreen::open(self.card_ports())
+                                .at_save_number(self.save_flow.save_number()),
                         );
                         self.close_gate(GateRule::Seen);
                     }
@@ -642,6 +643,7 @@ impl PlayWindowApp {
                 let ports = [self.port1_card.as_ref(), self.card.as_ref()];
                 screen.carry_music(carry_music);
                 let step = screen.step(raw_pressed, pad_held, ports);
+                self.save_flow.seat_save_number(screen.flow().save_number());
                 // The Load's `LaunchFade` stores the live audio level each
                 // frame: the title theme swells, then fades out.
                 let level = screen.music_level();

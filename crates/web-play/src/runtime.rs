@@ -321,6 +321,10 @@ pub struct LegaiaRuntime {
     /// behind it at a dim
     /// ([`crate::boot_title::LegaiaRuntime::boot_title_backdrop_draws_json`]).
     pub(crate) boot_continue: Option<legaia_engine_session::ContinueScreen>,
+    /// The save number of the last confirmed Load or Save, which the next
+    /// card screen's block cursor opens on
+    /// ([`legaia_engine_menus::save_screen::SaveScreenFlow::save_number`]).
+    pub(crate) last_save_number: u8,
     /// How many attract hand-offs the title has finished unplayed this
     /// session. The countdown fires as it does natively and the movie plays
     /// through the page's FMV lane ([`crate::play_fmv`]); a page without that
@@ -660,6 +664,7 @@ impl LegaiaRuntime {
             play_menu: None,
             boot_front_end: None,
             boot_continue: None,
+            last_save_number: 0,
             boot_title_attract_skips: 0,
             title_atlas: None,
             boot_logos_atlas: None,
