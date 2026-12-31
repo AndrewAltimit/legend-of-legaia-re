@@ -67,6 +67,7 @@ impl Camera {
             .active_actor_pos(self.follow_slot as usize)
             .map(|(x, y, z)| [x, y, z]);
         self.zone.focus_held = Some([self.globals.0[6], self.globals.0[8]]);
+        self.knob_waits = true;
         world.drop_staged_camera_shot();
     }
 
@@ -76,18 +77,14 @@ impl Camera {
     ///
     /// [`World::tick`]: legaia_engine_core::world::World::tick
     pub fn tick<W: CameraWorld + ?Sized>(&mut self, world: &W) {
-        // A held shot keeps the distance preset out; it eases back in with the
-        // follow ease once it lets go ([`Self::knob_blend`]). A scene with no
-        // zone ease has nothing to ease it over.
-        let held = world.scripted_shot_holds_camera();
-        if !held && !zone_camera_scene(world) {
-            self.knob_blend = KNOB_BLEND_FULL;
-        }
+        let frames = world
+            .display_frames()
+            .saturating_sub(self.last_display_frame)
+            .min(u64::from(KNOB_EASE_FRAMES)) as u32;
         self.tick_globals(world);
-        if held {
-            self.lead_preset_out();
-        }
+        self.settle_knobs(world, frames);
         self.last_globals = self.globals;
+        self.glided = [0; AXIS_COUNT];
         match self.mode {
             CameraMode::Follow => {
                 if let Some((ax, ay, az)) = world.active_actor_pos(self.follow_slot as usize) {
@@ -160,6 +157,7 @@ impl Camera {
                 dt
             };
             let arrived = mv.tick(dt);
+            let from = self.globals.0;
             if dt > 0 {
                 self.zone.h_before_ease = None;
             }
@@ -179,6 +177,9 @@ impl Camera {
                         &mut self.zone.shake_seed,
                     ),
                 }
+            }
+            for (g, (now, from)) in self.glided.iter_mut().zip(self.globals.0.iter().zip(from)) {
+                *g += now - from;
             }
             if arrived {
                 self.mover = None;

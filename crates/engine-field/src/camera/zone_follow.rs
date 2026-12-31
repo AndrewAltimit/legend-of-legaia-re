@@ -211,7 +211,7 @@ impl Camera {
             && (zone.active || awaiting);
         let hold = !gated && (!zone.follow_enabled || story & CAMERA_HOLD_FLAG != 0);
         if hold {
-            self.knob_blend = KNOB_BLEND_FULL;
+            self.knob_waits = false;
             zone.prev_player = Some([x, y, z]);
             let g = &mut self.globals.0;
             g[6] = -x;
@@ -309,6 +309,7 @@ impl Camera {
             zone.ease_moved = false;
         } else if zone.snap_pending {
             snapped = true;
+            self.knob_waits = false;
             zone.h_before_ease = None;
             zone.ease_moved = false;
             let (p, yw, eye, h) = snap(&t);
@@ -327,6 +328,7 @@ impl Camera {
             self.present.cut = true;
         } else if (zone.ease_moved || forced) && passes > 0 || !zone.active {
             let code = block.ease_shift();
+            self.knob_waits = false;
             // How far a step landed past its target, for the draw
             // ([`present::PresentLag::over`]).
             let mut over = [0.0; AXIS_COUNT];
@@ -337,10 +339,6 @@ impl Camera {
             for _ in 0..passes.max(1) {
                 let from = *g;
                 zone.h_before_ease = Some(from[9]);
-                // The distance preset comes back on the ease's own law
-                // ([`Camera::knob_blend`]).
-                self.knob_blend =
-                    ease_step(self.knob_blend, KNOB_BLEND_FULL, code).min(KNOB_BLEND_FULL);
                 g[0] = i32::from(ease_step_i16(g[0] as i16, t.pitch, code));
                 g[1] = i32::from(ease_step_i16(g[1] as i16, t.yaw, code));
                 g[9] = i32::from(ease_step_i16(g[9] as i16, t.h, code));
@@ -350,6 +348,12 @@ impl Camera {
                 if mode5 {
                     g[6] = ease_step(g[6], focus_anchor[0], code);
                     g[8] = ease_step(g[8], focus_anchor[1], code);
+                }
+                // A shift of 0 copies the pose: a jump, not an ease.
+                if code != 0 {
+                    for k in 0..AXIS_COUNT {
+                        self.glided[k] += g[k] - from[k];
+                    }
                 }
                 past(0, from[0], g[0], i32::from(t.pitch));
                 past(1, from[1], g[1], i32::from(t.yaw));

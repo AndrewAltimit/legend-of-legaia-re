@@ -46,7 +46,7 @@ const BLACKBOARD_PARKED: [u8; 7] = [0x31, 0x32, 0x41, 0x42, 0x33, 0x34, 0x35];
 /// `(127, 127)`'s tile centre: the off-map hide box.
 const HIDE_BOX: (i16, i16) = (0x3FC0, 0x3FC0);
 /// The `P2[5]` measuring beat.
-const MEASURING_RECORD: usize = 5;
+pub(super) const MEASURING_RECORD: usize = 5;
 
 fn disc() -> Option<PathBuf> {
     std::env::var_os("LEGAIA_DISC_BIN").map(PathBuf::from)
@@ -54,7 +54,10 @@ fn disc() -> Option<PathBuf> {
 
 /// A New Game played to free roam in the Genesis Tree garden, and the save directory its
 /// window is open on.
-fn new_game(disc: &std::path::Path, tag: &str) -> (ScratchDir, HeadlessPlayWindow, PadLog) {
+pub(super) fn new_game(
+    disc: &std::path::Path,
+    tag: &str,
+) -> (ScratchDir, HeadlessPlayWindow, PadLog) {
     let save_dir = scratch_dir(&format!("rimelm-{tag}"));
     let mut w = HeadlessPlayWindow::open_boot_ui_in(disc, "town01", None, &save_dir)
         .expect("open the boot-UI window");
@@ -65,7 +68,7 @@ fn new_game(disc: &std::path::Path, tag: &str) -> (ScratchDir, HeadlessPlayWindo
 
 /// Mash Cross through whatever holds the pad until free roam is back, up to
 /// `frames` frames. `true` once it is.
-fn play_out(w: &mut HeadlessPlayWindow, log: &mut PadLog, frames: u32) -> bool {
+pub(super) fn play_out(w: &mut HeadlessPlayWindow, log: &mut PadLog, frames: u32) -> bool {
     let mut settled = 0;
     for f in 0..frames {
         if free_roam(w) {
@@ -85,7 +88,7 @@ fn play_out(w: &mut HeadlessPlayWindow, log: &mut PadLog, frames: u32) -> bool {
 
 /// Play the Genesis Tree beat (`P2[4]`): the player stepped onto its walk-on
 /// band below the garden gate, the beat played out.
-fn play_mei_beat(w: &mut HeadlessPlayWindow, log: &mut PadLog) {
+pub(super) fn play_mei_beat(w: &mut HeadlessPlayWindow, log: &mut PadLog) {
     w.session_mut().host.world.seat_player_at_tile(20, 28);
     log.frame(w, 0);
     w.session_mut().host.world.seat_player_at_tile(20, 26);
@@ -136,7 +139,7 @@ fn a_seat_into_the_village_latches_its_region_box() {
 
 /// Stand the player facing placement `slot`, close enough that the action
 /// button's probe answers with it.
-fn seat_facing(w: &mut HeadlessPlayWindow, slot: u8) -> bool {
+pub(super) fn seat_facing(w: &mut HeadlessPlayWindow, slot: u8) -> bool {
     let world = &mut w.session_mut().host.world;
     let Some(&(ax, az)) = world.npcs.positions.get(&slot) else {
         return false;
@@ -601,7 +604,7 @@ fn walk_toward(
 /// Walk into Vahn's front door from the street: the door must block and
 /// swing open on the touch (`P0[0]`'s `2C 07 / 2C 01 / 2B 03 / 31 00`), and
 /// the doorway's `P0[29]` must then carry the player inside.
-fn enter_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog, when: &str) {
+pub(super) fn enter_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog, when: &str) {
     seat_player(w, VAHN_DOOR_FRONT);
     log.frame(w, 0);
     let door = vahn_door(w);
@@ -655,7 +658,7 @@ fn enter_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog, when: &str) {
 /// Leave Vahn's house by its exit teleport: the walk-on record behind it
 /// (`P2[15]`) plays the door shut (`AB 00 07`) and makes it solid again
 /// (`B2 00 00`).
-fn leave_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog) {
+pub(super) fn leave_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog) {
     seat_player(w, VAHN_HOUSE_INSIDE);
     walk_toward(w, log, VAHN_HOUSE_EXIT, 300, |w| player_xz(w).0 < 83 * 128);
     assert!(

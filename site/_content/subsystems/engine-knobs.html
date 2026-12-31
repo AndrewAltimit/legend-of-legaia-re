@@ -537,7 +537,7 @@
     <summary><h4 id="knob-follow-knobs">Follow camera (drag orbit, drag tilt, wheel zoom)</h4><p class="knob-what">The player steers the follow camera</p><ul class="knob-facts"><li><b>Default</b> identity (the retail shot)</li><li><b>Key or flag</b> mouse; double-click resets</li><li><b>Under <code>--retail</code></b> unchanged</li></ul></summary>
     <div class="knob-body">
   <ul class="bullets">
-    <li><strong>Locked while a scripted shot holds the camera.</strong> This is a live timeline, or an op-<code>0x45</code> shot staged by a helper record or a talk, such as the ending vignettes or <code>town0c</code>'s Mei meeting Noa (<code>World::scripted_shot_holds_camera</code>). Gestures are ignored and the view reads all four knobs, the distance preset included, at identity, so the shot is framed as authored. <a href="engine-view-window.html#a-scripted-shot-keeps-the-follow-knobs-out">More below</a>.</li>
+    <li><strong>Locked while a scripted shot holds the camera.</strong> This is a live timeline, or an op-<code>0x45</code> shot staged by a helper record or a talk, such as the ending vignettes or <code>town0c</code>'s Mei meeting Noa (<code>World::scripted_shot_holds_camera</code>). Gestures are ignored and the view eases all four knobs, the distance preset included, to identity, so the shot is framed as authored. <a href="engine-view-window.html#a-scripted-shot-keeps-the-follow-knobs-out">More below</a>.</li>
     <li>Field only: the overworld walk camera ignores them.</li>
     <li>Orbit feeds the movement compass.</li>
     <li>Double-click resets all three.</li>

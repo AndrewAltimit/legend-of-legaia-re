@@ -509,6 +509,10 @@ impl CameraWorld for World {
         self.camera.state.params.clear();
     }
 
+    fn camera_draws_steps_late(&self) -> bool {
+        self.toggles.smooth_camera && self.clock.game_tick_live
+    }
+
     fn field_held_for_battle(&self) -> bool {
         self.field_scripts_held_for_battle()
     }

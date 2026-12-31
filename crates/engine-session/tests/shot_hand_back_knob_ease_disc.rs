@@ -1,16 +1,19 @@
 //! Disc-gated: when a talk's scripted shot lets the camera go, the enhanced
-//! distance preset comes back over the follow ease, not in one frame.
+//! distance preset comes back over a number of frames, unless the shot itself
+//! cuts back.
 //!
 //! While a record holds a shot the follow knobs stand down
 //! (`World::scripted_shot_holds_camera`). They used to return on the first
 //! free frame at full reach, so under `Far` the frame jumped by the preset's
 //! scaling the moment the talk ended. `Camera::knob_blend` brings them back
-//! one ease step per pass the follow ease runs.
+//! over `KNOB_EASE_FRAMES` display frames.
 //!
 //! The measure is the gap between the follow frame the camera draws and the
 //! one it would draw at the retail preset, frame by frame after the talk: it
-//! must open gradually. `koin4` P1[1] ends on a shot it never hands back;
-//! `ropeway` P1[45] hands its shot back with an APPLY.
+//! must open gradually. `koin4` P1[1] ends on a shot it never hands back.
+//! `ropeway` P1[45] hands its shot back with an APPLY of no frames, which is
+//! a cut on retail too: the preset returns inside that cut, on the one frame
+//! where retail's own eye travels further than the preset moves it.
 //!
 //! Skips and passes without `LEGAIA_DISC_BIN` / `extracted/`.
 
@@ -32,23 +35,27 @@ fn extracted_dir() -> Option<PathBuf> {
     None
 }
 
-/// The distance between the drawn follow eye and the retail-preset one.
-fn preset_gap(s: &NativeSession) -> Option<f32> {
+fn dist(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a.iter()
+        .zip(b.iter())
+        .map(|(a, b)| (a - b) * (a - b))
+        .sum::<f32>()
+        .sqrt()
+}
+
+/// The distance between the drawn follow eye and the retail-preset one, and
+/// the latter.
+fn preset_gap(s: &NativeSession) -> Option<(f32, [f32; 3])> {
     let far = field_follow_view(&s.camera, &s.host.world)?.eye();
     let mut retail = s.camera.clone();
     retail.distance = CameraDistance::Retail;
     let ret = field_follow_view(&retail, &s.host.world)?.eye();
-    Some(
-        far.iter()
-            .zip(ret.iter())
-            .map(|(a, b)| (a - b) * (a - b))
-            .sum::<f32>()
-            .sqrt(),
-    )
+    Some((dist(far, ret), ret))
 }
 
-/// `(largest one-frame growth of the gap, the gap the walk settles on)`.
-fn run(extracted: &std::path::Path, scene: &str, slot: u8) -> Option<(f32, f32)> {
+/// `(largest one-frame growth of the gap, how far retail's eye moved on that
+/// frame, the gap the walk settles on)`.
+fn run(extracted: &std::path::Path, scene: &str, slot: u8) -> Option<(f32, f32, f32)> {
     let cfg = BootConfig {
         scene: scene.into(),
         enable_audio: false,
@@ -71,14 +78,16 @@ fn run(extracted: &std::path::Path, scene: &str, slot: u8) -> Option<(f32, f32)>
     s.host.world.trigger_field_interact(0, slot);
     let mut talked = false;
     let mut staged = false;
-    let mut prev: Option<f32> = None;
-    let mut worst = 0.0f32;
+    let mut prev: Option<(f32, [f32; 3])> = None;
+    let mut worst = (0.0f32, 0.0f32);
     let mut measure = |s: &NativeSession, staged: bool| {
         if let Some(g) = preset_gap(s)
             && staged
         {
-            if let Some(p) = prev {
-                worst = worst.max(g - p);
+            if let Some(p) = prev
+                && g.0 - p.0 > worst.0
+            {
+                worst = (g.0 - p.0, dist(g.1, p.1));
             }
             prev = Some(g);
         }
@@ -107,7 +116,7 @@ fn run(extracted: &std::path::Path, scene: &str, slot: u8) -> Option<(f32, f32)>
         s.tick().ok()?;
         measure(&s, true);
     }
-    Some((worst, prev.unwrap_or(0.0)))
+    Some((worst.0, worst.1, prev.map_or(0.0, |p| p.0)))
 }
 
 #[test]
@@ -120,12 +129,14 @@ fn the_preset_eases_back_in_after_a_talk_shot() {
         eprintln!("[skip] extracted/ missing - run `legaia-extract` first");
         return;
     };
-    for (scene, slot) in [("koin4", 1u8), ("ropeway", 45)] {
-        let (worst, settled) = run(&extracted, scene, slot).expect("talk runs");
-        eprintln!("[hand-back] {scene} P1[{slot}] worst step {worst:.1}, settled gap {settled:.1}");
+    for (scene, slot, cuts) in [("koin4", 1u8, false), ("ropeway", 45, true)] {
+        let (worst, own, settled) = run(&extracted, scene, slot).expect("talk runs");
+        eprintln!(
+            "[hand-back] {scene} P1[{slot}] worst step {worst:.1} as retail's eye moves {own:.1}, settled gap {settled:.1}"
+        );
         assert!(settled > 1.0, "{scene}: the preset never came back");
         assert!(
-            worst < settled * 0.5,
+            worst < settled * 0.1 || (cuts && own > worst),
             "{scene}: the preset jumped back ({worst:.1} of {settled:.1} in one frame)"
         );
     }

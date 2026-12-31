@@ -17,6 +17,7 @@ mod battle_table_clip_page;
 mod battle_tutorial_page;
 mod battle_vram_channel;
 mod boot_logos_ladder;
+mod camera_settings_step_page;
 mod cast_pace_page;
 mod cell_first_object_page;
 mod commit_log_all_target_page;

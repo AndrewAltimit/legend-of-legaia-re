@@ -27,6 +27,7 @@
 
 use legaia_engine_camera::psx_camera::FieldCameraView;
 use legaia_engine_core::world::World;
+use legaia_engine_field::camera::preset_depth;
 use legaia_engine_field::camera::{CUTSCENE_WORLD_SCALE, Camera, DrawLead};
 use legaia_engine_field::camera_frame::{
     FIELD_CAM_DEPTH, FIELD_FOLLOW_YAW_UNITS, FIELD_H, FIELD_PITCH_UNITS, FOLLOW_PIVOT_LIFT,
@@ -149,31 +150,17 @@ pub fn field_follow_view_led(
     lead: DrawLead,
 ) -> Option<FieldCameraView> {
     // A player-holding record's op-`0x45` shot frames through this arm too
-    // (`World::scripted_shot_holds_camera`), and none of the four knobs
-    // reaches a scripted shot, but for the distance preset on its way out
-    // (`Camera::knob_blend`).
-    if world.scripted_shot_holds_camera() {
-        let preset = cam.blended_distance_scale();
-        return follow_view_with_knobs(cam, world, lead, preset, 0.0, 0.0, 1.0);
-    }
-    // Once the shot lets go the distance preset eases back in over the
-    // follow ease (`Camera::knob_blend`) rather than jumping the frame by
-    // its scaling on the release frame.
+    // (`World::scripted_shot_holds_camera`): the settings are as far out of
+    // it, or back from it, as `Camera::knob_blend` has them.
     follow_view_with_knobs(
         cam,
         world,
         lead,
         cam.blended_distance_scale(),
-        cam.manual_orbit,
-        cam.manual_tilt,
-        cam.manual_zoom,
+        cam.blended_orbit(),
+        cam.blended_tilt(),
+        cam.blended_zoom(),
     )
-}
-
-/// The distance preset over an eye-back depth: `Far` pulls the lens back and
-/// `Near` moves it in whatever the depth's sign.
-fn scaled_depth(depth: f32, scale: f32) -> f32 {
-    depth + depth.abs() * (scale - 1.0)
 }
 
 /// [`field_follow_view`] with the three user follow knobs passed explicitly
@@ -233,7 +220,7 @@ pub(crate) fn follow_view_with_knobs(
             [
                 (g[3] as f32 + d[3]) / s,
                 (g[4] as f32 + d[4]) / s,
-                scaled_depth((g[5] as f32 + d[5]) / s, depth_scale),
+                preset_depth((g[5] as f32 + d[5]) / s, depth_scale),
             ],
         )
     } else {
@@ -322,9 +309,27 @@ pub(crate) fn follow_view_with_knobs(
         },
         tr_eye,
     };
-    if manual_tilt == 0.0 && manual_zoom == 1.0 {
-        // Both knobs at identity: the retail pose, bit for bit.
-        return Some(retail);
+    Some(pivot_on_player(
+        retail,
+        knob_feet(cam, &retail).unwrap_or([wx, floor_y, wz]),
+        manual_tilt,
+        manual_zoom,
+    ))
+}
+
+/// The point the tilt and the zoom pivot on while it is not the player's own
+/// (`Camera::knob_pivot`).
+fn knob_feet(cam: &Camera, view: &FieldCameraView) -> Option<[f32; 3]> {
+    let off = cam.knob_pivot()?;
+    Some(std::array::from_fn(|k| view.focus[k] + off[k]))
+}
+
+/// `view` with the player's tilt and wheel zoom over it, about the character
+/// whose feet stand at `feet`.
+fn pivot_on_player(view: FieldCameraView, feet: [f32; 3], tilt: f32, zoom: f32) -> FieldCameraView {
+    if tilt == 0.0 && zoom == 1.0 {
+        // Both knobs at identity: the pose, bit for bit.
+        return view;
     }
     // Tilt and zoom pivot about the CHARACTER, not the retail focus. The
     // focus is retail's look target - a floor-level point that sits a tier
@@ -336,16 +341,39 @@ pub(crate) fn follow_view_with_knobs(
     // screen point - is kept and scaled by the zoom. At identity this
     // re-expression is the retail pose (`R (v - q) + (R (q - focus) + tr)`
     // = `R (v - focus) + tr`), which the early return above keeps exact.
-    let pivot = [wx, floor_y - FOLLOW_PIVOT_LIFT, wz];
-    let q = retail.eye_space(pivot);
-    Some(FieldCameraView {
+    let pivot = [feet[0], feet[1] - FOLLOW_PIVOT_LIFT, feet[2]];
+    let q = view.eye_space(pivot);
+    FieldCameraView {
         focus: pivot,
         // The scene's pitch plus the user's tilt, clamped so the lens stays
         // above the floor and short of top-down.
-        pitch: legaia_engine_field::camera::follow_knobs::composed_pitch(retail.pitch, manual_tilt),
-        tr_eye: q.map(|c| c * manual_zoom),
-        ..retail
-    })
+        pitch: legaia_engine_field::camera::follow_knobs::composed_pitch(view.pitch, tilt),
+        tr_eye: q.map(|c| c * zoom),
+        ..view
+    }
+}
+
+/// A timeline's shot with what is left of the player's orbit, tilt and zoom
+/// over it (`Camera::knob_blend`), as the follow view carries them. The
+/// overworld takes none of the three.
+fn shot_with_knobs(cam: &Camera, world: &World, shot: FieldCameraView) -> FieldCameraView {
+    let (orbit, tilt, zoom) = (cam.blended_orbit(), cam.blended_tilt(), cam.blended_zoom());
+    if world.mode != SceneMode::Field || (orbit == 0.0 && tilt == 0.0 && zoom == 1.0) {
+        return shot;
+    }
+    let turned = FieldCameraView {
+        yaw: shot.yaw - orbit,
+        ..shot
+    };
+    let feet = knob_feet(cam, &turned).or_else(|| {
+        let (x, z) = lead_actor_xz(world)?;
+        let floor = world.sample_field_floor_height(x as i32, z as i32) as f32;
+        Some([x, floor, z])
+    });
+    match feet {
+        Some(feet) => pivot_on_player(turned, feet, tilt, zoom),
+        None => turned,
+    }
 }
 
 /// An expansion-pack cutscene's shot
@@ -531,7 +559,7 @@ pub fn resolve_field_camera_led(
     lead: DrawLead,
 ) -> FieldCameraFrame {
     if let Some(v) = cutscene {
-        return FieldCameraFrame::Cutscene(v);
+        return FieldCameraFrame::Cutscene(shot_with_knobs(cam, world, v));
     }
     // The dance floor frames through the pose its overlay entry staged, not
     // the follow camera over the walked-in scene's player.
@@ -574,11 +602,7 @@ pub fn resolve_field_camera_led(
         // section-3 records compose for the player's tile, eased per region.
         // The user's follow knobs stay out of it (see
         // `follow_view_with_knobs`).
-        let depth_scale = if world.scripted_shot_holds_camera() {
-            1.0
-        } else {
-            cam.blended_distance_scale()
-        };
+        let depth_scale = cam.blended_distance_scale();
         if cam.zone.active
             && let Some(v) = follow_view_with_knobs(cam, world, lead, depth_scale, 0.0, 0.0, 1.0)
         {
@@ -598,10 +622,10 @@ pub fn resolve_field_camera_led(
                 ]
             })
             .unwrap_or([scene_center_xz[0], 0.0, scene_center_xz[1]]);
-        return FieldCameraFrame::WorldMapWalk {
-            view: world_map_walk_view(az, zoom),
-            player,
-        };
+        // Before the zone camera has composed, the same settings all the same.
+        let mut view = world_map_walk_view(az, zoom);
+        view.tr_eye[2] = preset_depth(view.tr_eye[2], depth_scale);
+        return FieldCameraFrame::WorldMapWalk { view, player };
     }
     match field_follow_view_led(cam, world, lead) {
         Some(v) => FieldCameraFrame::Follow(v),
@@ -650,9 +674,9 @@ mod tests {
         cam.globals.0[5] = -7040;
         let v = field_follow_view(&cam, &w).expect("player actor");
         assert_eq!(v.tr_eye[2], -7040.0 / CUTSCENE_WORLD_SCALE);
-        assert!(scaled_depth(-100.0, 1.5) > -100.0);
-        assert_eq!(scaled_depth(-100.0, 1.0), -100.0);
-        assert_eq!(scaled_depth(100.0, 1.5), 150.0);
+        assert!(preset_depth(-100.0, 1.5) > -100.0);
+        assert_eq!(preset_depth(-100.0, 1.0), -100.0);
+        assert_eq!(preset_depth(100.0, 1.5), 150.0);
     }
 
     /// While the zone camera drives the frame the whole composed eye trio
@@ -814,12 +838,22 @@ mod tests {
         w.field_vm.helper_contexts.push(helper);
         assert!(w.scripted_shot_holds_camera());
         assert!(!cam.follow_knobs_live(&w));
-        // The preset eases out of a shot that goes on from the follow pose
-        // (`Camera::knob_blend`), alone of the four; the shot itself reads
-        // none.
+        // All four ease out of a shot that goes on from the follow pose
+        // (`Camera::knob_blend`), the same through either arm; the shot
+        // itself reads none.
+        assert_eq!(field_follow_view(&cam, &w).unwrap(), free);
+        cam.knob_blend = legaia_engine_field::camera::KNOB_BLEND_FULL / 2;
         let leading = field_follow_view(&cam, &w).unwrap();
-        assert_eq!(leading.yaw, retail.yaw);
-        assert!(leading.tr_eye[2] > retail.tr_eye[2]);
+        assert!(leading.yaw < retail.yaw && leading.yaw > free.yaw);
+        let mut plain = cam.clone();
+        plain.manual_orbit = 0.0;
+        plain.manual_zoom = 1.0;
+        w.mode = SceneMode::Field;
+        let shot = field_follow_view(&plain, &w).unwrap();
+        assert_eq!(
+            resolve_field_camera(&w, &cam, Some(shot), [0.0; 2]),
+            FieldCameraFrame::Cutscene(leading)
+        );
         cam.knob_blend = 0;
         assert_eq!(field_follow_view(&cam, &w).unwrap(), retail);
         assert!(crate::field_view_window::retail_framing(&w, &cam));

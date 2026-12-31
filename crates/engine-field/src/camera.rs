@@ -26,6 +26,7 @@ use legaia_engine_motion_vm::motion_vm::{MotionState, MotionTarget, StepResult, 
 use legaia_engine_camera::retail_cam::RetailCamGlobals;
 
 mod event_routing;
+mod knob_blend;
 mod manual_knobs;
 mod present;
 mod preset_room;
@@ -36,6 +37,7 @@ mod world_seam;
 mod zone_arrival;
 mod zone_follow;
 
+pub use knob_blend::{KNOB_EASE_FRAMES, preset_depth};
 pub use present::{CUT_ANGLE, CUT_EYE, CUT_FOCUS, CUT_H, PresentMark};
 pub use state::*;
 pub use world_seam::*;

@@ -97,8 +97,8 @@ const TALKS: &[(&str, u8)] = &[
 /// follow camera stayed frozen on the last of them after the talk.
 const UNAPPLIED: &[(&str, u8)] = &[("bubu1", 22), ("koin4", 1)];
 
-/// The most frames a talk may show the preset easing out, over its shots.
-const LEAD_OUT_MAX: u32 = 40;
+/// The most frames a talk may show the preset easing out of its first shot.
+const LEAD_OUT_MAX: u32 = legaia_engine_field::camera::KNOB_EASE_FRAMES;
 
 #[derive(Debug, Default)]
 struct Outcome {

@@ -13,6 +13,7 @@ mod battle_depth_replay;
 mod battle_spell_plate_disc;
 mod boss_approach_disc;
 mod boss_rush_disc;
+mod camera_settings_step_disc;
 mod casino_floor_softlock;
 mod cast_pace_native;
 mod chapter1_boss_spine_oracle;

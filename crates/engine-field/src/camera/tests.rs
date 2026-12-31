@@ -223,19 +223,6 @@ fn the_distance_preset_blends_from_identity_and_retail_never_moves() {
     );
 }
 
-#[test]
-fn the_blend_walks_on_the_follow_ease_law() {
-    let code = 3;
-    let mut b = 0;
-    let mut steps = 0;
-    while b < KNOB_BLEND_FULL {
-        b = crate::camera_zone::ease_step(b, KNOB_BLEND_FULL, code).min(KNOB_BLEND_FULL);
-        steps += 1;
-        assert!(steps < 200, "the blend never arrives");
-    }
-    assert!(steps > 8, "the blend arrived in {steps} passes, a pop");
-}
-
 /// A camera with a linear glide in flight, `t` frames into `d`, its globals
 /// at the pose the mover stored.
 fn gliding_camera(t: i32, d: u16) -> Camera {
@@ -368,26 +355,103 @@ fn seat_shake_lands_only_a_scripted_resting_shot() {
     assert_eq!(c.zone.shake_offset, [1, -7]);
 }
 
-/// A shot that goes on from the follow pose walks the distance preset out
-/// over some frames; one that cuts drops it at once.
-#[test]
-fn a_shot_from_the_follow_pose_eases_the_preset_out_and_a_cut_drops_it() {
-    let mut c = Camera::new();
-    c.last_globals = c.globals;
-    let (mut last, mut frames) = (c.knob_blend, 0);
-    while c.knob_blend > 0 {
-        c.globals.0[6] += 8;
-        c.lead_preset_out();
-        assert!(c.knob_blend < last && last - c.knob_blend <= KNOB_BLEND_FULL / 8);
+/// Frames the settings take one way, over a camera drawn at `share`: no frame
+/// changes the drawn size by more than a few hundredths.
+fn frames_of_the_way(c: &mut Camera, out: bool, mut each: impl FnMut(&mut Camera)) -> u32 {
+    let end = if out { 0 } else { KNOB_BLEND_FULL };
+    let mut frames = 0;
+    while c.knob_blend != end {
+        let was = c.blended_distance_scale();
         c.last_globals = c.globals;
-        (last, frames) = (c.knob_blend, frames + 1);
+        c.glided = [0; AXIS_COUNT];
+        each(c);
+        c.step_knobs(out, 1, 0);
+        let step = (c.blended_distance_scale() / was).ln().abs();
+        assert!(step < 0.03, "frame {frames}: the size steps by {step}");
+        frames += 1;
+        assert!(frames < 200, "the settings never arrive");
     }
-    assert!((16..60).contains(&frames), "{frames} frames");
+    frames
+}
+
+/// A shot that goes on from the follow pose walks the settings out over some
+/// frames, and they come back over as many; a jump of the shot takes them
+/// along, and a glide of any speed is no jump.
+#[test]
+fn the_settings_leave_and_return_over_frames_and_land_on_a_cut() {
+    let far = || Camera {
+        distance: CameraDistance::Far,
+        ..Camera::new()
+    };
+    let mut c = far();
+    let walk = |c: &mut Camera| c.globals.0[6] += 8;
+    assert_eq!(frames_of_the_way(&mut c, true, walk), KNOB_EASE_FRAMES);
+    assert_eq!(c.blended_distance_scale(), 1.0);
+    assert_eq!(frames_of_the_way(&mut c, false, walk), KNOB_EASE_FRAMES);
+    assert_eq!(c.blended_distance_scale(), CameraDistance::Far.scale());
+
     for (axis, by) in [(1, 0x200), (5, 0x2000), (6, 0x400), (9, 0x100)] {
-        let mut c = Camera::new();
+        for out in [true, false] {
+            let mut c = far();
+            if !out {
+                c.knob_frames = 0;
+            }
+            c.last_globals = c.globals;
+            c.globals.0[axis] += by;
+            c.step_knobs(out, 1, 0);
+            let end = if out { 0 } else { KNOB_BLEND_FULL };
+            assert_eq!(c.knob_blend, end, "axis {axis}");
+        }
+        let mut c = far();
         c.last_globals = c.globals;
         c.globals.0[axis] += by;
-        c.lead_preset_out();
-        assert_eq!(c.knob_blend, 0, "axis {axis}");
+        c.glided[axis] = by;
+        c.step_knobs(true, 1, 0);
+        assert!(c.knob_blend > KNOB_BLEND_FULL * 9 / 10, "axis {axis}");
     }
+}
+
+/// A jump the smooth camera draws over some frames takes the settings along
+/// over the same ones.
+#[test]
+fn the_settings_land_as_the_jump_is_drawn() {
+    let mut c = Camera::new();
+    c.distance = CameraDistance::Far;
+    c.last_globals = c.globals;
+    c.globals.0[5] += 0x2000;
+    let mut seen = Vec::new();
+    for _ in 0..4 {
+        c.step_knobs(true, 1, 2);
+        c.last_globals = c.globals;
+        seen.push(c.knob_blend);
+    }
+    assert_eq!(seen, [KNOB_BLEND_FULL, KNOB_BLEND_FULL / 2, 0, 0]);
+}
+
+/// A scene's first frame lands the settings where it wants them.
+#[test]
+fn the_settings_land_on_a_scenes_first_frame() {
+    let mut c = Camera::new();
+    c.distance = CameraDistance::Far;
+    c.reset_globals_for_scene_entry();
+    c.last_globals = c.globals;
+    c.step_knobs(true, 1, 0);
+    assert_eq!(c.knob_blend, 0);
+}
+
+/// The orbit takes the short way round, the wheel zoom its own ratio.
+#[test]
+fn the_orbit_and_the_zoom_leave_with_the_preset() {
+    let mut c = Camera::new();
+    c.manual_orbit = 6.0;
+    c.manual_tilt = 0.4;
+    c.manual_zoom = 1.5;
+    assert_eq!(c.blended_orbit(), 6.0);
+    c.knob_blend = KNOB_BLEND_FULL / 2;
+    assert!((c.blended_orbit() - (6.0 - std::f32::consts::TAU) / 2.0).abs() < 1e-5);
+    assert!((c.blended_tilt() - 0.2).abs() < 1e-6);
+    assert!((c.blended_zoom() - 1.5f32.sqrt()).abs() < 1e-5);
+    c.knob_blend = 0;
+    assert_eq!((c.blended_orbit(), c.blended_tilt()), (0.0, 0.0));
+    assert_eq!(c.blended_zoom(), 1.0);
 }

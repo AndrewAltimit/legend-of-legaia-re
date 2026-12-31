@@ -132,6 +132,11 @@ pub trait CameraWorld {
     fn camera_frame_step(&self) -> u8 {
         1
     }
+    /// Whether the draw shows a stepped move of the camera over the vsyncs
+    /// after it (`WorldToggles::smooth_camera`).
+    fn camera_draws_steps_late(&self) -> bool {
+        false
+    }
     /// Whether a cutscene timeline owns the frame.
     fn cutscene_timeline_active(&self) -> bool;
     /// Whether a cutscene timeline that has run a slice owns the camera: a

@@ -43,14 +43,21 @@ pub(crate) fn mask(b: PadButton) -> u16 {
     b.mask()
 }
 
-/// The pads a leg pressed, one word per display frame (one sim tick each).
+/// The pads a leg pressed, one word per display frame (one sim tick each), and
+/// what looks at the window after each of them.
 #[derive(Default)]
-pub(crate) struct PadLog(pub(crate) Vec<u16>);
+pub(crate) struct PadLog(pub(crate) Vec<u16>, pub(crate) Option<Watch>);
+
+/// A look at the window after a frame.
+pub(crate) type Watch = Box<dyn FnMut(&mut HeadlessPlayWindow)>;
 
 impl PadLog {
     pub(crate) fn frame(&mut self, w: &mut HeadlessPlayWindow, pad: u16) {
         self.0.push(pad);
         w.display_frame(pad, 1);
+        if let Some(watch) = self.1.as_mut() {
+            watch(w);
+        }
     }
 
     /// The `--pad-script` spelling: `TICK:BUTTON` per pressed button per
