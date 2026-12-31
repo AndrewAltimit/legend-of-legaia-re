@@ -276,8 +276,13 @@ def axis(code, lo=-32768, hi=32767, flat=0):
 # sends (canonical names: the `uinput` command knows BTN_SOUTH, not BTN_A).
 # The codes follow the device's key layout file on the emulator (or
 # Generic.kl): pressing "south" sends what that controller's south button
-# sends. The Xbox layout file reads 0x132 as BUTTON_X and 0x134 as L1. The Retroid entry is the research's hypothesis of its default mode
+# sends. The layout file of the Xbox pad 02e0 reads 0x132 as BUTTON_X and 0x134
+# as L1. The Retroid entry is the research's hypothesis of its default mode
 # (the east button sends BUTTON_A), not a capture of the device.
+# "glyphs" is the button set the app shows for the pad: its maker's only when
+# the ids are the pad's own (crates/engine-system/src/pad_identity.rs). Other
+# makers' pads borrow 045e:02e0, so it gets the game's own set; the Series X|S
+# pad's 045e:0b13 is Xbox.
 PADS = {
     "retroid": {
         "spec": {"name": "Retroid Pocket Controller", "vid": 0x2022, "pid": 0x3001, "bus": "usb"},
@@ -291,6 +296,13 @@ PADS = {
         "buttons": {"south": "BTN_SOUTH", "east": "BTN_EAST", "west": "BTN_C", "north": "BTN_NORTH",
                     "l1": "BTN_WEST", "r1": "BTN_Z", "select": "BTN_TL", "start": "BTN_TR"},
         "triggers": ("ABS_Z", "ABS_RZ"),
+        "glyphs": "Retail",
+    },
+    "xbox-series": {
+        "spec": {"name": "Xbox Wireless Controller", "vid": 0x045E, "pid": 0x0B13, "bus": "bluetooth"},
+        "buttons": {"south": "BTN_SOUTH", "east": "BTN_EAST", "west": "BTN_NORTH", "north": "BTN_WEST",
+                    "l1": "BTN_TL", "r1": "BTN_TR", "select": "BTN_SELECT", "start": "BTN_START"},
+        "triggers": ("ABS_BRAKE", "ABS_GAS"),
         "glyphs": "Xbox",
     },
     "dualsense": {
@@ -535,13 +547,13 @@ class Run:
         pad.close()
         log.state("launcher", touch="true")
 
-        for kind in ("xbox", "dualsense"):
+        for kind in ("xbox", "xbox-series", "dualsense"):
             p = Pad(d, kind)
             log.state("launcher", touch="false")
             # Select names the pad and does nothing on this screen.
             p.tap("select")
             st = log.state("launcher", pad_last=f"Some({PADS[kind]['glyphs']})")
-            self.check(f"{kind}: detected, named by its labels", True, st["pad_last"])
+            self.check(f"{kind}: detected, shown with the right buttons", True, st["pad_last"])
             p.trigger("r", 255)
             time.sleep(0.4)
             p.trigger("r", 0)

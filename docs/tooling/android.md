@@ -60,8 +60,9 @@ python3 scripts/android/e2e.py --serial 127.0.0.1:6520 --apk app.apk [--tier dis
 Controllers are virtual kernel devices made with Android's `uinput`
 command, so they go through the system's input stack and the app's own
 detection; the harness builds a Retroid-like pad (vendor `0x2022`, Nintendo
-arrangement), an Xbox pad, a DualSense, a keyboard-like button device, a
-fingerprint reader and a multi-touch screen. What it checks comes from
+arrangement), two Xbox pads (one with an id that other makers' pads borrow,
+which shows the PlayStation's buttons), a DualSense, a keyboard-like button
+device, a fingerprint reader and a multi-touch screen. What it checks comes from
 screenshots and from the `state:` lines the app writes to logcat while the
 `debug.legaia.state` property is `1` (focus, panel, touch visibility, the
 last controller, the play window's screen, scene, frame count and rate, the
