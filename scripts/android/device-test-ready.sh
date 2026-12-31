@@ -32,7 +32,7 @@ build="$(sed -n 's/^BUILD_ID=//p' "$HERE/cuttlefish/cuttlefish.sh")"
 
 if ((${#missing[@]})); then
     printf '%s' "${missing[0]}"
-    printf '; %s' "${missing[@]:1}"
+    ((${#missing[@]} == 1)) || printf '; %s' "${missing[@]:1}"
     echo
     exit 1
 fi
