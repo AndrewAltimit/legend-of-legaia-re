@@ -417,7 +417,7 @@ pub fn begin_field_render(
                 glam::Mat4::from_translation(at.into()) * turn
             };
             let draws = (terrain.iter().enumerate()).map(|(i, d)| (i, d.res_tmd, model(d)));
-            let placed = placements.iter().map(|d| (d.res_tmd, model(d)));
+            let placed = (placements.iter().enumerate()).map(|(i, d)| (i, d.res_tmd, model(d)));
             legaia_engine_scene::ground_sheet::GroundSheets::build(draws, placed, res, hf)
         })
         .unwrap_or_default();

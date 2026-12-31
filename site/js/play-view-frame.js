@@ -1272,9 +1272,9 @@
     }
 
     /* A view wider than 4:3 runs open ground on past the sheet the map ends
-     * it with (`field_ground_sheet_copies`, engine-scene ground_sheet, the
-     * native window's terrain pass): copies of the sheet behind everything
-     * else on the frame. PSX mode keeps the authored map alone.
+     * it with, and the water that sheet ends at past the water's own edges
+     * (`field_ground_sheet_copies`, engine-scene ground_sheet, the native
+     * window's field passes): copies behind everything else on the frame. PSX mode keeps the authored map alone.
      * Guarded against a cached WASM. */
     _pushGroundSheets(rt, draws, vp) {
       if (!vp || this.psxRender || typeof rt.field_ground_sheet_copies !== 'function') return draws;
@@ -1282,7 +1282,9 @@
       if (!copies.length) return draws;
       const r = this.renderer, out = [];
       for (let k = 0; k + 9 <= copies.length; k += 9) {
-        const d = this.staticDraws.find((t) => t.terrainIdx === copies[k]);
+        const n = copies[k];
+        const d = this.staticDraws.find((t) => (n < 0 ? t.placeIdx === -1 - n : t.terrainIdx === n));
+        if (n < 0 && d && (d.winHidden || d.parkHidden)) continue;
         const mesh = d && r.sceneMeshes.get(d.meshId);
         if (!mesh) continue;
         const model = Float32Array.from(r._placementModel(d, mesh));

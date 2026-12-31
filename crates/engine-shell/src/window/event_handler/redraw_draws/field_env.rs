@@ -711,6 +711,48 @@ impl<'m> DrawCtx<'_, 'm> {
                     cue,
                 });
             }
+            // The water the open ground ends at runs on too, blended behind the
+            // frame (`GroundSheets::water_copies`). A copy is in shot on its own
+            // account, so the culls of the draw it repeats do not decide it.
+            if widened {
+                let g = &app.session.camera.globals.0;
+                let focus = [-g[6] as f32, -g[8] as f32];
+                for copy in app.field_ground_sheets.water_copies(focus, &cam) {
+                    let di = copy.draw;
+                    let (mesh_idx, model) = &app.field_placement_draws[di];
+                    let record = legaia_engine_scene::field_env::placed_object_key_of(
+                        app.field_placement_records.get(di).copied().flatten(),
+                        app.field_placement_cell_keys
+                            .get(di)
+                            .map_or((0, 0), |k| k.cell),
+                    );
+                    let live = legaia_engine_world_views::scene_staging::placed_draw_live(
+                        app.field_placement_window_keys
+                            .get(di)
+                            .and_then(Option::as_ref),
+                        static_window,
+                    );
+                    let mesh = (store.field_morph_live.get(mesh_idx))
+                        .or_else(|| store.meshes.get(*mesh_idx));
+                    let Some(mesh) = mesh.filter(|_| live && !parked(record)) else {
+                        continue;
+                    };
+                    if copy.reflected() {
+                        nclip_marks.push((
+                            draws.len(),
+                            legaia_render_kernels::sky_fill::reflected_nclip(frame_nclip),
+                        ));
+                    }
+                    draws.push(SceneDraw {
+                        mesh,
+                        mvp: legaia_engine_render::pin_to_far_bucket_layer(
+                            cam * copy.turn() * object_moved(model, record),
+                            0,
+                        ),
+                        cue: object_cue(record),
+                    });
+                }
+            }
             // Posed props (house doors, cupboards, the windmill):
             // the ones resting on frame 0 replay their baked rest
             // mesh; the ones whose clip is running were re-posed

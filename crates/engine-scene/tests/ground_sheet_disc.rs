@@ -78,7 +78,7 @@ fn only_open_ground_past_the_map_is_repeated() {
         let build = |hf| {
             GroundSheets::build(
                 (draws.iter().enumerate()).map(|(i, d)| (i, d.res_tmd, model(d))),
-                placed.iter().map(|d| (d.res_tmd, model(d))),
+                (placed.iter().enumerate()).map(|(i, d)| (i, d.res_tmd, model(d))),
                 &res,
                 hf,
             )
@@ -107,6 +107,23 @@ fn only_open_ground_past_the_map_is_repeated() {
             assert!(copies.iter().any(|c| (sea(c) - 1535.0).abs() < 1.0));
             assert!(copies.iter().all(|c| sea(c) > 1534.0), "{copies:?}");
             assert_eq!(over([12480.0, 6976.0]), 0, "a room keeps its surround");
+            // The sea is four sheets, x 704..6336, z -767..1535.
+            let sea = sheets.water_copies(beach, &clip_over(beach));
+            let mut tiles: Vec<usize> = sea.iter().map(|c| c.draw).collect();
+            tiles.sort_unstable();
+            tiles.dedup();
+            assert_eq!(tiles.len(), 4, "{sea:?}");
+            let own = |c: &&legaia_engine_scene::ground_sheet::SheetCopy| {
+                let at = |x, z| c.turn().transform_point3(glam::Vec3::new(x, 0.0, z));
+                let mid = at(3520.0, 384.0);
+                (704.0..6336.0).contains(&mid.x) && (-767.0..1535.0).contains(&mid.z)
+            };
+            assert_eq!(sea.iter().filter(own).count(), 0, "never over itself");
+            assert!(
+                sheets
+                    .water_copies([12480.0, 6976.0], &clip_over([12480.0, 6976.0]))
+                    .is_empty()
+            );
         }
         // Every other piece of floor on the map is a room or a far screen, and
         // no camera over any of its cells may draw a copy: an occlusion fade

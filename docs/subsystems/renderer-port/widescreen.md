@@ -365,6 +365,12 @@ it borders:
 - They end at water. A flat translucent sheet past one end of the ground (Rim
   Elm's sea) blends over whatever is behind it, and grass there turned the sea
   green. The last copy is stretched to the water's edge and slopes down to it.
+- The water runs on as well (`GroundSheets::water_copies`). Rim Elm's sea is four
+  translucent sheets, `5632 x 2302` units together, and the shot of the town from the air
+  sees past their right end. The whole of it is repeated along the coast and out to sea,
+  blended as the authored sheets are and in the same far layer. A copy meets the
+  authored water edge to edge and never lies over it. Water counts when its sheets lie
+  at one height, fill one rectangle and end a repeated sheet's ground.
 - Only the sheets beside the ground under the camera's focus, or within eight
   cells of it, are repeated. A room elsewhere on the same map keeps its black
   surround.

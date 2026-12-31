@@ -207,6 +207,9 @@ export const SCENES = {
   /* Under Rim Elm's east wall, where the map's last sheet of grass ends inside a widened view:
    * under `--mode wide169,wide219` the grass runs on (`engine-scene::ground_sheet`). */
   town_wall: { scene: 'town01', ticks: 120, every: 10, seat: [40 * 128 + 0x40, 40 * 128 + 0x40] },
+  /* The opening's shot of Rim Elm from the air: under `--mode wide169,wide219` the sea runs on past
+   * its last sheet in the lower right corner (`GroundSheets::water_copies`). */
+  town_sea: { scene: 'town01', record: [2, 3], ticks: 900, every: 60 },
   /* `korb3`'s gate panels with both gates open (flags 0x41B / 0x41C): their spawn pass re-stages
    * them (`4C 50 38` / `37`) and binds no clip, so both hosts draw the swapped model unposed. */
   korb3_panels: { scene: 'korb3', flags: [0x41B, 0x41C], seat: [4736, 3072], ticks: 120, every: 10 },

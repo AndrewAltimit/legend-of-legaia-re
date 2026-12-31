@@ -16,12 +16,13 @@ impl LegaiaRuntime {
             .unwrap_or_default()
     }
 
-    /// The copies of the map's open-ground sheets that a view wider than 4:3
-    /// draws behind the frame (`legaia_engine_scene::ground_sheet`, which the
-    /// native window's terrain pass draws too): `[terrain index, nclip,
+    /// The copies of the map's open-ground sheets, and of the water they end
+    /// at, that a view wider than 4:3 draws behind the frame (`legaia_engine_scene::ground_sheet`, which the
+    /// native window's field passes draw too): `[draw, nclip,
     /// scale x, scale z, x, z, tilt x, tilt z, rise]` a copy, its mirroring, then
     /// its move from the authored draw and what its height gains
-    /// (`SheetCopy::tilt`, Y-down). `vp` is the page's view
+    /// (`SheetCopy::tilt`, Y-down). A `draw` of zero or more is a terrain index;
+    /// `-1 - n` is placed draw `n`, a water's. `vp` is the page's view
     /// matrix, whose world is Y-up. Empty at 4:3 and off the field.
     pub fn field_ground_sheet_copies(&self, vp: &[f32]) -> Vec<f32> {
         let (Some(f), Some(s), Ok(vp)) = (
@@ -38,13 +39,13 @@ impl LegaiaRuntime {
         }
         let flip = glam::Mat4::from_scale(glam::Vec3::new(1.0, -1.0, 1.0));
         let g = &s.camera.globals.0;
-        f.ground_sheets
-            .copies(
-                [-g[6] as f32, -g[8] as f32],
-                &(glam::Mat4::from_cols_array(vp) * flip),
-            )
-            .into_iter()
-            .flat_map(|c| {
+        let focus = [-g[6] as f32, -g[8] as f32];
+        let clip = glam::Mat4::from_cols_array(vp) * flip;
+        let ground = f.ground_sheets.copies(focus, &clip);
+        let water = f.ground_sheets.water_copies(focus, &clip);
+        (ground.into_iter().map(|c| (c.draw as f32, c)))
+            .chain(water.into_iter().map(|c| (-1.0 - c.draw as f32, c)))
+            .flat_map(|(draw, c)| {
                 let word = self.play_render_nclip_mode();
                 let nclip = if c.reflected() {
                     legaia_render_kernels::sky_fill::reflected_nclip(word)
@@ -53,7 +54,7 @@ impl LegaiaRuntime {
                 };
                 let ([sx, sz], [x, z]) = (c.scale, c.offset);
                 let [tx, tz, up] = c.tilt;
-                [c.draw as f32, nclip as f32, sx, sz, x, z, tx, tz, up]
+                [draw, nclip as f32, sx, sz, x, z, tx, tz, up]
             })
             .collect()
     }
