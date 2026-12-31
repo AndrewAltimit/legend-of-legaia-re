@@ -287,6 +287,19 @@ if (!disc || !fs.existsSync(disc) || !playBundle(site)) {
         least = got.texels;
       }
     }
+    /* Temporal AA alone draws the depth it takes the motion from, and with nothing moving it needs none. */
+    const drew = await page.evaluate(() => {
+      document.getElementById('play-ssao').click();
+      const v = window.__playView, r = v.renderer, still = [], moves = [];
+      for (let i = 0; i < 40; i++) {
+        if (i === 20) window.__playRuntime.play_camera_cycle_distance();
+        v._frame();
+        if (i > 1) (r.lastTaa[5] > 0.5 ? moves : still).push(!!r.lastGbuf);
+      }
+      return { still, moves, up: !r._taaBroken && !r._ssaoBroken };
+    });
+    check(drew.up && drew.still.length > 0 && drew.moves.length > 0 && !drew.still.includes(true) && !drew.moves.includes(false),
+      `with ambient occlusion off the depth is drawn for a camera that moves alone: ${drew.still.length} still, ${drew.moves.length} moving frames`);
     await page.context().close();
   }
   {

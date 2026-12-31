@@ -1995,6 +1995,8 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
     /* The packet's last word: `0` fills the G-buffer alone (temporal AA's
      * motion source while SSAO itself is off), which needs no band. */
     const full = frame.length < 25 || frame[24] > 0.5;
+    /* Nor does a camera that stands still, whose motion is zero without it. */
+    if (!full && this.lastTaa && this.lastTaa[5] < 0.5) return null;
     const guard = full ? window.LegaiaSsaoPass.guardPx(frame, h) : 0;
     if (guard > 0) this.cullReach = [1 + 2 * guard / w, 1 + 2 * guard / h];
     return { frame, full, guard };
