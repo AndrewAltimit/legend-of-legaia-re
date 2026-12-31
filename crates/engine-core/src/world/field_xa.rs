@@ -267,8 +267,11 @@ impl World {
     /// Vsyncs the drive word holds for a one-shot of `dur` on a drive that
     /// takes time to seek ([`World::field_drive_seeks`]): the seek from where
     /// the head stands, the read, and the `Pause` the stop watch waits out
-    /// before `FUN_8003EE00` clears the word. `garmel`'s `534`-vsync line,
-    /// its head parked by a seek-ahead, holds it `542` on Mednafen.
+    /// before `FUN_8003EE00` clears the word. A head a seek-ahead parked on
+    /// the file has no way to go, and its seek waits for the drive to start
+    /// again from the pause, at the single speed the drive still has there.
+    /// `garmel`'s `534`-vsync line, its head parked, holds the word `542` on
+    /// Mednafen, the first of them the frame's own.
     ///
     /// REF: FUN_8003D53C, FUN_8003D764, FUN_8003EE00
     fn field_xa_seeking_span(&mut self, clip: u8, dur: u16) -> Option<u16> {
@@ -276,7 +279,13 @@ impl World {
         let to = cd::clip_lba(u32::from(clip)).filter(|_| self.field_drive_seeks())?;
         let end = to + (u32::from(dur) * 5).div_ceil(2);
         let from = self.field_move_head(end);
+        let restart = if from.abs_diff(to) < cd::LONG_SEEK_SECTORS {
+            cd::READ_RESTART_CYCLES / 2
+        } else {
+            0
+        };
         let cycles = cd::mednafen_clip_open_cycles(from, to)
+            + restart
             + cd::mednafen_clip_load_cycles(u32::from(dur))
             + cd::mednafen_pause_cycles(end);
         u16::try_from(cycles.div_ceil(cd::CONSOLE_VSYNC_CYCLES)).ok()
@@ -520,7 +529,7 @@ mod tests {
         }
         assert_eq!(w.audio.field_xa_seek_settle, 22);
         w.push_field_xa_cue(7, 1, 0x216);
-        assert!((541..=542).contains(&w.audio.field_xa_busy_frames));
+        assert_eq!(w.audio.field_xa_busy_frames, 542);
     }
 
     /// A voice line parks the pre-stage's loader and its stop re-arms the
