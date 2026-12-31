@@ -562,6 +562,11 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "pictures queued ahead of a desktop window's display, to measure input delay against missed refreshes; the browser queues its own; draws nothing",
     },
     {
+        "env": "LEGAIA_DIAG_DISPLAY_HZ",
+        "additive": False,
+        "note": "the refresh rate the desktop window takes its display to have, for the imitated display of scripts/profile/input-delay; the browser counts its own; draws nothing",
+    },
+    {
         "env": "LEGAIA_DIAG_INPUT_TIMES",
         "additive": False,
         "note": "prints when the desktop window read a button and when a tick had it (scripts/profile/input-delay); draws nothing",

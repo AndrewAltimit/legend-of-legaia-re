@@ -5,9 +5,12 @@
  *
  *   FAKE_DISPLAY_HZ          refreshes a second (60)
  *   FAKE_DISPLAY_MIN_IMAGES  the fewest images a swapchain gets (2)
- *   FAKE_DISPLAY_GPU_MS      work added to the graphics card with every frame (0)
+ *   FAKE_DISPLAY_GPU_MS      work added to the graphics card with every frame (0),
+ *                            ahead of the submission that draws into the picture
+ *   FAKE_DISPLAY_GPU_FROM    seconds from the first swapchain until that work starts (0)
  *   FAKE_DISPLAY_LOG         where the lines go (stderr):
- *                            acquire <from> <to> | present <t> <n> | flip <t> <n>
+ *                            acquire <from> <to> | present <t> <n> | flip <t> <n> |
+ *                            swapchain <t> <what>
  *                            times are CLOCK_MONOTONIC nanoseconds
  */
 #include <pthread.h>
@@ -52,7 +55,22 @@ static uint64_t next_serial = 1;
 static FILE *out;
 
 static VkCommandBuffer load;
+static uint64_t load_from;
 static uint32_t queue_family;
+
+/* The semaphores a present has waited on: the submission that signals one is
+ * the frame's own, and the added work goes ahead of it, once a frame. */
+#define MAX_KNOWN 64
+static VkSemaphore known[MAX_KNOWN];
+static uint32_t known_count;
+static int loaded;
+
+static int is_known(VkSemaphore s) {
+    for (uint32_t i = 0; i < known_count; i++)
+        if (known[i] == s)
+            return 1;
+    return 0;
+}
 
 static uint64_t now(void) {
     struct timespec t;
@@ -132,6 +150,7 @@ static void make_load(double ms, uint32_t type) {
             passes = 1;
         NEXT(vkResetCommandBuffer)(cb, 0);
     }
+    load_from = now() + (uint64_t)(number("FAKE_DISPLAY_GPU_FROM", 0) * 1e9);
     load = cb;
 }
 
@@ -249,7 +268,8 @@ static VKAPI_ATTR VkResult VKAPI_CALL create_chain(VkDevice d, const VkSwapchain
                 make_load(ms, t);
                 break;
             }
-    fprintf(out, "swapchain %u images, asked for %u, %ux%u\n", c->n, info->minImageCount,
+    known_count = 0;
+    fprintf(out, "swapchain %llu %u images, asked for %u, %ux%u\n", (unsigned long long)now(), c->n, info->minImageCount,
             info->imageExtent.width, info->imageExtent.height);
     pthread_create(&c->thread, NULL, refresh, c);
     *made = (VkSwapchainKHR)(uintptr_t)c;
@@ -303,6 +323,20 @@ static VKAPI_ATTR VkResult VKAPI_CALL acquire(VkDevice d, VkSwapchainKHR s, uint
     return VK_SUCCESS;
 }
 
+static VKAPI_ATTR VkResult VKAPI_CALL queue_submit(VkQueue q, uint32_t n, const VkSubmitInfo *s,
+                                                   VkFence fence) {
+    for (uint32_t i = 0; load && !loaded && now() >= load_from && i < n; i++)
+        for (uint32_t k = 0; !loaded && k < s[i].signalSemaphoreCount; k++)
+            if (is_known(s[i].pSignalSemaphores[k])) {
+                VkSubmitInfo si = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+                                   .commandBufferCount = 1,
+                                   .pCommandBuffers = &load};
+                submit(q, 1, &si, VK_NULL_HANDLE);
+                loaded = 1;
+            }
+    return submit(q, n, s, fence);
+}
+
 static VKAPI_ATTR VkResult VKAPI_CALL present(VkQueue q, const VkPresentInfoKHR *p) {
     struct chain *c = (struct chain *)(uintptr_t)p->pSwapchains[0];
     uint32_t i = p->pImageIndices[0];
@@ -312,9 +346,11 @@ static VKAPI_ATTR VkResult VKAPI_CALL present(VkQueue q, const VkPresentInfoKHR 
     VkSubmitInfo si = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
                        .waitSemaphoreCount = p->waitSemaphoreCount,
                        .pWaitSemaphores = p->pWaitSemaphores,
-                       .pWaitDstStageMask = stages,
-                       .commandBufferCount = load ? 1 : 0,
-                       .pCommandBuffers = &load};
+                       .pWaitDstStageMask = stages};
+    for (uint32_t k = 0; k < p->waitSemaphoreCount && known_count < MAX_KNOWN; k++)
+        if (!is_known(p->pWaitSemaphores[k]))
+            known[known_count++] = p->pWaitSemaphores[k];
+    loaded = 0;
     VkResult r = submit(q, 1, &si, c->fence[i]);
     pthread_mutex_lock(&lock);
     c->serial[i] = next_serial++;
@@ -401,6 +437,7 @@ static PFN_vkVoidFunction ours(const char *n) {
     IS(vkGetSwapchainImagesKHR, chain_images);
     IS(vkAcquireNextImageKHR, acquire);
     IS(vkQueuePresentKHR, present);
+    IS(vkQueueSubmit, queue_submit);
     IS(vkGetDeviceQueue, get_queue);
     IS(vkGetDeviceQueue2, get_queue2);
     return NULL;

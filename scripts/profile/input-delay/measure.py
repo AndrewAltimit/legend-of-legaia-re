@@ -13,6 +13,7 @@ import json
 import os
 import random
 import re
+import shlex
 import statistics
 import subprocess
 import sys
@@ -49,8 +50,8 @@ def environment(a, out):
     env.update(
         XMODIFIERS="@im=none", PULSE_SERVER="/nonexistent", PIPEWIRE_REMOTE="/nonexistent",
         LEGAIA_DIAG_INPUT_TIMES="1", VK_LAYER_PATH=out, VK_INSTANCE_LAYERS=LAYER,
-        FAKE_DISPLAY_HZ=str(a.hz), FAKE_DISPLAY_MIN_IMAGES=str(a.images),
-        FAKE_DISPLAY_GPU_MS=str(a.gpu_ms), FAKE_DISPLAY_LOG=f"{out}/display.log",
+        LEGAIA_DIAG_DISPLAY_HZ=str(a.hz), FAKE_DISPLAY_HZ=str(a.hz), FAKE_DISPLAY_MIN_IMAGES=str(a.images),
+        FAKE_DISPLAY_GPU_MS=str(a.gpu_ms), FAKE_DISPLAY_GPU_FROM=str(a.gpu_from), FAKE_DISPLAY_LOG=f"{out}/display.log",
     )
     env.update(e.split("=", 1) for e in a.env)
     return env
@@ -75,11 +76,13 @@ def main():
     p.add_argument("--hz", type=float, default=60)
     p.add_argument("--images", type=int, default=2, help="fewest pictures the display hands out")
     p.add_argument("--gpu-ms", type=float, default=0, help="graphics work added to every frame")
+    p.add_argument("--gpu-from", type=float, default=0, help="seconds until that work starts")
     p.add_argument("--presses", type=int, default=60)
     p.add_argument("--warm", type=float, default=20, help="seconds before the first press")
     p.add_argument("--idle", type=float, default=5, help="seconds the untouched pad is watched")
     p.add_argument("--env", action="append", default=[], metavar="NAME=VALUE")
     p.add_argument("--scene", default="town01")
+    p.add_argument("--play", default="", help="more play-window options, in one string")
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
     build_layer(a.out)
@@ -89,7 +92,7 @@ def main():
         game = subprocess.Popen(
             ["xvfb-run", "-a", "-s", "-screen 0 1920x1440x24", a.engine, "play-window",
              "--no-audio", "--disc", os.environ["LEGAIA_DISC_BIN"], "--save-dir", a.out,
-             "--scene", a.scene],
+             "--scene", a.scene, *shlex.split(a.play)],
             cwd=a.out, env=environment(a, a.out), stdout=log, stderr=log,
         )
         time.sleep(a.warm)
@@ -109,18 +112,31 @@ def main():
         game.wait()
     pad.close()
 
-    read, ticked, presented, shown = [], [], [], {}
+    read, ticked, presented, shown, chains = [], [], [], {}, []
     for line in open(f"{a.out}/engine.log", errors="replace"):
         if m := re.search(r"input (poll|tick) (\d+) 8000", line):
             (read if m[1] == "poll" else ticked).append(int(m[2]) / 1e9)
     for line in open(f"{a.out}/display.log"):
+        if not line.endswith("\n"):
+            break  # cut off where the game was ended
         f = line.split()
         if f[0] == "present":
             presented.append((int(f[1]) / 1e9, f[2]))
         elif f[0] == "flip":
             shown[f[2]] = int(f[1]) / 1e9
-        elif f[0] in ("swapchain", "load"):
-            print(line.strip())
+        elif f[0] == "swapchain":
+            chains.append((int(f[1]) / 1e9, " ".join(f[2:])))
+        elif f[0] == "load":
+            load = line.strip()
+    if a.gpu_ms:
+        print(load)
+    # Each change of the swapchain, and how long the display went without a
+    # new picture around it.
+    everything = sorted(shown.values())
+    for at, what in chains[-6:]:
+        before = max((t for t in everything if t < at), default=at)
+        after = min((t for t in everything if t > at), default=at)
+        print(f"  {at - presses[0]:+7.1f} s: {what}; {(after - before) * 1e3:.0f} ms between pictures")
     rows = []
     for press in presses:
         r, t = first(read, press), first(ticked, press)

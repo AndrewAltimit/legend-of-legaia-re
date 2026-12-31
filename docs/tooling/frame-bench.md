@@ -120,10 +120,12 @@ A frame takes these steps in this order:
 The wait is most of a frame under vertical sync, so a press made during it is still in time for
 the frame that follows. When the wait comes after the ticks, every press takes one refresh longer.
 
-Two frames can be queued ahead of the display. `LEGAIA_DIAG_FRAME_LATENCY=1` allows one, and a press is
-then shown one refresh sooner. The processor and the graphics card then no longer work on
-two frames at the same time, so a frame misses its refresh when their times together are longer than
-one. Two is the default for that reason.
+One or two finished frames wait for the display, by the
+[*Low latency*](../subsystems/engine/knobs-picture.md#low-latency) setting. `--play '--low-latency on'`
+gives the window that option; `LEGAIA_DIAG_FRAME_LATENCY=<n>` holds the number for a whole run
+whatever the setting says. The script lists every change of the swapchain with the time the
+display went without a new picture around it. The window cannot know the imitated display's
+rate, so the script tells it in `LEGAIA_DIAG_DISPLAY_HZ`.
 
 ## Browser
 
