@@ -335,7 +335,7 @@ pub const DARK_DRAW_TICK_CYCLES: (u32, u32) = (167, 181);
 /// The actor tick pass `FUN_8002519C` with the per-actor tick
 /// `FUN_80047430` and everything under it but the move-VM parts, over the
 /// action state's fixed part ([`state_fixed_cycles`]): a live body's tick, a
-/// dead and undrawn seat's, what a drawn body's tick runs over a hidden
+/// dark monster seat's, what a drawn body's tick runs over a hidden
 /// one's, and a party seat (the facial animator and the mesh-variant swap a
 /// seat under `3` runs). Medians over `2020` frames of the film states, each
 /// within a hundred cycles of every seat count read (`2..=6` seats).
@@ -1175,7 +1175,7 @@ pub struct GroundedWorld {
     pub actors: u32,
     /// Party seats among them.
     pub party: u32,
-    /// Seated actors whose tick runs: a party seat standing or drawn, a
+    /// Seated actors whose tick runs: every party seat, fallen or not, and a
     /// monster seat while its colour word is not zero. `FUN_80047430` leaves
     /// a dark monster at its head (`0x800474D4..0x800474E0`), alive or not.
     pub living: u32,

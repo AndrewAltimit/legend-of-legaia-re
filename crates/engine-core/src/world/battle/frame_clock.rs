@@ -1156,10 +1156,11 @@ impl World {
             actors += 1;
             drawn += u32::from(shown);
             // A monster seat's tick leaves at its head on a zero node colour
-            // (`FUN_80047430` `0x800474D4..0x800474E0`), a party seat's never.
+            // (`FUN_80047430` `0x800474D4..0x800474E0`), a party seat's never,
+            // fallen or not (`0x80047484`).
             // The colour is the one the last draw tick left.
             let dark = a.battle_monster_id.is_some() && node_dark(i);
-            living += u32::from(shown || (a.battle.hp > 0 && !dark));
+            living += u32::from(shown || (i as u32) < party || (a.battle.hp > 0 && !dark));
         }
         let creature = self
             .casting
@@ -5751,6 +5752,31 @@ mod tests {
         assert_eq!(living([0, 0]), 1, "the monster's node stays dark");
         assert_eq!(living([0b10, 0]), 1);
         assert_eq!(living([0, 0]), 2, "lit again");
+    }
+
+    /// A fallen party seat's tick runs in full, hidden or not: the head tests
+    /// the seat before the colour and never reads the hit points.
+    #[test]
+    fn a_fallen_party_seat_still_ticks() {
+        use legaia_engine_battle_loop::derived_cost::DerivedUnits;
+        use legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 2;
+        w.toggles.battle_poly_frame_cost = true;
+        for i in 0..3 {
+            w.actors[i].active = true;
+            w.actors[i].tmd_binding = Some(0);
+            w.actors[i].battle.hp = 0;
+            w.actors[i].battle.render_flag = RENDER_FLAG_HIDDEN;
+            w.actors[i].battle.render_color = 0;
+        }
+        w.actors[2].battle_monster_id = Some(1);
+        w.note_linked_polys(100);
+        w.note_derived_units(DerivedUnits::default());
+        w.push_frame_cost(None);
+        let gw = w.battle.grounded_diag.expect("recorded").2;
+        assert_eq!((gw.actors, gw.living), (3, 2), "the two party seats");
     }
 
     /// A cast's creature ticks beside the seats, off the monsters' rule: its

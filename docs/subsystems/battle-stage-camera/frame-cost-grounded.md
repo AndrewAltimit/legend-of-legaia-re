@@ -489,11 +489,16 @@ Gimard's cast the pass costs `27215` cycles with three party seats and the creat
 The rule holds inside the casts that hide every monster. RAM states of four films were read on the
 interpreter: Jou against three monsters twice, Drake against two, and Neo Windhash. A monster's colour (the
 word's top byte aside) is zero on the passes where the port drops its tick and lit on the passes where it keeps it. Three dark
-monsters take the pass from `37594` cycles to `25706`. The four films drift `1.6` to `4.1` vsyncs more
-with the rule than without it, because the ticks had been standing in for time the price lacks. In
-Jou's arms `9`, `11` and `13` the port prices a pass `8` to `15` hblanks under retail's. On the one
-frame compared, in arm `11`, its work without the wait for the GPU stands within `5` hblanks of the
-interpreter's, which points at the wait. Grade `capture` for the colours, open for the shortfall.
+monsters take the pass from `37594` cycles to `25706`.
+
+A fallen party seat ticks in full as well. The head tests the seat before the colour (`0x80047484`)
+and never reads the hit points: in Jou's states two party seats stand at zero hit points on dark nodes
+and cost `7384` and `7327` cycles each, like the standing one (`7247`). Under a clip's polls the two
+come to some `10` to `15` hblanks a frame. With them counted, arms `9`, `10` and `11` of Jou against
+three monsters stand `4.0`, `1.4` and `8.7` hblanks under an unclamped recording on the interpreter.
+Arms `12` and `14` stand `20` and `14` under, which is open. In arm `14` part of it is the template
+tick: `17.1` hblanks against the port's `12.5`. Grade `disassembly` for the gate, `capture` for the
+colours.
 
 Gaza's second fight turns on this. Spell `0x81` fades every body, and the frame at vsync `823`
 costs `241` hblanks, the last that reaches the step threshold. Without the walker the port priced

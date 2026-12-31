@@ -85,6 +85,8 @@ The battle pre-stage's reads (`FUN_800243F0`, `FUN_80052770`) are priced by sche
 
 A frame pays for the interrupts that land in its time. Over the seated cutscene films the frames within `3` hblanks of retail go from `81.9%` to `83.0%`. The timetable is PCSX-Redux's drive; on a drive that seeks (`field_cd_timing`) these interrupts are not measured and not charged. Grade `capture`.
 
+The frame a talk opens on shows how the terms add up. In `koin1` (placements `14` and `16`) it takes the party HUD's panel, a vertical blank and three sectors of a pre-stage read, and retail's reads `512` hblanks, one past the edge of step `3`, so sixteen frames run at `3`. The port prices `503` and runs them at `2`. It charges the sectors on the right frame. It charges the panel one frame late, because the host reports the panel after the frame is priced, and its quiet frames there stand some `4` hblanks under retail's. Grade `capture`, with the interpreter on states from inside the talk.
+
 A burst's calc costs more than its note-ons. `koin1b` `P2[5]`'s section start at vsync `3746` runs the calc `99440` cycles against `7605` quiet (`retail-exec frame-cost --interrupts --calls --funcs 80062F98,80063CEC,80066308,80065BAC,8006171C,8006166C,80067480` on the walk-film state at vsync `3744`), and every cycle of the rise sits in one event's decode `FUN_80063CEC` or another, each read inclusive of its handler:
 
 | event | handler | count | cycles each | model |
