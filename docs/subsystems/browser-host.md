@@ -436,8 +436,8 @@ the page keeps every held button out of the fold until it is let go
 (`swallowHeldPads`), since the button that made the bind is a different PSX
 button through the new table. `gamepadconnected` / `gamepaddisconnected` are said
 on the notice line and listed in `#play-pad-status`. The last device pressed
-drives the prompts: a fold that holds anything notes the pad (its maker's labels
-from `Gamepad.id`), a keydown notes the keyboard, and `pad_prompt_label` answers
+drives the prompts: a fold that holds anything notes the pad (its own buttons only
+when `pad_identity` is sure of `Gamepad.id`), a keydown notes the keyboard, and `pad_prompt_label` answers
 for either. A bundle without `gamepad_fold` falls back to the fixed default
 layout (`gamepad_layout_json`) for every pad.
 
@@ -816,6 +816,7 @@ to hand to a rebuilt engine after a trap.
 | `enter_expansion_map(map, spawn)` | `SceneHost::enter_expansion_map` with `enter_field`'s staging around it; the scene build reads the map off the same `Scene`. |
 | `reload_expansion(bytes)` | The hot reload (`play_expansion_live`): activate as `load_expansion` does, then re-enter the map the player is on with them seated where they stood (`SceneHost::enter_expansion_map_seated`), the follow camera kept; JSON `{ ok, pack, errors, warnings, map, reentered, ms }`. |
 | `stage_expansion_reload(bytes, checked)`, `step_expansion_reload(ms)`, `commit_expansion_reload()` | The same reload in slices: the new version is prepared beside the running one, which goes on drawing, and takes its place in the commit. The workbench preview's edits use it ([`expansion-workbench.md`](../tooling/expansion-workbench.md#the-3d-preview)) |
+| `expansion_read_begin(bytes, checked)`, `expansion_read_step(ms)` | Read a bundle in slices ahead of `load_expansion`, `expansion_bundle_info` or `stage_expansion_reload`, which then find it read. The last bundle read is kept (`pack_read`); a read left unfinished changes nothing |
 | `expansion_overlay_json()` | The active pack map for the editor overlay: tile rectangle and origin, each tile's wall mask and floor height (the world's floor sampler), spawns, exits, trigger and encounter zones, props, NPCs, the player. |
 | `expansion_seat_player(col, row)` | Stand the player on a map tile, on its floor. |
 | `expansion_place_npc(n, col, row, facing)` | Move pack NPC `n` to a tile and facing without a rebuild (its anchor and heading); refused for a scenery or patrolling NPC. |
@@ -1097,6 +1098,11 @@ captured an older generation bails, so a scene picked during the title card is
 never replaced by the New Game it interrupted, and a New Game over a running
 scene stops that scene's loop until its own outcome enters the opening.
 
+A start can come to nothing: a pack map fails to load, or its pack is turned off during
+the entry. The scene behind it then plays on, and the page calls `play_keep_playing`. That
+restores what `play_cancel_start` took from the scene: its music, its cutscene, and a door
+the player was on the way through.
+
 ## Loading in steps (`play_loading`)
 
 The engine, its audio mix and the page's picture share the main thread, so an entry
@@ -1119,6 +1125,14 @@ An entry into a pack map from the page's list has one step more in front: the ma
 preparation and warming ([`expansion-pack-maps.md`](../formats/expansion-pack-maps.md)),
 about 12 ms of it at a time with a frame of the window between
 (`play_load_prepare_map`). It is the work the native window's preload thread does.
+
+In retail mode, or with *Skip loading pauses* off, no loading window opens. A pack map then
+goes in slices of about 16 ms (`expansionMapSlices`), as in the workbench's preview, under
+the picture of the scene before it, with the pad held. A pack turned on is read in slices
+with the page live, and one the workbench sends to a running game is prepared the same way
+while the game plays on (`expansionReloadInSlices`); something else started, or the pack
+turned off, in the middle of either wins. Automated browsers, VR and multiplayer rooms keep the
+entry in one call.
 
 The page fills the audio queue to half a second before the first step, and to twice the
 longest step so far before each later one (`play_load_hold_audio`, `MixPump::brace_to`). A

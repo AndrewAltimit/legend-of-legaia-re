@@ -231,10 +231,11 @@ fn load_card_block(
                 )
             })?,
     };
-    let Some(sc) = view.sc_block(&bytes, block) else {
+    if view.sc_block(&bytes, block).is_none() {
         anyhow::bail!("card block {block} is out of range (1..=15; block 0 is the directory)");
-    };
-    let sf = legaia_save::SaveFile::from_retail_sc_block(sc, legaia_save::RETAIL_SC_PARTY_RECORDS)
+    }
+    let sf = view
+        .read_save(&bytes, block)
         .with_context(|| format!("lift card block {block} as a save"))?;
     // A claimed block with no character records is someone else's save, not a
     // Legaia one - the load screen captions that cell rather than offering it,

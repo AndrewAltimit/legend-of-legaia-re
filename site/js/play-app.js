@@ -793,8 +793,11 @@ void main() {
           /* One ABR table on this page, and it lives in webgl-tmd.js. */
           this.renderer._setSemiBlend((code - 1) & 3, this.locSemiMode);
           gl.uniform1i(this.locStpPass, 2);
+          /* A layer drawn on a clear background keeps its own coverage. */
+          if (this.keepAlpha) gl.colorMask(true, true, true, false);
         }
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, start * 4);
+        if (this.keepAlpha) gl.colorMask(true, true, true, true);
       }
       if (blendOn) {
         gl.disable(gl.BLEND);
@@ -1098,7 +1101,7 @@ void main() {
    * milliseconds: past one slice and the frame after it. */
   const PREPARE_HOLD_MS = 400;
   /* One slice of `expansionMapSlices`, in milliseconds. */
-  const SLICE_MS = 30;
+  const SLICE_MS = 16;
   /* The lines the *Window* resolution draws the scene with: what the canvas
    * covers on the display, as the native window's surface is its own size, and
    * never fewer than the page authored. A phone or tablet keeps the authored
@@ -1472,6 +1475,8 @@ void main() {
             : this._draws;
           this.renderer.renderAssembled(draws, this._ext, this.cam);
         },
+        /* The 2D layer (battle menus and gauges, talk windows, menus). */
+        panel: () => (this._vrPanelShown && this._vrPanel ? this._vrPanel : null),
         modes: [
           /* Spawn where the third-person camera sits (behind the character,
            * looking at them), feet on the character's floor. */
@@ -1510,9 +1515,10 @@ void main() {
             drive: (d) => this._vrDriveInput(d),
           },
         ],
+        takeover: () => this._vrFightMode(),
         onMode: (id) => this._setVrMode(id),
-        onEnter: () => this.stop(),
-        onExit: () => { this._setVrMode(null); this.start(); },
+        onEnter: () => { this._setVrView(true); this.stop(); },
+        onExit: () => { this._setVrView(false); this._setVrMode(null); this.start(); },
       }) : null;
     }
 
@@ -1545,6 +1551,7 @@ void main() {
      * keyboard when leaving first-person. */
     _setVrMode(id) {
       this._vrFp = (id === 'first-person');
+      this._vrPulse = this._vrHeld = 0;
       if (!this._vrFp) {
         this._vrDrive = null;
         if (this._vrPrecise) {
@@ -1560,6 +1567,67 @@ void main() {
       }
     }
 
+    _setVrView(on) {
+      /* The overlay paints some of its plates differently for the panel. */
+      this._overlayPainted = null;
+      this._vrPanelShown = false;
+      if (typeof this.rt.set_vr_view === 'function') this.rt.set_vr_view(on);
+    }
+
+    /* The place a headset holds through a fight, in either viewing mode: the
+     * floor under the spot the battle camera opened from, facing the enemies
+     * (`_vrStand`, taken as the fight opened: `_battleFrame`). It stays there
+     * while the battle camera cuts and sweeps. Null outside a fight, which
+     * hands the picked mode its own place again. One object per fight and
+     * mode, since the VR module places the viewer when the object changes. */
+    _vrFightMode() {
+      const stand = this._battle && this._vrStand;
+      if (!stand) { this._vrFight = null; return null; }
+      if (!this._vrFight || this._vrFight.stand !== stand || this._vrFight.fp !== this._vrFp) {
+        const scale = this._battle.scale;
+        this._vrFight = {
+          id: 'battle', stand, fp: this._vrFp,
+          unitsPerMeter: VR_UNITS_PER_METER * scale,
+          eyeHeightHint: VR_FP_EYE_HEIGHT_M,
+          extent: [this._battle.span, this._battle.span],
+          start: () => ({
+            x: stand[0], y: stand[1], z: stand[2],
+            yaw: Math.PI + Math.atan2(stand[3] - stand[0], stand[4] - stand[2]),
+          }),
+          /* First-person hands the controllers to the game here too: its
+           * battle menus read the pad. Spectator keeps its free flight. */
+          drive: this._vrFp ? (d) => this._vrBattleInput(d) : undefined,
+        };
+      }
+      return this._vrFight;
+    }
+
+    _vrPadButtons(d) {
+      return (d.buttons.trigger || d.buttons.a ? 0x4000 : 0)  /* Cross */
+        | (d.buttons.b ? 0x2000 : 0)                          /* Circle */
+        | (d.buttons.x ? 0x1000 : 0)                          /* Triangle */
+        | (d.buttons.y ? 0x0008 : 0);                         /* Start */
+    }
+
+    /* Whether something on the 2D layer has the pad in the field. */
+    _vrMenuUp() {
+      if (this._hudState && this._hudState.dialog) return true;
+      try { return this.rt.play_menu_is_open() || this.rt.play_screen_covers_scene(); } catch (e) { return false; }
+    }
+
+    /* The first-person controllers in a fight: the battle menus read the
+     * d-pad, so the left stick presses one direction of it. */
+    _vrBattleInput(d) {
+      let pad = this._vrPadButtons(d);
+      if (Math.hypot(d.x, d.z) > 0.5) {
+        pad |= Math.abs(d.x) > Math.abs(d.z)
+          ? (d.x > 0 ? 0x0020 : 0x0080)
+          : (d.z > 0 ? 0x0010 : 0x0040);
+      }
+      if (this._vrPrecise) this.rt.set_left_stick(0, 0);
+      this._vrDrive = { pad, azimuth: this._vrDrive ? this._vrDrive.azimuth : 0 };
+    }
+
     /* One VR first-person input sample (called once per XR frame by the VR
      * module's drive hook). Routes the left stick into the ENGINE's
      * free-movement controller - the same collision-checked path the keyboard
@@ -1572,9 +1640,9 @@ void main() {
       /* Azimuth a makes screen-up walk along world (sin a, cos a). */
       const azRad = Math.atan2(d.forward[0], d.forward[1]);
       const azimuth = ((Math.round(azRad / (Math.PI * 2) * 4096) % 4096) + 4096) % 4096;
-      let pad = 0;
-      if (d.buttons.trigger || d.buttons.a) pad |= 0x4000;  /* Cross */
-      if (d.buttons.b) pad |= 0x2000;                       /* Circle */
+      /* A menu, a shop or a talk window reads the d-pad, as a fight does. */
+      if (this._vrMenuUp()) { this._vrBattleInput(d); return; }
+      let pad = this._vrPadButtons(d);
       const hasPrecise = typeof this.rt.set_precise_movement_override === 'function'
         && typeof this.rt.set_left_stick === 'function';
       if (hasPrecise) {
@@ -1710,7 +1778,7 @@ void main() {
       this.rt.play_load_split_entry();
       const state = JSON.parse(this.rt.enter_expansion_map(mapId, spawn || ''));
       yield ['enter', 0, 0];
-      this.rt.play_load_build_render_state();
+      while (this.rt.play_load_step_render_state(SLICE_MS)) yield ['enter', 0, 0];
       yield ['meshes', 0, 1];
       t0 = performance.now();
       for (const [done, total] of this.envMeshSlices()) {
@@ -1723,6 +1791,7 @@ void main() {
       try { this._adopt(state, state && state.scene); } finally { this._parkOnRebuild = false; }
       yield ['draw', 0, 0];
       this.drawHeldFrame();
+      yield ['draw', 0, 0];
       return state;
     }
 
@@ -1735,19 +1804,20 @@ void main() {
      * answers how long the next slice may work, in milliseconds. */
     * reloadExpansionSlices(bytes, checked, slice) {
       const rt = this.rt;
+      for (const _ of window.LegaiaUtil.readPackSlices(rt, bytes, checked, slice)) yield false;
       let r = JSON.parse(rt.stage_expansion_reload(bytes, !!checked));
       if (!r.staged) return r;
       do yield false; while (rt.step_expansion_reload(slice()));
       yield false;
       r = JSON.parse(rt.commit_expansion_reload());
       if (!r.reentered) return r;
-      yield true;
-      rt.play_load_build_render_state();
+      do yield true; while (rt.play_load_step_render_state(SLICE_MS));
       yield true;
       let t0 = performance.now();
       for (const _ of this.envMeshSlices()) {
         if (performance.now() - t0 >= SLICE_MS) { yield true; t0 = performance.now(); }
       }
+      yield true;
       this._adopt(null, this.scene);
       this.resyncClock();
       return r;

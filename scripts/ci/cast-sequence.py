@@ -28,6 +28,7 @@ The outputs hold retail pixels and RAM: they live under the gitignored
 
 import argparse
 import csv
+import functools
 import hashlib
 import json
 import os
@@ -37,6 +38,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -59,6 +61,11 @@ EXE = Path(os.environ.get("LEGAIA_CAST_SEQ_EXE") or REPO / "target" / PROFILE /
 # The caller's own environment that names files and steers nothing.
 DRIVER_ENV = {"LEGAIA_DISC_BIN", "LEGAIA_CAST_SEQ_EXE", "LEGAIA_FILM_LIBRARY", "LEGAIA_DIAG_PAGE_FILM_INSPECT",
               "LEGAIA_DIAG_PAGE_FILM_GL", "LEGAIA_DIAG_PAGE_FILM_TICKS"}
+# What every engine child of a film runs with: no pipeline warm-up. It builds every
+# look the engine has, and a film draws a dozen of them, each built on first use.
+CHILD_ENV = {"LEGAIA_DIAG_PIPELINE_THREADS": "0"}
+# What a child refused a window or a GPU device prints (`window_child::NO_WINDOW`).
+NO_WINDOW = "could not open the game window"
 PROBE = "scripts/pcsx-redux/autorun_cast_sequence.lua"
 # Draws in one frame that mark a melee hit (`retail_hit_words`).
 HIT_FRAME_DRAWS = 20
@@ -403,7 +410,9 @@ def child_cmd(a, out: Path) -> Path | None:
     # replay's fresh fight never runs (`retail_retired_scroll_rects`).
     # A `--physical` film lands them on its gate frame instead, which shows
     # the state's own instant: not taken back at all.
-    env = dict(os.environ, LEGAIA_RC_CHILD_LOG="1", RUST_LOG="error",
+    # The still's picture is not read: the command is whole once its child has
+    # named the tick it would take it on (`LEGAIA_DIAG_RC_SEED_ONLY`).
+    env = dict(os.environ, **CHILD_ENV, LEGAIA_RC_CHILD_LOG="1", LEGAIA_DIAG_RC_SEED_ONLY="1", RUST_LOG="error",
                LEGAIA_RC_SCROLL_LAG="0" if a.physical or pre_cast_lead(out) else "1", LEGAIA_RC_RETIRED_SCROLLS="1")
     if pin:
         # The film's own stream, tried ahead of the search list
@@ -425,6 +434,13 @@ def child_cmd(a, out: Path) -> Path | None:
     if not kept.exists():
         print(f"[engine] FAILED: retail-compare kept no child command for {a.state} "
               f"(see {out / 'rc' / 'report.md'})")
+        return None
+    # A child the driver refused a device wrote no note, and its command lacks what the note
+    # adds: the film would run on part of its seat.
+    log = kept.with_name(f"{a.state}.stderr.log")
+    if log.exists() and NO_WINDOW in log.read_text(errors="replace"):
+        print(f"[engine] FAILED: the seed's child got no window or GPU device; see {log}")
+        kept.unlink()
         return None
     return kept
 
@@ -597,6 +613,7 @@ def state_capture_residue(out: Path) -> Path | None:
     return path
 
 
+@functools.lru_cache(maxsize=4)
 def state_ram(sstate: str) -> bytes | None:
     """A PCSX-Redux state's main RAM `0x80000000..0x80200000`, or `None` when
     the state cannot be read."""
@@ -3107,6 +3124,11 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     # (`LEGAIA_DIAG_FILM_SCORE_STATE`, `PlayWindowApp::seat_film_score`).
     if (score_state := state_file(out)) and "LEGAIA_DIAG_FILM_SCORE_STATE" not in env:
         env["LEGAIA_DIAG_FILM_SCORE_STATE"] = score_state
+        # The film opens on the cast, and the score has played on from the
+        # state through the vsyncs the recording ran ahead of it.
+        ran_in = int(done.get("cast", 1) or 1) - 1
+        if ran_in > 0:
+            env.setdefault("LEGAIA_DIAG_FILM_SCORE_SHIFT", str(-ran_in))
     if (steps := state_step_counter(out)) is not None:
         env["LEGAIA_DIAG_RETURN_STEP_COUNTER"] = str(steps)
     if (live := state_fog_live(out)) is not None and live < 0x100:
@@ -3440,6 +3462,7 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
         env["LEGAIA_DIAG_CAST_SEQ_AMBIENT"] = " ".join(ambient)
     if a.engine_env:
         env["LEGAIA_DIAG_CAST_SEQ_OVERRIDES"] = " ".join(sorted(a.engine_env))
+    env.update(CHILD_ENV)
     env.update(dict(kv.split("=", 1) for kv in a.engine_env))
     (out / "engine-cmd.txt").write_text(
         " ".join(f"{k}={shlex.quote(v)}" for k, v in sorted(env.items()) if k.startswith("LEGAIA_"))
@@ -3456,8 +3479,13 @@ def record_engine(a, out: Path, keep_pin: bool) -> tuple[bool, int, bool]:
     seed = "pad drive" if a.physical else "inflight" if caster < 3 else "monster cast"
     print(f"[engine] recording the action ({seed} seed, seat {caster})")
     for last in (False, True):
-        r = subprocess.run([exe] + args, cwd=work, env=env, capture_output=True, text=True,
-                           timeout=a.engine_timeout)
+        for pause in (2, 2, 2, None):
+            r = subprocess.run([exe] + args, cwd=work, env=env, capture_output=True, text=True,
+                               timeout=a.engine_timeout)
+            if NO_WINDOW not in r.stderr or pause is None:
+                break
+            print("[engine] the child got no window or GPU device; starting it again")
+            time.sleep(pause)
         (out / "engine.log").write_text(r.stdout + r.stderr)
         # A finished recording says so. One that began and did not (its window
         # closed on the desktop, the process killed) is no film to score.

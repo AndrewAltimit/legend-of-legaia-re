@@ -40,6 +40,7 @@ use anyhow::{Context, Result, bail};
 use legaia_expansion_format::map::{
     BaseGeometry, ExamineSpot, FLOOR_TIERS, Ground, MapDef, PropMesh, TileGrid, WallMesh, npc_slot,
 };
+use legaia_expansion_format::map_detail::Decoration;
 use legaia_expansion_format::refs::DiscRef;
 use legaia_scene_formats::field_objects::{
     CELL_GROUND_DEPTH_SORTED, CELL_WALK_VISIBLE, COLLISION_GRID_OFFSET, GRID_DIM,
@@ -54,6 +55,7 @@ pub mod ceiling;
 pub mod detail;
 pub mod footprint;
 pub mod gltf;
+mod image_job;
 pub mod surround;
 pub mod terrain;
 pub mod tmd_ops;
@@ -61,6 +63,7 @@ pub mod vram_alloc;
 pub mod warm;
 
 use detail::{LibMesh, MeshLibrary, VramPatch};
+pub use image_job::FieldImageJob;
 
 /// The length of a synthetic field image: the `0x12000`-byte map plus the
 /// `0x800`-byte fallback window the scene loader stages behind it (here all
@@ -392,7 +395,7 @@ pub struct FieldImage {
     /// record, and the prop's is placed).
     pub dropped_decorations: usize,
     /// The decoration cell size the bake settled on, in tiles a side
-    /// (`1` = one baked mesh a tile; see [`write_decorations`]).
+    /// (`1` = one baked mesh a tile; see [`FieldImageJob`]).
     pub decoration_chunk: usize,
     /// Map tiles whose cell drew a mesh (a kept retail cell, a wall, a mesh
     /// ground) that a placed prop replaced: a cell names one record, so the
@@ -440,9 +443,15 @@ impl CollisionInputs {
 /// rebuilding this region alone.
 pub fn collision_grid(def: &MapDef, grid: &TileGrid, inputs: &CollisionInputs) -> Vec<u8> {
     let mut img = vec![0u8; COLLISION_GRID_OFFSET + GRID_DIM * GRID_DIM];
-    write_solid_collision(&mut img, def, grid, inputs.terrain_walls.as_deref(), &|m| {
-        inputs.raw(m)
-    });
+    let decorations = def.decorations().unwrap_or_default();
+    write_solid_collision(
+        &mut img,
+        def,
+        grid,
+        inputs.terrain_walls.as_deref(),
+        &decorations,
+        &|m| inputs.raw(m),
+    );
     img.split_off(COLLISION_GRID_OFFSET)
 }
 
@@ -455,6 +464,7 @@ fn write_solid_collision<'r>(
     def: &MapDef,
     grid: &TileGrid,
     terrain_walls: Option<&[u8]>,
+    decorations: &[Decoration],
     raw: &dyn Fn(&PropMesh) -> Option<&'r [u8]>,
 ) -> usize {
     write_collision_grid(img, def, grid, terrain_walls);
@@ -479,12 +489,7 @@ fn write_solid_collision<'r>(
         }
     }
     let mut solid_decorations = 0;
-    for d in def
-        .decorations()
-        .unwrap_or_default()
-        .iter()
-        .filter(|d| d.solid)
-    {
+    for d in decorations.iter().filter(|d| d.solid) {
         let Some(h) = raw(&d.mesh).and_then(|r| footprint::base_hull(r, d.rotation, d.scale))
         else {
             continue;
@@ -502,9 +507,13 @@ fn write_solid_collision<'r>(
 }
 
 /// [`CollisionInputs::solid_meshes`] of `def` from the mesh library.
-fn solid_meshes(def: &MapDef, lib: Option<&MeshLibrary>) -> Result<Vec<(PropMesh, Vec<u8>)>> {
+fn solid_meshes(
+    def: &MapDef,
+    decorations: &[Decoration],
+    lib: Option<&MeshLibrary>,
+) -> Vec<(PropMesh, Vec<u8>)> {
     let Some(lib) = lib else {
-        return Ok(Vec::new());
+        return Vec::new();
     };
     let mut out: Vec<(PropMesh, Vec<u8>)> = Vec::new();
     let meshes = def
@@ -513,10 +522,10 @@ fn solid_meshes(def: &MapDef, lib: Option<&MeshLibrary>) -> Result<Vec<(PropMesh
         .filter(|p| p.solid && p.top.is_none())
         .map(|p| p.mesh.clone())
         .chain(
-            def.decorations()?
-                .into_iter()
+            decorations
+                .iter()
                 .filter(|d| d.solid)
-                .map(|d| d.mesh),
+                .map(|d| d.mesh.clone()),
         );
     for m in meshes {
         if out.iter().any(|(k, _)| *k == m) {
@@ -526,7 +535,7 @@ fn solid_meshes(def: &MapDef, lib: Option<&MeshLibrary>) -> Result<Vec<(PropMesh
             out.push((m, r.to_vec()));
         }
     }
-    Ok(out)
+    out
 }
 
 /// Build the synthetic field image of `def` (whose resolved tiles are
@@ -540,153 +549,18 @@ pub fn build_field_map_image(
 }
 
 /// [`build_field_map_image`] with the generated wall-box meshes the image's
-/// wall records name.
+/// wall records name: a [`FieldImageJob`] run to its end.
 pub fn build_field_image(
     def: &MapDef,
     grid: &TileGrid,
     base: BaseInputs<'_>,
 ) -> Result<FieldImage> {
-    let [ox, oy] = def.tiles.origin.map(usize::from);
-    // The last map row's walls land one byte row lower.
-    if ox + grid.width + 1 > GRID_DIM || oy + grid.height + 1 > GRID_DIM {
-        bail!(
-            "a {} x {} map at origin ({ox}, {oy}) runs off the {GRID_DIM}-tile field grid",
-            grid.width,
-            grid.height
-        );
-    }
-    let mut img = vec![0u8; FIELD_IMAGE_LEN];
-    let keep = def.base.geometry == BaseGeometry::Keep;
-    if keep {
-        let Some(map) = base.base_map else {
-            bail!("geometry = \"keep\" needs the base scene's field map");
-        };
-        // The object records and cells only: the collision grid and the
-        // trigger block are the pack's.
-        let n = map.len().min(TRIGGER_BLOCK_OFFSET);
-        img[..COLLISION_GRID_OFFSET].copy_from_slice(&map[..COLLISION_GRID_OFFSET.min(n)]);
-        if n > OBJECT_GRID_OFFSET {
-            img[OBJECT_GRID_OFFSET..n].copy_from_slice(&map[OBJECT_GRID_OFFSET..n]);
+    let mut job = FieldImageJob::default();
+    loop {
+        if let Some(image) = job.step(def, grid, base)? {
+            return Ok(image);
         }
     }
-    // A terrain whose cells borrow another scene's VRAM paints with the
-    // library's rewritten copy (the heights are the same either way).
-    // The library built it already for the blend palettes.
-    let computed;
-    let surface = match base.library.and_then(|l| l.terrain_surface.as_deref()) {
-        Some(s) => Some(s),
-        None => {
-            let borrowed = base
-                .library
-                .and_then(|l| l.terrain.as_ref())
-                .map(|t| MapDef {
-                    terrain: Some(t.clone()),
-                    ..def.clone()
-                });
-            computed = borrowed.as_ref().unwrap_or(def).terrain_surface()?;
-            computed.as_ref()
-        }
-    };
-    let terrain_walls = match surface {
-        Some(_) => Some(def.terrain_walls(grid)?),
-        None => None,
-    };
-    // The decorations are expanded once more below; an error stops the
-    // build there, as it did before.
-    def.decorations()?;
-    let solid_decorations =
-        write_solid_collision(&mut img, def, grid, terrain_walls.as_deref(), &|m| {
-            base.library.and_then(|lib| solid_mesh_raw(lib, m))
-        });
-    let collision = CollisionInputs {
-        terrain_walls,
-        solid_meshes: solid_meshes(def, base.library)?,
-    };
-    let mut added = Added {
-        len: base.geometry_len,
-        meshes: Vec::new(),
-    };
-    let mut cell_items = Vec::new();
-    let (mut free, covered_cells, anchors, open_large_props) = write_objects(
-        &mut img,
-        def,
-        grid,
-        base,
-        keep,
-        &mut added,
-        surface,
-        &mut cell_items,
-    )?;
-    // Past the floor's edge: the map's surround (a terrain draws its own
-    // skirt instead).
-    if surface.is_none() {
-        surround::write_surround(&mut img, def, grid, &mut added, &mut free)?;
-    }
-    // Over the floor: the ceiling's underside and the chains its hung items
-    // hang from, baked with the decorations.
-    cell_items.extend(ceiling::ceiling_items(
-        &img,
-        def,
-        grid,
-        base.library,
-        surface,
-    )?);
-    if let Some(s) = surface {
-        let foam = base.library.and_then(|l| l.foam_sheet.as_ref());
-        let no_stp = Default::default();
-        let stp = base.library.map_or(&no_stp, |l| &l.stp_cluts);
-        let vram = base
-            .library
-            .and_then(|l| l.terrain_vram.as_ref())
-            .map(|v| &*v.0);
-        let made = base
-            .library
-            .and_then(|l| l.terrain_tiles.as_ref())
-            .and_then(|t| t.finished(grid.width * grid.height));
-        let tiles = match made {
-            Some(t) => t.to_vec(),
-            None => terrain::tile_meshes(def, grid, s, foam, stp, vram)?,
-        };
-        for (tile, raw) in tiles {
-            cell_items.push(Item {
-                tile,
-                src: ItemSrc::Raw(raw),
-                offset: [0.0; 3],
-                rotation: [0.0; 3],
-                scale: 1.0,
-                lift: Some(0.0),
-            });
-        }
-        if let Some(sky) = def.terrain.as_ref().and_then(|t| t.sky.as_ref()) {
-            let (tile, raw) = terrain::sky_mesh(def, grid, sky)?;
-            cell_items.push(Item {
-                tile,
-                src: ItemSrc::Raw(raw.into()),
-                offset: [0.0; 3],
-                rotation: [0.0; 3],
-                scale: 1.0,
-                lift: Some(0.0),
-            });
-        }
-    }
-    let (dropped, chunk) = write_decorations(
-        &mut img, def, grid, base, &mut added, &mut free, surface, cell_items,
-    )?;
-    // A kept room keeps its own floor steps (`KeptFloor`).
-    let kept = KeptFloor::new(def, grid, base.base_map);
-    let records: Vec<ElevationOverride> = kept.records().iter().copied().take(0x7F0).collect();
-    write_trigger_block(&mut img, &records);
-    Ok(FieldImage {
-        image: img,
-        added_tmds: added.meshes,
-        dropped_decorations: dropped,
-        decoration_chunk: chunk,
-        covered_cells,
-        prop_anchors: anchors,
-        open_large_props,
-        solid_decorations,
-        collision,
-    })
 }
 
 /// The `+0x4000` grid. Everything off the map is a wall; a void tile takes
@@ -1379,310 +1253,6 @@ pub fn decal_tmd_draped(
         }],
         scale: LEGAIA_OBJECT_SCALE,
     }])
-}
-
-/// Bake the map's decorations ([`MapDef::decorations`]) into its object
-/// cells: every decorated tile's cell gets a record of its own whose mesh is
-/// the tile's previous cell mesh (a wall box, a mesh ground, a kept retail
-/// decoration) with every decoration of the tile baked in beside it
-/// ([`tmd_ops::bake`]). The record keeps the tile's ground texture, so the
-/// floor under the decorations still draws.
-///
-/// A map decorated on more tiles than it has free records bakes **cells of
-/// `c x c` tiles** instead: each cell's decorations move onto one anchor tile
-/// of the cell (offset by the tile distance, lifted by the floor tiers'
-/// difference), which keeps the record count under the `0x200`-record table.
-/// The draw is the same; a baked cell is culled with its anchor tile.
-///
-/// A placed prop's tile keeps its prop: its decorations are dropped (the
-/// cell names one record, and a prop's is placed). Returns how many were
-/// dropped and the cell size used.
-///
-/// On a terrain map (`surface`) the terrain's own tile meshes and the
-/// walls lifted onto it (`cell_items`) bake first, every decoration stands
-/// on the surface under it, and a cell whose anchor tile holds a placed
-/// prop anchors on another tile of the cell (or a neighbouring cell)
-/// instead of dropping its parts: the ground must draw.
-#[allow(clippy::too_many_arguments)]
-fn write_decorations(
-    img: &mut [u8],
-    def: &MapDef,
-    grid: &TileGrid,
-    base: BaseInputs<'_>,
-    added: &mut Added,
-    free: &mut Vec<usize>,
-    surface: Option<&legaia_expansion_format::terrain::TerrainSurface>,
-    cell_items: Vec<Item>,
-) -> Result<(usize, usize)> {
-    use legaia_scene_formats::field_objects::FLAG_PLACED;
-    let kept = KeptFloor::new(def, grid, base.base_map);
-    // Decorations name their meshes; decals are meshes built here.
-    let mut decos: Vec<Item> = cell_items;
-    decos.extend(def.decorations()?.into_iter().map(|d| Item {
-        tile: d.tile,
-        src: ItemSrc::Mesh(d.mesh),
-        offset: d.offset,
-        rotation: d.rotation,
-        scale: d.scale,
-        lift: None,
-    }));
-    for d in def.decals()? {
-        // On a terrain the decal drapes over the surface: each vertex at
-        // the ground under it, relative to the ground at its centre (where
-        // the bake stands it).
-        let raw = match surface {
-            Some(s) => {
-                let (cx, cz) = def.tile_centre(d.tile[0], d.tile[1]);
-                let (ox, oz) = (cx as f32 + d.offset[0], cz as f32 + d.offset[2]);
-                let ground = |x: f32, z: f32| {
-                    s.field
-                        .sample_world(x.round() as i32, z.round() as i32)
-                        .unwrap_or(0) as f32
-                };
-                let h0 = ground(ox, oz);
-                let (sy, cy) = d.yaw.to_radians().sin_cos();
-                let drape = move |x: f32, z: f32| {
-                    // The bake turns the mesh by `Ry(yaw)`.
-                    let (wx, wz) = (ox + cy * x + sy * z, oz - sy * x + cy * z);
-                    -(ground(wx, wz) - h0)
-                };
-                decal_tmd_draped(&d, Some(&drape))?
-            }
-            None => decal_tmd(&d)?,
-        };
-        decos.push(Item {
-            tile: d.tile,
-            src: ItemSrc::Raw(raw.into()),
-            offset: d.offset,
-            rotation: [0.0, d.yaw, 0.0],
-            scale: 1.0,
-            lift: None,
-        });
-    }
-    if decos.is_empty() {
-        return Ok((0, 1));
-    }
-    let Some(lib) = base.library else {
-        bail!("decorations need the map's mesh library");
-    };
-    let cell_off = |gc: usize, gr: usize| OBJECT_GRID_OFFSET + (gr * GRID_DIM + gc) * 2;
-    let ladder = def.floor_ladder().unwrap_or([0; FLOOR_TIERS]);
-    let corners = |tile: [u16; 2]| grid.corners(&ladder, tile[0].into(), tile[1].into());
-    // The floor an item stands on: its own lift, the terrain under it, or
-    // the tile's floor there, sloped between its corners at a tier's edge.
-    let item_floor = |d: &Item| -> f32 {
-        if let Some(l) = d.lift {
-            return l;
-        }
-        match surface {
-            Some(s) => {
-                let (cx, cz) = def.tile_centre(d.tile[0], d.tile[1]);
-                s.field
-                    .sample_world(
-                        cx + d.offset[0].round() as i32,
-                        cz + d.offset[2].round() as i32,
-                    )
-                    .unwrap_or(0) as f32
-            }
-            None => {
-                corners(d.tile).floor_at(d.offset[0], d.offset[2])
-                    + kept.step_up_on(
-                        def,
-                        d.tile[0],
-                        d.tile[1],
-                        d.offset[0].round() as i32,
-                        d.offset[2].round() as i32,
-                    ) as f32
-            }
-        }
-    };
-    let placed_at = |img: &[u8], c: u16, r: u16| -> bool {
-        let (gc, gr) = grid_tile(def, c, r);
-        let o = cell_off(gc, gr);
-        let idx = usize::from(u16::from_le_bytes([img[o], img[o + 1]]) & OBJECT_INDEX_MASK);
-        idx != 0 && {
-            let rec = &img[idx * OBJECT_RECORD_STRIDE..];
-            u16::from_le_bytes([rec[0x12], rec[0x13]]) & FLAG_PLACED != 0
-        }
-    };
-    // A placed prop's anchor cell names its placed record; decorations
-    // there are left out below (`FLAG_PLACED`).
-    let mut dropped = 0;
-    let decos: Vec<_> = decos
-        .into_iter()
-        .filter(|d| {
-            let keep = usize::from(d.tile[0]) < grid.width && usize::from(d.tile[1]) < grid.height;
-            dropped += usize::from(!keep);
-            keep
-        })
-        .collect();
-    // The smallest cell size whose decorated cells fit the free records.
-    let cells_at = |c: u16| -> std::collections::BTreeSet<[u16; 2]> {
-        decos
-            .iter()
-            .map(|d| [d.tile[0] / c, d.tile[1] / c])
-            .collect()
-    };
-    let chunk = (1..=8u16)
-        .find(|&c| cells_at(c).len() <= free.len())
-        .context("the map's decorations need more object records than a map has")?;
-    let mut groups: std::collections::BTreeMap<[u16; 2], Vec<&Item>> = Default::default();
-    for d in &decos {
-        groups
-            .entry([d.tile[0] / chunk, d.tile[1] / chunk])
-            .or_default()
-            .push(d);
-    }
-    // On a terrain a cell anchors on any of its tiles but a placed prop's;
-    // a cell with none joins the nearest cell that has one.
-    let mut anchors: std::collections::BTreeMap<[u16; 2], [u16; 2]> = Default::default();
-    if surface.is_some() {
-        let free_tile = |key: [u16; 2]| -> Option<[u16; 2]> {
-            let (c0, r0) = (key[0] * chunk, key[1] * chunk);
-            let mid = (f32::from(chunk) - 1.0) / 2.0;
-            (0..chunk)
-                .flat_map(|dr| (0..chunk).map(move |dc| [c0 + dc, r0 + dr]))
-                .filter(|t| usize::from(t[0]) < grid.width && usize::from(t[1]) < grid.height)
-                .filter(|t| !placed_at(img, t[0], t[1]))
-                .min_by(|a, b| {
-                    let d = |t: &[u16; 2]| {
-                        (f32::from(t[0] - c0) - mid).powi(2) + (f32::from(t[1] - r0) - mid).powi(2)
-                    };
-                    d(a).total_cmp(&d(b)).then(a.cmp(b))
-                })
-        };
-        let keys: Vec<[u16; 2]> = groups.keys().copied().collect();
-        for key in keys {
-            if let Some(t) = free_tile(key) {
-                anchors.insert(key, t);
-                continue;
-            }
-            let list = groups.remove(&key).expect("a key of the map");
-            let mut target = None;
-            'search: for ring in 1..=3i32 {
-                for dr in -ring..=ring {
-                    for dc in -ring..=ring {
-                        let (c, r) = (i32::from(key[0]) + dc, i32::from(key[1]) + dr);
-                        if c < 0 || r < 0 {
-                            continue;
-                        }
-                        let k = [c as u16, r as u16];
-                        if let Some(t) = free_tile(k) {
-                            target = Some((k, t));
-                            break 'search;
-                        }
-                    }
-                }
-            }
-            match target {
-                Some((k, t)) => {
-                    anchors.insert(k, t);
-                    groups.entry(k).or_default().extend(list);
-                }
-                None => dropped += list.len(),
-            }
-        }
-    }
-    // The distinct meshes the decorations place, each read once.
-    let mut bake_cache = tmd_ops::BakeCache::default();
-    tmd_ops::begin_bakes();
-    for (key, list) in &groups {
-        // The anchor: the cell's decorated tile nearest the cell's centre.
-        let anchor = if let Some(&t) = anchors.get(key) {
-            t
-        } else if chunk == 1 {
-            list[0].tile
-        } else {
-            let cx = f32::from(list[0].tile[0] / chunk * chunk) + f32::from(chunk) / 2.0 - 0.5;
-            let cz = f32::from(list[0].tile[1] / chunk * chunk) + f32::from(chunk) / 2.0 - 0.5;
-            list.iter()
-                .map(|d| d.tile)
-                .min_by(|a, b| {
-                    let da = (f32::from(a[0]) - cx).powi(2) + (f32::from(a[1]) - cz).powi(2);
-                    let db = (f32::from(b[0]) - cx).powi(2) + (f32::from(b[1]) - cz).powi(2);
-                    da.total_cmp(&db).then(a.cmp(b))
-                })
-                .expect("a group has a decoration")
-        };
-        let (gc, gr) = grid_tile(def, anchor[0], anchor[1]);
-        let o = cell_off(gc, gr);
-        let cell = u16::from_le_bytes([img[o], img[o + 1]]);
-        let rec_idx = usize::from(cell & OBJECT_INDEX_MASK);
-        let mut record = [0u8; OBJECT_RECORD_STRIDE];
-        if rec_idx != 0 {
-            record.copy_from_slice(
-                &img[rec_idx * OBJECT_RECORD_STRIDE..(rec_idx + 1) * OBJECT_RECORD_STRIDE],
-            );
-        }
-        let flags = u16::from_le_bytes([record[0x12], record[0x13]]);
-        if flags & FLAG_PLACED != 0 {
-            dropped += list.len();
-            continue;
-        }
-        let mut parts: Vec<tmd_ops::Placed<'_>> = Vec::new();
-        // The tile's own cell mesh stays as the first part.
-        if rec_idx != 0 && flags & 0x2 != 0 {
-            let m = u16::from_le_bytes([record[0x10], record[0x11]]);
-            let raw = added
-                .raw(m, lib)
-                .with_context(|| format!("tile {anchor:?}: cell mesh {m} has no bytes"))?;
-            parts.push(tmd_ops::Placed {
-                raw,
-                offset: [0.0; 3],
-                rotation: [0.0; 3],
-                scale: 1.0,
-                frame: None,
-            });
-        }
-        // The record's own offset and angles move the whole cell mesh; the
-        // decorations go through their inverse so they land where placed.
-        let word = |o: usize| i16::from_le_bytes([record[o], record[o + 1]]);
-        let rec_off = [f32::from(word(0)), f32::from(word(2)), -f32::from(word(4))];
-        let rec_rot = [8, 10, 12].map(|o| f32::from(word(o) as u16 & 0x0FFF) * 360.0 / 4096.0);
-        let frame = (rec_off != [0.0; 3] || rec_rot != [0.0; 3]).then(|| {
-            let r = tmd_ops::rotation_deg(rec_rot);
-            let inv: tmd_ops::Mat3 = std::array::from_fn(|i| std::array::from_fn(|j| r[j][i]));
-            (inv, rec_off)
-        });
-        let h0 = if surface.is_some() {
-            0.0
-        } else {
-            corners(anchor).cell_height() as f32
-        };
-        for d in list.iter() {
-            let raw: &[u8] = match &d.src {
-                ItemSrc::Mesh(m) => lib
-                    .raw(m)
-                    .with_context(|| format!("decoration mesh {m:?} did not resolve"))?,
-                ItemSrc::Raw(r) => r,
-            };
-            let dx = (f32::from(d.tile[0]) - f32::from(anchor[0])) * 128.0;
-            let dz = (f32::from(d.tile[1]) - f32::from(anchor[1])) * 128.0;
-            let lift = item_floor(d) - h0;
-            // Map frame (y up) to the retail field frame (y down).
-            parts.push(tmd_ops::Placed {
-                raw,
-                offset: [d.offset[0] + dx, -(d.offset[1] + lift), d.offset[2] + dz],
-                rotation: d.rotation,
-                scale: d.scale,
-                frame,
-            });
-        }
-        let baked = tmd_ops::bake_kept(&parts, &mut bake_cache)
-            .with_context(|| format!("decorations of tile {anchor:?}"))?;
-        drop(parts);
-        let mesh = added.index(baked, "a decoration")?;
-        let slot = free
-            .pop()
-            .context("out of object records placing a decoration")?;
-        let flags = flags | FLAGS_DECORATION;
-        record[0x10..0x12].copy_from_slice(&mesh.to_le_bytes());
-        record[0x12..0x14].copy_from_slice(&flags.to_le_bytes());
-        img[slot * OBJECT_RECORD_STRIDE..(slot + 1) * OBJECT_RECORD_STRIDE]
-            .copy_from_slice(&record);
-        set_cell(img, o, slot as u16 | cell_gates(flags));
-    }
-    Ok((dropped, usize::from(chunk)))
 }
 
 /// The `+0x10000` block's header chain: `offset[0] = 0x12`, each next

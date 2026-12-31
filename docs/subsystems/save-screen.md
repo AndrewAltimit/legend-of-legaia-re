@@ -438,7 +438,7 @@ test is whether the party owns anything to sell. See [shop.md](shop.md).
 |---|---|---|---|
 | Pill row (`SLOT 1` / `SLOT 2`) | a memory-card **port** | 2 | the card channel's port (`chan = port * 16 + sub_op`) |
 | 5x3 grid | a **save number** on that card (one cell per number) | 15 | the directory walk `FUN_801E1208`; per-slot buffer `0x801EF1B8 + N * 0x100` |
-| (filename) | nothing: it follows from the cell | - | `BASCUS-94254PRO-<nn>`, `nn` = list position `_DAT_801F0210` |
+| (filename) | nothing: it follows from the cell | - | `BASCUS-94254PRO-<nn>` ([by release](#file-names-by-release)), `nn` = list position `_DAT_801F0210` |
 
 The card is read between the first two, while "Now checking. Do not remove
 MEMORY CARD" is shown.
@@ -736,13 +736,26 @@ stops. The port's timer is `SaveSelectSession::confirm_t`; a film of an
 overwrite refused with No matches on every frame *(disassembly + capture)*.
 
 Circle on the grid plays the opening movement in reverse (sub-mode `0x14`,
-`0x801DE030..0x801DE060`). The block cursor goes back to cell 0, the fade
+`0x801DE030..0x801DE060`). The block cursor goes back to the
+[last save number used](#the-last-save-number), the fade
 `0x801EF1A0` falls by the frame step `<< 8`, which moves the grid off to the
 right and the panel down over sixteen frames. From the frame it reaches zero,
 the slide timer `0x801EF194` falls the same way and brings the picked pill back
 to the row. No pad is read during the movement. The port's
 `SaveSelectSession::backing_out` steps the two timers, and a film of the Save
 grid in `conc` matches it on every frame *(disassembly + capture)*.
+
+#### The last save number
+
+The block cursor opens on the save number last loaded or saved. Answering Yes
+to the question stores the cell in `_DAT_8007B7CC` (`0x801DED2C`), for a Load
+and a Save alike. The init arm (`0x801DD910`) and the pill row's sub-mode `0x14`
+(`0x801DDF78`) derive the cursor's row and column from it. The word is part of
+the executable's data and starts at `0`, and nothing else on the disc writes it,
+so it lasts until the console is reset. A game continued from save No.3 opens its Save
+grid on No.3 *(disassembly + capture, on the four European discs)*. The port
+keeps the number in `SaveScreenFlow::save_number`, and both hosts pass it from
+the title's Continue to the pause menu's Save and back.
 
 The grid draws the block cursor before it applies the d-pad (`jal 0x801E06C0`
 at `0x801DFD94`), so a move is visible one frame after its press
@@ -907,8 +920,41 @@ the asynchronous poll and failure in the format path.
 | `BISCPS-10059PRO-` | JP (SCPS-10059) | `0x801EF054` (file `0x2083C`) |
 
 The sixteenth character is a hyphen (not `PRO_`), and the two save-number
-digits follow it. For each match the walk writes a per-slot record at
+digits follow it. The European discs run the same walk over literals of
+[their own](#file-names-by-release). For each match the walk writes a per-slot record at
 `slot_idx * 0x40 + 0x801F2A88` and the class byte at `0x801F2A48 + slot_idx`.
+
+<a id="file-names-by-release"></a>
+
+**File names by release.** The menu overlay (PROT 0899) holds three filename
+literals: the prefix it writes, twice, and one other prefix it reads. The file
+offsets are in each disc's own entry.
+
+| Disc | Writes | Also lists | File offsets |
+|---|---|---|---|
+| USA | `BASCUS-94254PRO-` | `BISCPS-10059PRO-` | `0x2080C`, `0x20824`, `0x2083C` |
+| French | `BESCES-01944PRO-` | the same | `0x20B98`, `0x20BB0`, `0x20BC8` |
+| German | `BESCES-01945PRO-` | `BESCES-01944PRO-` | `0x20BE8`, `0x20C00`, `0x20C18` |
+| Italian | `BESCES-01946PRO-` | `BESCES-01944PRO-` | `0x20B44`, `0x20B5C`, `0x20B74` |
+| Spanish | `BESCES-01947PRO-` | `BESCES-01944PRO-` | `0x20B88`, `0x20BA0`, `0x20BB8` |
+
+A console therefore lists no save of another continent. The "Old Filename"
+caption compares with the second literal (USA `0x801E09E0`, Spanish
+`0x801E1B5C`, French `0x801E1624`), so the French disc prints it on every save
+of its own. Saving over a file with the second prefix erases it and creates one
+with the first (USA `0x801DED70`, Spanish `0x801DFE44`).
+
+The rest of the block is the same on every release: the title template is the
+same Shift-JIS text and the composer `FUN_801E1934` the same instructions. Only
+the [play clock](#the-play-clock) counts at another rate.
+
+The port writes the playing disc's name and clock rate
+(`legaia_save::card::SaveNaming`, `save_clock_hz`), and renames a file of another
+release when it saves over it. It reads more than a console does: every
+release's saves are listed on every disc, so a USA card continues on a European
+disc and the reverse. Where two files have the same number, the one the
+console would list is taken. `crates/engine-shell/tests/pal_saves_disc.rs`
+saves and continues in all three directions.
 
 **Filling the table (`FUN_801E3AF0`).** This enumerates the directory. It
 formats `"bu%1d%1d:*"` (the wildcard selects a device, so every file
@@ -1281,14 +1327,18 @@ pacer `FUN_80016B6C` adds the frame step `DAT_1F800393` once per game frame
 while bit `0x800` of `_DAT_1F800394` is set (`0x80016ED0..0x80016EFC`), which
 is 60 a second in every mode a player reaches. The save screen's time line
 divides it by `216000` for hours and `3600` for total minutes, clamping the
-display at `99:59` (`0x801DD5C8..0x801DD618`). The New Game slate zeroes it
+display at `99:59` (`0x801DD5C8..0x801DD618`). A European console counts fifty
+a second, and its save screen divides by `180000` and `3000` (Spanish
+`0x801E1C38..0x801E1C78`, against `0x801E0AC0..0x801E0B00` on USA), so a block's
+clock is read at the rate its file name stands for. The New Game slate zeroes it
 with the rest of the `0x1A18`-byte window (`FUN_8001DCF8`'s byte loop at
 `0x8001DE6C..0x8001DE88`); the `sw zero` at `0x8001DD58` in the same routine is
 `0x8007BA90` (`lui 0x8008` with offset `-0x4570`), not this counter. The port
 counts one per simulation tick
 ([`host-drift.md`](../tooling/host-drift/decisions-frame-loop.md#the-play-clock-counts-ticks)).
 The engine keeps whole seconds (`SaveExtV2::play_time_seconds`): it reads
-`counter / 60` from a block and writes `seconds * 60`. The `LGXE` tail of a
+`counter / 60` from a block and writes `seconds * 60`, or `50` for a European
+file. The `LGXE` tail of a
 block written by the engine has the same seconds, and that value is used when
 it is present.
 
@@ -1970,7 +2020,7 @@ retail framebuffers of the parked panel. The title row sits at
 | Element | Call | x | y |
 |---|---|---|---|
 | `No.` / numeral badge | `FUN_801E3FF0` records 3 / 2, numeral `u = slot << 4` | 8 / 30 | `local_34 - 8` |
-| "Old Filename" (`0x801CF330`) | only when the card filename matches `BISCPS-10059PRO-` | 48 | `local_34` |
+| "Old Filename" (`0x801CF330`) | only when the card filename matches the [second prefix](#file-names-by-release) (`BISCPS-10059PRO-`) | 48 | `local_34` |
 | Location (summary `+0x00`) | `FUN_80036888`, after the validity test below | 48 | `local_34 + 4` |
 | `Time ` (`0x801CF340`) | `FUN_80036888` | 208 | `local_34 + 4` |
 | Hours / minutes / seconds | `FUN_80034E4C(v, 2, x, y)`, two zero-padded 8x12 cells each | 236 / 260 / 284 | `local_34 + 4` |

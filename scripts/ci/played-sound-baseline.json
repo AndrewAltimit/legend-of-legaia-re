@@ -53,15 +53,15 @@
       "recording": "3b4ccb6aaf84"
     },
     "dome": {
-      "within": 0.736,
-      "level": -0.25,
+      "within": 0.962,
+      "level": -0.03,
       "missing": 0,
       "extra": 0,
-      "steady": 0.736,
-      "aligned": 0.811,
+      "steady": 0.962,
+      "aligned": 0.962,
       "clipped": [
         1658,
-        1583
+        1627
       ],
       "recording": "b002091d5e81"
     },
@@ -97,7 +97,7 @@
       "missing": 0,
       "extra": 0,
       "steady": 0.966,
-      "aligned": 1.0,
+      "aligned": 0.966,
       "clipped": [
         0,
         0
@@ -139,7 +139,7 @@
       "aligned": 1.0,
       "clipped": [
         350,
-        460
+        431
       ],
       "recording": "76787390c7f8"
     },
@@ -170,15 +170,15 @@
       "recording": "64a81e5de522"
     },
     "map_fight": {
-      "within": 0.407,
-      "level": 0.17,
+      "within": 0.983,
+      "level": 0.03,
       "missing": 0,
-      "extra": 1,
-      "steady": 0.263,
-      "aligned": 0.746,
+      "extra": 0,
+      "steady": 0.983,
+      "aligned": 0.983,
       "clipped": [
         2688,
-        1761
+        3121
       ],
       "recording": "eb54714b1c0e"
     },
@@ -226,7 +226,7 @@
       "level": 0.04,
       "missing": 0,
       "extra": 0,
-      "steady": 0.871,
+      "steady": 1.0,
       "aligned": 1.0,
       "clipped": [
         0,
@@ -240,7 +240,7 @@
       "missing": 0,
       "extra": 0,
       "steady": 0.983,
-      "aligned": 0.966,
+      "aligned": 0.975,
       "clipped": [
         698,
         796
@@ -314,14 +314,14 @@
     },
     "voiced_zeto": {
       "within": 1.0,
-      "level": -0.1,
+      "level": -0.01,
       "missing": 0,
       "extra": 0,
-      "steady": 0.744,
-      "aligned": 0.974,
+      "steady": 0.846,
+      "aligned": 1.0,
       "clipped": [
         18,
-        36
+        17
       ],
       "recording": "c040b4220654"
     }

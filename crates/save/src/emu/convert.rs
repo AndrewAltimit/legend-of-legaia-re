@@ -39,6 +39,14 @@ impl SingleSave {
     pub fn name(&self) -> String {
         super::ascii_field(&self.frame[10..0x1E])
     }
+
+    /// The save under file name `name`, for one whose container carried none.
+    pub fn filed_as(self, name: &str) -> Self {
+        Self {
+            frame: synth_frame(name),
+            data: self.data,
+        }
+    }
 }
 
 /// The frame a card holds for a one-block save named `name`.

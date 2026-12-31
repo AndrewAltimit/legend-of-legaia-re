@@ -84,6 +84,7 @@
       <tr><td>See-through walls</td><td>Walls between the camera and you fade, except in cutscenes.</td><td>on</td><td><kbd>F4</kbd></td><td><code>--no-occlusion-fade</code></td></tr>
       <tr><td>Smooth motion</td><td>Cameras, walking, townsfolk and their animations, and the map screen move every frame. Off steps them 15 to 30 times a second, as the original does.</td><td>on</td><td>-</td><td>off = <code>--no-smooth-motion</code></td></tr>
       <tr><td>Living ground pulse</td><td>Keeps the living-flesh ground of a few scenes rolling, which the original leaves still. Applies from the next scene you enter.</td><td>on</td><td>-</td><td>off = <code>--no-entry-pulse</code></td></tr>
+      <tr><td>Walk in scenes</td><td>Your character walks when a story scene moves them. Off: they slide along in a standing pose, as in the original.</td><td>on</td><td>-</td><td>off = <code>--no-script-walk</code></td></tr>
     </tbody>
   </table>
   </div>
@@ -103,11 +104,12 @@
       <tr><td>Heal numbers</td><td>Show the amount, in green, over a character healed in battle. The original only counts the HP figure up.</td><td>off</td><td>-</td><td>on = <code>--heal-numerals</code></td></tr>
       <tr><td>Reduce flashing</td><td>Softens fast-flashing light effects (a photosensitivity guard). Off shows them exactly as the original does.</td><td>on</td><td>-</td><td>-</td></tr>
       <tr><td>Pause when not focused</td><td>Pause the game and its music while you are in another window (on the play page: another window or tab). Off keeps it running, for streaming.</td><td>off</td><td>-</td><td>-</td></tr>
+      <tr><td>Controller buttons</td><td>Whose buttons the hints show. <em>Automatic</em> shows your controller's own when the game is sure which one it is, and PlayStation buttons when it is not.</td><td>Automatic</td><td>-</td><td>-</td></tr>
       <tr><td>Stick dead zone</td><td>How far a controller's stick moves before it walks or moves a cursor, 20% to 80%. Raise it if a worn stick drifts. Lower it to react to a lighter push.</td><td>50%</td><td>-</td><td>-</td></tr>
     </tbody>
   </table>
   </div>
-  <p><a href="../subsystems/field-locomotion.html#smooth-actors">Smooth actors</a> describes how <em>Smooth motion</em> works. On the play page, <em>Smooth motion</em>, <em>Instant controls</em> and <em>Skip loading pauses</em> are under <em>Gameplay tweaks</em>, and the stick dead zone is in the <em>Controls</em> card.</p>
+  <p><a href="../subsystems/field-locomotion.html#smooth-actors">Smooth actors</a> describes how <em>Smooth motion</em> works. On the play page, <em>Smooth motion</em>, <em>Instant controls</em> and <em>Skip loading pauses</em> are under <em>Gameplay tweaks</em>, and <em>Controller buttons</em> and the stick dead zone are in the <em>Controls</em> card.</p>
 
   <h4 id="opt-tweaks">Gameplay tweaks</h4>
   <div class="table-wrap">
@@ -275,7 +277,7 @@
   <h3 id="two-files">Where options are stored</h3>
   <p>The game's own options are in <code>legaia-options.toml</code>, which the launcher and the game both change. Others are in <code>launcher.toml</code>, and the launcher passes each one to the game as a flag when it starts:</p>
   <ul class="bullets">
-    <li><code>legaia-options.toml</code>: all of Window (the size is <code>window_scale</code> and Pixel-exact scaling is <code>integer_scale</code>), Lighting and Sound; Graphics except <em>PlayStation pixel look</em>; <em>Camera distance</em>, <em>See-through walls</em>, <em>Free-angle movement</em>, <em>Cast speed controls</em>, <em>Reduce flashing</em>, <em>Pause when not focused</em>, <em>Stick dead zone</em>, the two culling options and <em>PAL speed (50 Hz)</em>.</li>
+    <li><code>legaia-options.toml</code>: all of Window (the size is <code>window_scale</code> and Pixel-exact scaling is <code>integer_scale</code>), Lighting and Sound; Graphics except <em>PlayStation pixel look</em>; <em>Camera distance</em>, <em>See-through walls</em>, <em>Walk in scenes</em>, <em>Free-angle movement</em>, <em>Cast speed controls</em>, <em>Reduce flashing</em>, <em>Pause when not focused</em>, <em>Controller buttons</em>, <em>Stick dead zone</em>, the two culling options and <em>PAL speed (50 Hz)</em>.</li>
     <li><code>launcher.toml</code>: <em>PlayStation pixel look</em>, <em>Smooth motion</em>, <em>Living ground pulse</em>, the other six Play options, every gameplay tweak and battle tuning option, and <em>No enhancements</em>.</li>
   </ul>
   <p><em>Look and feel</em> covers options in both files. <code>--retail</code> in a terminal does not change either file, and a <code>--screenshot</code> run ignores the stored window size and fullscreen setting.</p>

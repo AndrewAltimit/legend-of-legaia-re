@@ -529,7 +529,7 @@ mod tests {
             .iter()
             .position(|r| r.button == PadButton::Cross)
             .unwrap() as u8;
-        assert_eq!(s.rows()[cross as usize].pad, "A");
+        assert_eq!(s.rows()[cross as usize].pad, "Cross");
         s.begin_bind(cross);
         let evs = s.tick(KeyRebindInput {
             circle: true,
@@ -540,7 +540,7 @@ mod tests {
             evs.iter().any(|e| matches!(
                 e,
                 KeyRebindEvent::Bound { button: PadButton::Cross, key, evicted }
-                    if key == "B" && evicted.as_deref() == Some("A")
+                    if key == "Circle" && evicted.as_deref() == Some("Cross")
             )),
             "{evs:?}"
         );
@@ -560,7 +560,7 @@ mod tests {
             .iter()
             .find(|r| r.button == PadButton::Circle)
             .unwrap();
-        assert_eq!(circle.pad, "A");
+        assert_eq!(circle.pad, "Cross");
         assert!(matches!(s.phase(), KeyRebindPhase::Browsing { .. }));
     }
 

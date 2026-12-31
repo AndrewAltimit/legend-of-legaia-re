@@ -412,6 +412,9 @@ pub struct SideBandLoad {
     held: bool,
     /// The bank streams into slot `6`, in two reads.
     two_reads: bool,
+    /// Vsyncs the read the next kick issues runs
+    /// ([`SideBandLoad::set_next_read`]).
+    next_read: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -436,6 +439,28 @@ impl SideBandLoad {
         self.stage = Some(SideBandStage::Opening { passes: 3 });
         self.held = false;
         self.two_reads = slot6;
+        self.next_read = if slot6 {
+            SIDE_BAND_SLOT6_READS_VSYNCS[0]
+        } else {
+            SIDE_BAND_READ_VSYNCS
+        };
+    }
+
+    /// The read the next poller pass kicks off: `0` a bank's only read or its
+    /// first, `1` a slot-6 bank's second. `None` on every other pass.
+    pub fn read_due(&self) -> Option<usize> {
+        match self.stage {
+            _ if self.held => None,
+            Some(SideBandStage::Opening { passes: 1 }) => Some(0),
+            Some(SideBandStage::Halfway { passes: 1 }) => Some(1),
+            _ => None,
+        }
+    }
+
+    /// Set how long the read now due ([`Self::read_due`]) runs, for a drive
+    /// that takes time to seek.
+    pub fn set_next_read(&mut self, vsyncs: u16) {
+        self.next_read = vsyncs;
     }
 
     /// Drop the walk: the acknowledge was written another way (the field
@@ -498,13 +523,9 @@ impl SideBandLoad {
             && !(drive_busy && passes >= 2)
         {
             stage = if passes <= 1 {
-                SideBandStage::Reading {
-                    left: if self.two_reads {
-                        SIDE_BAND_SLOT6_READS_VSYNCS[0]
-                    } else {
-                        SIDE_BAND_READ_VSYNCS
-                    },
-                }
+                let left = self.next_read;
+                self.next_read = SIDE_BAND_SLOT6_READS_VSYNCS[1];
+                SideBandStage::Reading { left }
             } else {
                 SideBandStage::Opening { passes: passes - 1 }
             };
@@ -514,7 +535,7 @@ impl SideBandLoad {
         {
             stage = if passes <= 1 {
                 SideBandStage::Reading {
-                    left: SIDE_BAND_SLOT6_READS_VSYNCS[1],
+                    left: self.next_read,
                 }
             } else {
                 SideBandStage::Halfway { passes: passes - 1 }

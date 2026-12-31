@@ -128,6 +128,14 @@ pub struct FieldLocomotion {
     /// hosts turn it on from `OptionsState::precise_movement`, which defaults
     /// on and which `--retail` / `pin_retail` force off.
     pub precise_movement: bool,
+    /// Walk the player's legs while a script slides them (field-VM ops
+    /// `0x37` / `0x41` / `0x47`, a cutscene's move). Retail binds no clip for
+    /// those ops, so the standing clip plays on under the slide. Off in the
+    /// `World` default, which is what the films and the retail comparisons
+    /// run on; the play hosts turn it on from `OptionsState::script_walk`,
+    /// which `--retail` / `pin_retail` force off. Read by
+    /// [`crate::world::World::detect_field_actor_motion`].
+    pub script_walk: bool,
     /// Field Move option: `false` = Walk, `true` = Run (retail config word
     /// `0x800846CC`, the pause menu's "Field Move" row - see
     /// [`legaia_engine_system::option_values::FieldMoveOpt`]). Hosts mirror their
@@ -505,6 +513,7 @@ impl FieldLocomotion {
             step_carry: 0,
             camera_azimuth: 0,
             precise_movement: false,
+            script_walk: false,
             run_default: false,
             run_button_held: false,
             run_button_mask: crate::world::config::FIELD_RUN_BUTTON_MASK_DEFAULT,

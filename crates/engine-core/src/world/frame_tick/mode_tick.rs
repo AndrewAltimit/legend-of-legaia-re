@@ -522,6 +522,7 @@ impl World {
         self.charge_score_vblank();
         self.seat_field_pad_sample(false);
         self.stretch_frame_for_xa_start();
+        self.seat_film_field_frame(runs_master_driver);
         let actor_tick_fired =
             self.opens_game_frame(self.clock.actor_vsync_accum) && runs_master_driver;
         if actor_tick_fired {
@@ -580,6 +581,9 @@ impl World {
                 self.audio.sound_release.tick(step, true, false)
             {
                 self.audio.pending_sound_release = true;
+                if self.field_bgm_source_open() {
+                    self.note_field_bgm_stopped();
+                }
                 self.audio.bgm_slot_stops = self.audio.bgm_slot_stops.wrapping_add(1);
                 self.audio.bgm_fade_vsyncs = 0;
                 // What the expiry does is the field-BGM detach, inline: the

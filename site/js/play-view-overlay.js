@@ -366,7 +366,7 @@
          * this canvas (`_drawScreenPrimsOver`). A pass that could not build
          * paints them here, at the canvas's 8 bits. */
         this._hudPlates = shop.half_black && shop.half_black.length ? shop.half_black : null;
-        if (this._hudPlates && this._hudPlatesBroken) {
+        if (this._hudPlates && (this._hudPlatesBroken || this._vrShows())) {
           ctx.globalAlpha = 1;
           ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
           for (const [x, y, w, h] of this._hudPlates) ctx.fillRect(x, y, w, h);
@@ -403,7 +403,7 @@
          * layer above already cleared and its quads must survive. */
         if (!overlayDrew) ctx.clearRect(0, 0, ov.width, ov.height);
         this._dialogFill = dlg.fill && dlg.fill.length ? dlg.fill : null;
-        if (this._dialogFill && this._dialogFillBroken) {
+        if (this._dialogFill && (this._dialogFillBroken || this._vrShows())) {
           for (const [x, y, w, h, r, g, b] of this._dialogFill) {
             ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.75)`;
             ctx.fillRect(x, y, w, h);

@@ -3278,6 +3278,19 @@ fn jettes_block_raises_the_shatter_word_off_the_reaction_channel() {
     assert_eq!(world.actors[foe].battle.current_anim, 0);
     world.tick_jette_shatter_hook();
     assert_eq!(world.actors[foe].battle.shatter, 32 * 18);
+    // The node tick copied `+0x1BA` ahead of the hook (`0x800480A4`), so the
+    // body draws the word of the pass before.
+    assert!(world.battle_actor_shatter(foe).is_none());
+    world.tick_jette_shatter_hook();
+    let drawn = world.battle_actor_shatter(foe).expect("a pass later");
+    assert_eq!(
+        drawn,
+        legaia_render_kernels::shatter::ShatterInput::new(
+            32 * 18,
+            world.shatter_row(ifx::JETTE_SHATTER_ROW),
+        )
+        .unwrap()
+    );
 }
 
 /// The walk leaves its deal behind even when the pool was idle, so a part

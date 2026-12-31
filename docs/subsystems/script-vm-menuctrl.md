@@ -912,6 +912,15 @@ live weight. Both hosts pose at the weight the blend read (`MorphWeightActor::po
 and the retail-compare seeding does the same
 ([seeding](../tooling/retail-compare/seeding-timing.md)).
 
+#### A battle return replaces the set
+
+The field init's sweep on the return from a battle or a minigame raises the kill bit on
+every `FUN_8002174C` actor (`FUN_801D7518`, `0x801D759C..0x801D75B4`, called for the seven
+lists at `0x801D6D10..0x801D6D58`). The entry script then runs again, and its `4C D8` ops
+stand up a new set at the rest pose. Port: `World::seat_warp_field_return`. If the old set
+stayed, both would blend the same models, and `jagaroom`'s walls and `balden`'s plants
+would be drawn wrong after a fight.
+
 #### The model operand is a scene-bank index
 
 The `0x4C` arm adds the scene-bank base before the call - `lhu s0,-0x4908(v1)`

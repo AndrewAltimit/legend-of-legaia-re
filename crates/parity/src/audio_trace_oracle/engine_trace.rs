@@ -183,6 +183,21 @@ pub fn build_pinned_track_trace(
     frames: u64,
     whole_track: bool,
 ) -> Result<Option<Vec<AudioTraceFrame>>> {
+    pinned_track_trace(session, bgm_id, seq_vol, frames, whole_track, false)
+}
+
+/// [`build_pinned_track_trace`], its sound mixed and dropped when `mixed`. A
+/// trace holds registers and envelopes, which the mix does not change. Only a
+/// voice's `loop_addr` can differ: unmixed, the sample's flags are read a frame
+/// at a time and the loop point is noted up to a frame apart.
+pub(crate) fn pinned_track_trace(
+    session: &NativeSession,
+    bgm_id: u16,
+    seq_vol: u8,
+    frames: u64,
+    whole_track: bool,
+    mixed: bool,
+) -> Result<Option<Vec<AudioTraceFrame>>> {
     let mut director = TraceBgmDirector::new();
     director.master_vol = seq_vol;
     start_bgm_id_directly(session, &mut director, bgm_id)?;
@@ -198,8 +213,10 @@ pub fn build_pinned_track_trace(
         if f > end {
             break;
         }
-        if f > 0 {
+        if f > 0 && mixed {
             director.advance_frame(us_per_frame, &mut sink);
+        } else if f > 0 {
+            director.advance_frame_silent(us_per_frame, samples_per_frame as u32);
         }
         let mut frame = sample_engine_frame(session, director.spu(), director.sequencer());
         frame.frame = f;

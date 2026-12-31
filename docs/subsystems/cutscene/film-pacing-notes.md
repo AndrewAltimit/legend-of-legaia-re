@@ -10,13 +10,13 @@ A field frame lasts as many vsyncs as its work needs. If the port prices a frame
 
 ## Films that differ
 
-Over the set the camera is off on `491` of `194607` vsyncs, on the model's own price, which is the one used in play and in the baseline. On retail's own frames and `rand()` words (`--seat step,rand`) it is off on `16`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). Starting from the save state's anchor (`--state-anchor`) puts more films off than it brings back. These films still differ by more than two vsyncs:
+Over the set the camera is off on `442` of `194607` vsyncs, on the model's own price, which is the one used in play and in the baseline. On retail's own frames and `rand()` words (`--seat step,rand`) it is off on `16`, so what is left is frame length. Most field cost terms are on by default; the ones that are off are listed with their reasons in [decided defaults](../engine/decided-defaults.md). Starting from the save state's anchor (`--state-anchor`) puts more films off than it brings back. These films still differ by more than two vsyncs:
 
 | Film | Camera off | Where it differs |
 |---|---|---|
-| `korb3` `P2[2]` | `290` | vsyncs `668..804`; [below](#korb3-on-its-own-anchor) |
-| `uru` `P2[32]` | `105` | vsync `1403`, `721` hblanks against retail's `719` |
-| `uru` `P2[30]` | `84` | [frames near a rung](#frames-that-decide-the-uru-films) |
+| `korb3` `P2[2]` | `216` | vsyncs `668..804`; [below](#korb3-on-its-own-anchor) |
+| `uru` `P2[32]` | `209` | vsync `1434`, `721` hblanks against retail's `720`; [below](#frames-that-decide-the-uru-films) |
+| `uru` `P2[30]` | `5` | [frames near a rung](#frames-that-decide-the-uru-films) |
 
 ### Price against retail's frames
 
@@ -92,7 +92,7 @@ The model prices the emitter beat (vsyncs `718..810` of `P2[34]`) `4..12` hblank
 | Ground | `162` | `163.5` |
 | Work outside the passes | `4` | `6` |
 
-In the other direction, a frame that spans two vblanks costs `19.5..20` hblanks over its interrupt-free work in these films, and the model charges `22.6`. Grade `capture`.
+In the other direction, a frame that spans two vblanks costs `19.5..20` hblanks over its interrupt-free work in these films, and the model charges `25.8` on the recompiler's clock. Grade `capture`.
 
 ## Frames that decide the `uru` films
 
@@ -103,6 +103,12 @@ On the model's own price, run on retail's frames, these are the frames of the th
 | `P2[30]` | vsync `543` | `514` | `506` |
 | `P2[32]` | vsyncs `756` and `758` | `507` | `511` and `513` |
 | `P2[34]` | vsync `459` | `510`, one vblank | `528`, two |
+
+`P2[32]` cuts its scene at vsync `1377` and closes its box over the eight frames behind it, and from there to vsync `1499` its frames stand between `717` and `728` hblanks, on both sides of the `720` where the ring stores the clamp and the `721` where the step grows.
+
+Two terms decided that stretch while they were priced by a mean. The cut runs `14` record ops, two of them the actor placement `0x23`, which samples the floor and costs up to `3,651` cycles more than a flag or a jump. The folding box was priced with its rows. Both are now [counted](../engine/derived-frame-cost.md#record-ops-a-folding-box-and-the-ramp-pool).
+
+What is left is the frame at vsync `1434`: retail's own code run from the state before it reads `720` (`retail-exec frame-cost --recompiler-clock --interrupts --pad-exchange --gpu-dma`), the port `721` by less than a tenth of a hblank, and its longer step holds the camera a vsync apart for `209` vsyncs.
 
 The `P2[34]` frame at vsync `716`, which prices `513` against the film's `528`, shows a difference between two emulator cores. The film was recorded on PCSX-Redux's recompiler, which charges the heavier frames `8..14` hblanks more than the interpreter does. The port stays within `5` hblanks of the interpreter through the beat. The interpreter figures come from `retail-exec frame-cost --interrupts` on the film's own states (`captures/film-retail/_w81-s3/uru_p2_34_states`). Costs of the beat's frames from vsync `701`:
 
@@ -139,20 +145,18 @@ The port's passes on the `P2[32]` frame were `2` hblanks short in the decoration
 
 ## Story films
 
-The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `5582` of `144697` vsyncs, and `24` of its `27` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on `18`, so most of it is frame length too. The largest, on PCSX-Redux's recompiler clock:
+The [story list](../../tooling/walk-film.md#cutscene-films) holds the long scenes the main set leaves out. Its camera is off on `3334` of `144697` vsyncs, and `24` of its `27` films end within four vsyncs of retail. With retail's steps and `rand()` words seated the same films are off on `18`, so most of it is frame length too. The largest, on PCSX-Redux's recompiler clock:
 
 | Film | Camera off | Lag on the last op |
 |---|---|---|
-| `genesis_vozz_touch` | `1295` | `-7` |
-| `conc3_ceremony` | `1173` | `-1` |
-| `credits_edbylon` | `1119` | `1` |
+| `conc3_ceremony` | `1174` | `1` |
 | `credits_walkaway` | `662` | `-1` |
-| `rugi_flyin` | `407` | `-6` |
-| `juui1_vortex` | `397` | `-7` |
-| `genesis_map01` | `213` | `0` |
+| `genesis_vozz_touch` | `636` | `-3` |
+| `rugi_flyin` | `358` | `-6` |
+| `juui1_vortex` | `304` | `-5` |
 | `zeto_defeat` | `142` | `1` |
 
-A camera that is one mover step behind on a slow glide counts as off on every vsync of it, so one frame can decide a film's whole count. `credits_edbylon` is the example: at vsync `3180` retail stores `721` hblanks and the port prices `720`, and the glide behind that frame is `967` of the film's `1119` vsyncs. The count is therefore a poor measure of the price.
+A camera that is one mover step behind on a slow glide counts as off on every vsync of it, so one frame can decide a film's whole count. `credits_edbylon` is the example: the frame at vsync `3511` spans an eight-note vblank, and retail's time and the port's price both stand within half a hblank of `721`. A price a tenth lower puts the film `942` vsyncs off, where it is `4` off now. The count is therefore a poor measure of the price.
 
 Set frame by frame against the recorder, on retail's own steps, the price reads as follows. Frames the ring clamps are left out. Grade `capture`.
 
@@ -179,6 +183,10 @@ No price can hold these films closer to one recording than the recordings hold t
 
 The frame that starts the clip pays only for the work behind the start. `FUN_8003D53C` runs `9798` to `30294` cycles into the frame on the four lines profiled, and the work ahead of it runs at full speed (`World::field_xa_polled_cost`). Priced under the polls as a whole, `zeto_pre`'s frame at vsync `712` ran six vsyncs where retail's runs five. Grade `capture`.
 
+The clip's end falls inside a frame too, and there the port's law holds only to about a vsync: the emulator holds a data sector back while a command's interrupt is pending, so the pause comes `5.76` vsyncs into `rugi_flyin`'s frame at vsync `180` where the port has it at about `5`. The film's `358` vsyncs follow from that frame. Grade `capture`.
+
+`zeto_defeat`'s frame at vsync `2006` has `0.04` of a hblank left at its fifth vblank. Two retail recordings that hold the same `rand()` word there run it five and six vsyncs, and part the other way on the next one, so the film's `142` vsyncs are the recording's own spread. Grade `capture`.
+
 ### Actors the pool guard counts
 
 `garmel`'s cave sheets start with a guard on the number of live actors (`2F 37 0082`, [the pool](../field-ambient-fx.md)). `zeto_defeat` held one or two sheets too many from vsync `1556` on. Two sheets are `2.5` hblanks of work and `8` under a voice line. The cause was that the port's count left out two actors:
@@ -188,7 +196,7 @@ The frame that starts the clip pays only for the work behind the start. `FUN_800
 
 With both, the port's part list and its count equal retail's on all `14` states sampled between vsyncs `1420` and `2100`. Grade `disassembly` + `capture`.
 
-The two sets have `28` loads behind a door or a scripted departure. In a free run `21` end on retail's vsync, six end one off and `map01`'s in `genesis_vozz_touch` ends five early. With retail's steps seated all `28` begin on retail's vsync, `23` end on it and the other five end one off, so what `genesis_vozz_touch` loses it loses in the frames before the load. Grade `capture`.
+The two sets have `28` loads behind a door or a scripted departure. In a free run `21` end on retail's vsync, six end one off and `map01`'s in `genesis_vozz_touch` ends five early. With retail's steps seated all `28` begin on retail's vsync, `23` end on it and the other five end one off, so what `genesis_vozz_touch` loses it loses in the frames before the load. Behind some loads the port's score also stands one or two vblanks from retail's (`juui1_vortex` and `kor5_raise` a vblank late, by their note vblanks), and near a threshold a note on the other side of a frame's opening changes its step: `juui1_vortex`'s frame at `3643` prices `725` where retail's code reads `720`. Grade `capture`.
 
 The seated run cannot show the length of a load behind a movie, because the harness ends that load on the recording's own vsync. Two free runs measure one. Grade `capture`:
 

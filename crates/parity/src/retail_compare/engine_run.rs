@@ -813,6 +813,12 @@ fn seed_and_settle_cut(
         && matches!(retail.class, StateClass::Field | StateClass::WorldMap))
     .then(|| crate::retail_compare_script::script_gate_from_retail(&retail.scripts))
     .flatten();
+    // The words the scenes before left in VRAM, which the scene's cyclers read.
+    if door.is_none()
+        && let Some(vram) = retail.entered_over()
+    {
+        session.host.enter_over_vram(vram);
+    }
     match order {
         // The engine's own card-load path: flags, landing, whole save.
         SeedOrder::Resume => match door {

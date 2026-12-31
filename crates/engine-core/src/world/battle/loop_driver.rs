@@ -886,6 +886,7 @@ impl World {
                 None => self.battle_ctx.action_state,
             });
             self.battle.sm_ran_frame_height = Some(self.battle.camera_frame_height);
+            self.battle.sm_ran_camera_variant = Some(self.battle_ctx.camera_variant);
             self.battle.sm_ran_actor = Some(gate.unwrap_or(self.battle_ctx.active_actor));
             if !matches!(self.battle.sm_ran_state, Some(0x00 | 0x0A | 0x0B)) {
                 self.battle.seeded_seat = self.battle.sm_ran_actor;

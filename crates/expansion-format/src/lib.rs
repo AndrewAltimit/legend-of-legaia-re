@@ -173,6 +173,109 @@ fn section<T: for<'de> Deserialize<'de> + Default>(files: &PackFiles, name: &str
     }
 }
 
+/// [`ExpansionPack::from_files`] a part at a time, for a host whose frames
+/// share the thread: the manifest, the maps, then the other sections.
+#[derive(Default)]
+pub(crate) struct ParseJob {
+    manifest: Option<manifest::PackManifest>,
+    maps: BTreeMap<String, map::MapDef>,
+    /// The last file read.
+    at: Option<String>,
+    read: bool,
+}
+
+impl ParseJob {
+    /// Parse the next part, over the same files every time: of the maps, as
+    /// many as come to `bytes` of text. The pack once it is whole; an error
+    /// ends the job.
+    pub(crate) fn step(
+        &mut self,
+        files: &PackFiles,
+        bytes: usize,
+    ) -> Result<Option<ExpansionPack>> {
+        use std::ops::Bound;
+        if self.manifest.is_none() {
+            let manifest = files.get("pack.toml").context("pack.toml is missing")?;
+            let text = std::str::from_utf8(manifest).context("pack.toml is not UTF-8")?;
+            if let Some(peek) = manifest::ManifestPeek::read(text)
+                && let Err(why) = peek.compatibility()
+            {
+                let who = match (peek.id.is_empty(), peek.version.is_empty()) {
+                    (false, false) => format!("pack {:?} {}", peek.id, peek.version),
+                    (false, true) => format!("pack {:?}", peek.id),
+                    _ => "the pack".to_string(),
+                };
+                anyhow::bail!("{who} cannot be loaded: {why}");
+            }
+            self.manifest = Some(toml::from_str(text).context("parsing pack.toml")?);
+        }
+        if !self.read {
+            let from = match self.at.take() {
+                Some(p) => Bound::Excluded(p),
+                None => Bound::Unbounded,
+            };
+            let mut done = 0;
+            for (path, text) in files.range::<String, _>((from, Bound::Unbounded)) {
+                let Some(stem) = path
+                    .strip_prefix("maps/")
+                    .and_then(|p| p.strip_suffix(".toml"))
+                    .filter(|stem| !stem.contains('/'))
+                else {
+                    continue;
+                };
+                done += text.len();
+                let text =
+                    std::str::from_utf8(text).with_context(|| format!("{path} is not UTF-8"))?;
+                let map: map::MapDef =
+                    toml::from_str(text).with_context(|| format!("parsing {path}"))?;
+                self.maps.insert(stem.to_string(), map);
+                if done >= bytes {
+                    self.at = Some(path.clone());
+                    return Ok(None);
+                }
+            }
+            self.read = true;
+            if bytes != usize::MAX {
+                return Ok(None);
+            }
+        }
+        let mut maps = std::mem::take(&mut self.maps);
+        let mut assets = BTreeMap::new();
+        let mut docs = BTreeMap::new();
+        for (path, bytes) in files {
+            if let Some(rel) = path.strip_prefix("assets/") {
+                assets.insert(rel.to_string(), bytes.clone());
+            } else if DOC_FILES.contains(&path.as_str()) {
+                docs.insert(path.clone(), bytes.clone());
+            }
+        }
+        // Heightmaps read their images out of the pack's assets once, here;
+        // a missing one is the validator's to report.
+        for m in maps.values_mut() {
+            let _ = m.resolve_terrain_images(&assets);
+        }
+        Ok(Some(ExpansionPack {
+            manifest: self.manifest.take().expect("read by the first step"),
+            set: section::<stack::SetFile>(files, stack::SET_FILE)?.members,
+            battle: section(files, "battle.toml")?,
+            progression: section(files, "progression.toml")?,
+            quests: section(files, "quests.toml")?,
+            dialog: section(files, "dialog.toml")?,
+            cards: section(files, "cards.toml")?,
+            cutscenes: section(files, "cutscenes.toml")?,
+            modes: section(files, "modes.toml")?,
+            items: section(files, "items.toml")?,
+            audio: section(files, "audio.toml")?,
+            arts: section(files, "arts.toml")?,
+            spells: section(files, "spells.toml")?,
+            party: section(files, "party.toml")?,
+            maps,
+            assets,
+            docs,
+        }))
+    }
+}
+
 impl ExpansionPack {
     /// The version of pack `id` in what is playing: this pack, or a member of
     /// the set it is merged from. `None` when `id` is neither.
@@ -191,63 +294,12 @@ impl ExpansionPack {
     /// format is refused with "update the engine" rather than with whatever
     /// key of the new format the strict parse trips on.
     pub fn from_files(files: &PackFiles) -> Result<Self> {
-        let manifest = files.get("pack.toml").context("pack.toml is missing")?;
-        let text = std::str::from_utf8(manifest).context("pack.toml is not UTF-8")?;
-        if let Some(peek) = manifest::ManifestPeek::read(text)
-            && let Err(why) = peek.compatibility()
-        {
-            let who = match (peek.id.is_empty(), peek.version.is_empty()) {
-                (false, false) => format!("pack {:?} {}", peek.id, peek.version),
-                (false, true) => format!("pack {:?}", peek.id),
-                _ => "the pack".to_string(),
-            };
-            anyhow::bail!("{who} cannot be loaded: {why}");
-        }
-        let manifest = toml::from_str(text).context("parsing pack.toml")?;
-        let mut maps = BTreeMap::new();
-        let mut assets = BTreeMap::new();
-        let mut docs = BTreeMap::new();
-        for (path, bytes) in files {
-            if let Some(stem) = path
-                .strip_prefix("maps/")
-                .and_then(|p| p.strip_suffix(".toml"))
-                .filter(|stem| !stem.contains('/'))
-            {
-                let text =
-                    std::str::from_utf8(bytes).with_context(|| format!("{path} is not UTF-8"))?;
-                let map: map::MapDef =
-                    toml::from_str(text).with_context(|| format!("parsing {path}"))?;
-                maps.insert(stem.to_string(), map);
-            } else if let Some(rel) = path.strip_prefix("assets/") {
-                assets.insert(rel.to_string(), bytes.clone());
-            } else if DOC_FILES.contains(&path.as_str()) {
-                docs.insert(path.clone(), bytes.clone());
+        let mut job = ParseJob::default();
+        loop {
+            if let Some(pack) = job.step(files, usize::MAX)? {
+                return Ok(pack);
             }
         }
-        // Heightmaps read their images out of the pack's assets once, here;
-        // a missing one is the validator's to report.
-        for m in maps.values_mut() {
-            let _ = m.resolve_terrain_images(&assets);
-        }
-        Ok(Self {
-            manifest,
-            set: section::<stack::SetFile>(files, stack::SET_FILE)?.members,
-            battle: section(files, "battle.toml")?,
-            progression: section(files, "progression.toml")?,
-            quests: section(files, "quests.toml")?,
-            dialog: section(files, "dialog.toml")?,
-            cards: section(files, "cards.toml")?,
-            cutscenes: section(files, "cutscenes.toml")?,
-            modes: section(files, "modes.toml")?,
-            items: section(files, "items.toml")?,
-            audio: section(files, "audio.toml")?,
-            arts: section(files, "arts.toml")?,
-            spells: section(files, "spells.toml")?,
-            party: section(files, "party.toml")?,
-            maps,
-            assets,
-            docs,
-        })
     }
 
     /// Serialise the pack back into its file tree: `pack.toml`, each

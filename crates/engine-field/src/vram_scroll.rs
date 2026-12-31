@@ -60,6 +60,7 @@
 //! than recomputed per frame from a cached capture.
 
 use legaia_engine_vm::move_vm::ActorState;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// `+0xC4` - the period reload, in [`ActorState::anim_block`] byte offsets
 /// (the window starts at actor `+0xAC`).
@@ -220,10 +221,44 @@ pub fn mode4_integrate(state: &mut ActorState, frame_step: u8) -> Option<VramScr
     (!fx.is_identity()).then_some(fx)
 }
 
+/// The halfword PCSX-Redux hands back for the last texel of a `StoreImage`
+/// that reads an odd number of them ([`set_pcsx_odd_readback`]).
+const PCSX_ODD_READBACK: u16 = 0x0400;
+
+static PCSX_ODD_READBACK_ON: AtomicBool = AtomicBool::new(false);
+
+/// Whether a strip of an odd number of texels comes back from the scroller
+/// with its last one lost, as in a PCSX-Redux capture. Off by default.
+///
+/// The strip goes to RAM and back in 32-bit words, and that emulator's
+/// readback answers the half-filled last word with `0x0400` in place of the
+/// texel. The scroller writes the word back at the rect's far corner, so
+/// each odd turn leaves one wrong halfword there, which rolls on with the
+/// texture. In a PCSX-Redux state of the evolved Cort's arena (rect
+/// `(832, 0, 63, 191)`) the last column is `0x0400` on every row; a Mednafen
+/// state of the same arena has its texels there. An instrument, not a player
+/// mode.
+pub fn set_pcsx_odd_readback(on: bool) {
+    PCSX_ODD_READBACK_ON.store(on, Ordering::Relaxed);
+}
+
 /// The texel kernel: rotate a `w x h` halfword rect left by `strip_w` and up
 /// by `strip_h`, in that order (retail runs the horizontal arm first).
 /// `texels` is the rect in row-major order, `w * h` halfwords.
 pub fn rotate_rect(texels: &[u16], w: usize, h: usize, strip_w: usize, strip_h: usize) -> Vec<u16> {
+    let lossy = PCSX_ODD_READBACK_ON.load(Ordering::Relaxed);
+    rotate_rect_read_by(texels, w, h, strip_w, strip_h, lossy)
+}
+
+/// [`rotate_rect`], `lossy` as under [`set_pcsx_odd_readback`].
+fn rotate_rect_read_by(
+    texels: &[u16],
+    w: usize,
+    h: usize,
+    strip_w: usize,
+    strip_h: usize,
+    lossy: bool,
+) -> Vec<u16> {
     if w == 0 || h == 0 || texels.len() < w * h {
         return texels.to_vec();
     }
@@ -232,9 +267,15 @@ pub fn rotate_rect(texels: &[u16], w: usize, h: usize, strip_w: usize, strip_h: 
         for row in 0..h {
             out[row * w..(row + 1) * w].rotate_left(strip_w);
         }
+        if lossy && !(strip_w * h).is_multiple_of(2) {
+            out[w * h - 1] = PCSX_ODD_READBACK;
+        }
     }
     if strip_h > 0 && strip_h < h {
         out.rotate_left(strip_h * w);
+        if lossy && !(w * strip_h).is_multiple_of(2) {
+            out[w * h - 1] = PCSX_ODD_READBACK;
+        }
     }
     out
 }
@@ -253,6 +294,26 @@ mod tests {
         state.anim_block_u16_set(OFF_RECT + 2, rect.1);
         state.anim_block_u16_set(OFF_RECT + 4, rect.2);
         state.anim_block_u16_set(OFF_RECT + 6, rect.3);
+    }
+
+    /// Under the PCSX-Redux readback an odd strip loses its last texel, at the
+    /// rect's far corner; an even one, and either on a console, keeps it.
+    #[test]
+    fn an_odd_strip_loses_its_last_texel_on_that_emulator_alone() {
+        let texels: Vec<u16> = (1..=9).collect();
+        let whole = vec![4, 5, 6, 7, 8, 9, 1, 2, 3];
+        assert_eq!(rotate_rect_read_by(&texels, 3, 3, 0, 1, false), whole);
+        let mut lost = whole.clone();
+        lost[8] = PCSX_ODD_READBACK;
+        assert_eq!(rotate_rect_read_by(&texels, 3, 3, 0, 1, true), lost);
+        assert_eq!(
+            rotate_rect_read_by(&texels, 3, 3, 0, 2, true),
+            rotate_rect(&texels, 3, 3, 0, 2)
+        );
+        assert_eq!(
+            rotate_rect_read_by(&texels, 3, 3, 1, 0, true),
+            vec![2, 3, 1, 5, 6, 4, 8, 9, PCSX_ODD_READBACK]
+        );
     }
 
     /// Each fired axis is a strip out, a move and a strip in; a strip under a

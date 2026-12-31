@@ -5,12 +5,13 @@
  * plus a list of edits, and recomputes everything from those two after each
  * change:
  *
- *   save_editor_open(bytes)                 -> JSON: format, export targets,
+ *   save_editor_open(bytes, raw_name)       -> JSON: format, export targets,
  *                                              saves with fields + warnings
  *   save_editor_apply(bytes, edits_json)    -> the edited container
  *   save_editor_diff(before, after)         -> JSON: changed fields, restamped
  *                                              checksums, stray byte counts
- *   save_editor_export(bytes, target, blk)  -> the container in another format
+ *   save_editor_export(bytes, target, blk, raw_name)
+ *                                           -> the container in another format
  *   save_editor_item_names(exe, exe_name)   -> JSON: the disc's item names
  *
  * Item names are the game's text, so the site carries none: the page reads
@@ -34,6 +35,7 @@
 
   var state = {
     name: '',        /* the picked file's name */
+    rawName: '',     /* the card file name of a raw save, which carries none */
     original: null,  /* Uint8Array as loaded */
     edited: null,    /* original with `edits` applied */
     listing: null,   /* save_editor_open(edited) */
@@ -54,6 +56,13 @@
     return err && err.message ? err.message : String(err);
   }
 
+  /* The name a card files a raw save under, out of the name of the file it was
+   * exported to (`BESCES-01945PRO-03`); empty when that does not say. */
+  function cardName(fileName) {
+    var m = /B[A-Z]{5}-\d{5}PRO-\d\d/i.exec(fileName);
+    return m ? m[0].toUpperCase() : '';
+  }
+
   function num(n) {
     return Number(n).toLocaleString('en-US');
   }
@@ -65,7 +74,12 @@
   function recompute() {
     var m = state.mod;
     state.edited = m.save_editor_apply(state.original, JSON.stringify(state.edits));
-    state.listing = JSON.parse(m.save_editor_open(state.edited));
+    state.listing = JSON.parse(m.save_editor_open(state.edited, state.rawName));
+  }
+
+  function pickFirst() {
+    var first = (state.listing.saves || []).filter(function (s) { return s.legaia; })[0];
+    state.block = first ? first.block : null;
   }
 
   function setEdit(block, field, value) {
@@ -149,6 +163,14 @@
       + (l.signed
         ? '. This file is signed by the console, so it is downloaded as another format below.'
         : '.');
+    if (!l.nameless) return;
+    /* A card names its saves by release, and the console lists its own only. */
+    var listed = l.releases.some(function (r) { return state.rawName.indexOf(r.code) > 0; });
+    el.innerHTML += ' <label>This file does not say which release the save is from. Release: <select id="se-release">'
+      + (listed ? '' : '<option selected disabled>' + esc(state.rawName) + ', by its file name</option>')
+      + l.releases.map(function (r) {
+        return '<option value="' + r.code + '"' + (state.rawName.indexOf(r.code) > 0 ? ' selected' : '') + '>' + esc(r.label) + '</option>';
+      }).join('') + '</select></label>';
   }
 
   function renderSaves() {
@@ -163,12 +185,14 @@
       var pressed = s.block === state.block ? 'true' : 'false';
       if (!s.legaia) {
         return '<button type="button" class="se-save" disabled><b>Block ' + s.block + '</b>'
-          + esc(s.product_code || 'unnamed save') + ' - not a Legend of Legaia save</button>';
+          + esc(s.product_code || 'unnamed save') + (s.other_release
+            ? ' - Legend of Legaia, from a release this page cannot edit</button>'
+            : ' - not a Legend of Legaia save</button>');
       }
       var warn = (s.warnings || []).length;
       return '<button type="button" class="se-save" data-block="' + s.block + '" aria-pressed="' + pressed + '">'
         + '<b>Block ' + s.block + (s.location ? ' - ' + esc(s.location) : '') + '</b>'
-        + esc((s.party || []).join(', ') || 'no party') + (s.play_time ? ' - ' + esc(s.play_time) : '')
+        + (s.release ? esc(s.release) + ' - ' : '') + esc((s.party || []).join(', ') || 'no party') + (s.play_time ? ' - ' + esc(s.play_time) : '')
         + (warn ? ' - ' + warn + ' warning' + (warn === 1 ? '' : 's') : '')
         + '</button>';
     }).join('');
@@ -293,6 +317,7 @@
   function render() {
     renderFormat();
     renderSaves();
+    renderNames(lastMeta);
     var save = currentSave();
     renderWarnings(save);
     renderFields(save);
@@ -328,14 +353,18 @@
     el.className = 'se-note' + (kind ? ' se-status is-' + kind : '');
   }
 
+  var lastMeta = null;   /* the cached disc renderNames was last told of */
   function renderNames(cachedMeta) {
+    lastMeta = cachedMeta;
     var n = state.names;
     var cachedBtn = $('se-names-cached');
+    var save = currentSave();
+    var differs = !!(n && save && save.exe && save.exe !== n.exe);
     if (n) {
       setNamesStatus(n.named + ' item names from ' + (n.disc && n.disc.name ? n.disc.name : 'your disc')
         + ' (' + n.exe + '), kept in this browser only.'
-        + (n.usa ? '' : ' This is not the USA disc the saves come from: the names are the ones that disc uses.'),
-        n.usa ? 'good' : '');
+        + (differs ? ' This save is from another release (' + save.release + '): the names are the ones this disc uses.' : ''),
+        differs ? '' : 'good');
     } else {
       setNamesStatus('Without your disc, items are listed by number. The names are read from your own disc image in this tab; nothing is uploaded.');
     }
@@ -424,12 +453,12 @@
     Promise.all([file.arrayBuffer(), window.LegaiaWasm.load()]).then(function (r) {
       state.mod = r[1];
       state.name = file.name;
+      state.rawName = cardName(file.name) || 'BASCUS-94254PRO-00';
       state.original = new Uint8Array(r[0]);
       state.edits = [];
-      state.originalListing = JSON.parse(state.mod.save_editor_open(state.original));
+      state.originalListing = JSON.parse(state.mod.save_editor_open(state.original, state.rawName));
       recompute();
-      var first = (state.listing.saves || []).filter(function (s) { return s.legaia; })[0];
-      state.block = first ? first.block : null;
+      pickFirst();
       $('se-target').value = '';
       render();
       var n = (state.listing.saves || []).filter(function (s) { return s.legaia; }).length;
@@ -486,7 +515,7 @@
     var t = selectedTarget();
     if (!t || !state.edited) return;
     try {
-      var out = state.mod.save_editor_export(state.edited, t.label, state.block || 1);
+      var out = state.mod.save_editor_export(state.edited, t.label, state.block || 1, state.rawName);
       var name = outName(t.label);
       window.LegaiaUtil.downloadFile(out, name);
       setStatus('Downloaded ' + name + '.', 'good');
@@ -504,6 +533,13 @@
       var b = e.target.closest('[data-block]');
       if (!b) return;
       state.block = parseInt(b.getAttribute('data-block'), 10);
+      render();
+    });
+    $('se-format').addEventListener('change', function (e) {
+      if (e.target.id !== 'se-release') return;
+      state.rawName = (e.target.value.indexOf('SCUS') === 0 ? 'BA' : 'BE') + e.target.value + 'PRO-00';
+      recompute();
+      if (!state.block) pickFirst();
       render();
     });
     $('se-warnings').addEventListener('click', function (e) {

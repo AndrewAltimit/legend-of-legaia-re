@@ -131,6 +131,7 @@ impl World {
             }
             self.party.party_names[slot] = name;
         }
+        self.adopt_record_statuses();
     }
 
     /// Put back equipment an older build left on the wrong byte or in the bag,

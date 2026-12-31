@@ -51,6 +51,66 @@ impl LegaiaRuntime {
         let pose = self.battle_cam_pose();
         legaia_engine_camera::projection::battle_vp(&pose, BATTLE_WORLD_SCALE, aspect).to_vec()
     }
+
+    /// Where a headset stands in this fight, off the camera's pose this frame:
+    /// `[x, y, z, look_x, look_z]` in the page's drawn space (Y up, the battle
+    /// world scale applied). `x` / `z` are the camera's own, `y` the stage
+    /// floor under it, and `look` the middle of the seated enemies. The page
+    /// asks once, as the fight opens, and keeps the answer: a headset that
+    /// followed the battle camera would move under the player. Empty outside
+    /// battle.
+    pub fn play_battle_vr_stand(&self) -> Vec<f32> {
+        if !self.play_battle_active() {
+            return Vec::new();
+        }
+        let Some(host) = self.scene_host.host() else {
+            return Vec::new();
+        };
+        let enemies: Vec<[f32; 3]> = host
+            .world
+            .battle_monster_slots()
+            .into_iter()
+            .filter_map(|(slot, _, _)| host.world.battle_draw_root(slot))
+            .map(|(pos, _)| pos)
+            .collect();
+        vr_stand(&self.battle_cam_pose(), &enemies).to_vec()
+    }
+
+    /// A headset stands in the fight on its own ([`Self::play_battle_vr_stand`]):
+    /// a body the game's camera drops for standing behind its lens still draws,
+    /// and its distance shade does not follow a camera the player does not see.
+    pub fn set_vr_view(&mut self, on: bool) {
+        self.page_toggles.vr_view = on;
+    }
+}
+
+/// The stand [`LegaiaRuntime::play_battle_vr_stand`] answers, over raw battle
+/// positions. A stage with no enemy seated looks at the camera's focus.
+fn vr_stand(
+    pose: &legaia_engine_camera::projection::BattleCamPose,
+    enemies: &[[f32; 3]],
+) -> [f32; 5] {
+    let to_rad = |units: f32| units / 4096.0 * std::f32::consts::TAU;
+    let eye = legaia_engine_camera::psx_camera::psx_camera_eye(
+        to_rad(pose.pitch),
+        to_rad(pose.yaw),
+        to_rad(pose.roll),
+        pose.tr,
+        pose.focus.map(|v| v * BATTLE_WORLD_SCALE),
+    );
+    let look = if enemies.is_empty() {
+        pose.focus
+    } else {
+        let n = enemies.len() as f32;
+        std::array::from_fn(|i| enemies.iter().map(|e| e[i]).sum::<f32>() / n)
+    };
+    [
+        eye[0],
+        0.0,
+        eye[2],
+        look[0] * BATTLE_WORLD_SCALE,
+        look[2] * BATTLE_WORLD_SCALE,
+    ]
 }
 
 impl LegaiaRuntime {
@@ -88,7 +148,8 @@ impl LegaiaRuntime {
     ) -> Option<legaia_engine_core::world::BattleActorDrawPlan> {
         let br = self.battle_render.as_ref()?;
         let host = self.scene_host.host()?;
-        let pose = br.backdrop.is_some().then(|| self.battle_cam_pose());
+        let pose =
+            (br.backdrop.is_some() && !self.page_toggles.vr_view).then(|| self.battle_cam_pose());
         host.world
             .battle_actor_draw_plan(actor_idx, pose.as_ref(), BATTLE_WORLD_SCALE, br.outdoor)
     }
@@ -122,5 +183,30 @@ impl LegaiaRuntime {
             .host()
             .map(|h| h.world.battle_draw_pose())
             .unwrap_or(legaia_engine_battle_vm::battle_cam_script::BOOT_POSE)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The stand is under the camera's lens, on the floor, and looks at the
+    /// middle of the enemies.
+    #[test]
+    fn a_headset_stands_under_the_battle_camera_and_looks_at_the_enemies() {
+        let pose = legaia_engine_camera::projection::BattleCamPose {
+            pitch: 0.0,
+            yaw: 0.0,
+            roll: 0.0,
+            tr: [0.0, 0.0, 2000.0],
+            focus: [10.0, 0.0, 20.0],
+        };
+        let s = vr_stand(&pose, &[[-100.0, 0.0, 300.0], [100.0, 0.0, 500.0]]);
+        let k = BATTLE_WORLD_SCALE;
+        assert!((s[0] - 10.0 * k).abs() < 0.1 && (s[2] - (20.0 * k - 2000.0)).abs() < 0.1);
+        assert_eq!(s[1], 0.0);
+        assert_eq!([s[3], s[4]], [0.0, 400.0 * k]);
+        // Nobody seated: the camera's own focus.
+        assert_eq!(vr_stand(&pose, &[])[4], 20.0 * k);
     }
 }

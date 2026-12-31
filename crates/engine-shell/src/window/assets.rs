@@ -16,7 +16,8 @@ mod scene_geometry;
 mod ui_atlases;
 
 use scene_draws::FieldDraws;
-use scene_geometry::SceneGeometry;
+pub(super) use scene_geometry::EnvMeshSlots;
+use scene_geometry::{KeptEnvMeshes, SceneGeometry};
 
 /// Kingdom slot-4 inspection overlay (env-gated): the decoded
 /// translation path of every animated part in the world-map actor
@@ -175,6 +176,9 @@ impl PlayWindowApp {
             return;
         };
 
+        // The meshes are built for one of the two looks: those of the other are
+        // not taken over.
+        let same_look = self.scene_meshes_psx == self.psx_render;
         self.scene_meshes_psx = self.psx_render;
         // GPU uploads: the VRAM image, the font, then the scene's meshes
         // over shared accumulators.
@@ -208,7 +212,17 @@ impl PlayWindowApp {
             crate::launcher::announce_window_up(self.from_launcher);
         }
         let mut geo = SceneGeometry::new(res.tmds.len(), self.draw_census.is_some());
-        self.upload_env_meshes(r, &res, &mut geo);
+        let slots = std::mem::take(&mut self.env_mesh_slots);
+        let (meshes, colors) = (
+            std::mem::take(&mut self.meshes),
+            std::mem::take(&mut self.color_meshes),
+        );
+        let kept = if same_look {
+            KeptEnvMeshes::take(slots, meshes, colors)
+        } else {
+            KeptEnvMeshes::default()
+        };
+        self.upload_env_meshes(r, &res, kept, &mut geo);
         legaia_engine_render::profile::startup("env meshes");
         self.upload_posed_placement_meshes(r, &res, scene_bundle.as_ref(), &mut geo);
         self.upload_ground_heightfield(r, &mut geo);

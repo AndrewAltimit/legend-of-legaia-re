@@ -394,210 +394,275 @@ pub fn resolve_mesh_library(
     base: &Scene,
     base_entry: Option<u32>,
 ) -> Result<MeshLibrary> {
-    let res = disc_resources(index, base).context("the base scene's resources")?;
-    let base_raw = geometry_pack(base, &res);
-    let base_vram = occupancy_vram(index, &res);
-    let mut alloc = VramAlloc::from_vram(&base_vram);
-    let mut lib = MeshLibrary {
-        base_raw,
-        ..Default::default()
-    };
-    // The sheet also carries the dust a light beam draws.
-    if !def.emitters.is_empty() || !def.beams.is_empty() {
-        lib.particle_sheet = Some(
-            particle_sheet(&mut alloc, &mut lib.vram_patches).context("the particle sprites")?,
-        );
-    }
-    if def
-        .terrain
-        .as_ref()
-        .and_then(|t| t.water.as_ref())
-        .is_some_and(|w| w.foam > 0.0)
-    {
-        lib.foam_sheet = Some(
-            super::terrain::foam_sheet(&mut alloc, &mut lib.vram_patches)
-                .context("the shoreline foam")?,
-        );
-    }
-    if let Some(t) = def.terrain.as_ref().filter(|t| !t.borrowed().is_empty()) {
-        let mut t = t.clone();
-        borrow_terrain_cells(index, &mut t, &mut alloc, &mut lib.vram_patches)
-            .context("the terrain's borrowed textures")?;
-        lib.terrain = Some(t);
-    }
-    let terrain_def = lib.terrain.as_ref().map(|t| MapDef {
-        terrain: Some(t.clone()),
-        ..def.clone()
-    });
-    if let Some(surface) = terrain_def
-        .as_ref()
-        .unwrap_or(def)
-        .terrain_surface()
-        .context("the terrain")?
-        .map(std::sync::Arc::new)
-    {
-        lib.terrain_surface = Some(surface.clone());
-        // The blend palettes copy what the map's VRAM will hold: the base
-        // scene's words under the copies made so far.
-        let mut vram = base_vram.clone();
-        apply_vram_patches(&mut vram, &lib.vram_patches);
-        lib.stp_cluts =
-            super::terrain::stp_palettes(&surface, &vram, &mut alloc, &mut lib.vram_patches)
-                .context("the terrain's blend palettes")?;
-    }
-    // Group the carried-in meshes by source scene so each scene relocates
-    // once.
-    let mut by_scene: BTreeMap<String, Vec<(PropMesh, u16)>> = BTreeMap::new();
-    let borrowed = borrowed_npc_scene(index, def, &base.name).context("the borrowed townsfolk")?;
-    if let Some((scene, _)) = &borrowed {
-        by_scene.entry(scene.clone()).or_default();
-    }
-    for mesh in def.mesh_refs() {
-        if lib.lookup(mesh).is_some() || by_scene.values().flatten().any(|(m, _)| m == mesh) {
-            continue;
-        }
-        let base_index = |n: u16| -> Result<LibMesh> {
-            if usize::from(n) >= lib.base_raw.len() {
-                bail!(
-                    "mesh {n} is past the base scene's geometry pack ({} meshes)",
-                    lib.base_raw.len()
-                );
-            }
-            Ok(LibMesh::Base(n))
+    let mut job = LibraryJob::new(index, def, base)?;
+    while job.lay_ground(def, usize::MAX)? {}
+    job.finish(index, def, assets, base, base_entry)
+}
+
+/// [`resolve_mesh_library`] in steps, for a host that draws between them:
+/// the base scene ([`Self::new`]), [`Self::lay_ground`], [`Self::finish`].
+pub struct LibraryJob {
+    res: std::sync::Arc<SceneResources>,
+    base_vram: psx_tim::Vram,
+    alloc: VramAlloc,
+    lib: MeshLibrary,
+    ground: legaia_expansion_format::terrain::SurfaceProgress,
+}
+
+impl LibraryJob {
+    /// The base scene, the engine's own sheets and the ground's borrowed
+    /// textures.
+    pub fn new(index: &ProtIndex, def: &MapDef, base: &Scene) -> Result<Self> {
+        let res = disc_resources(index, base).context("the base scene's resources")?;
+        let base_raw = geometry_pack(base, &res);
+        let base_vram = occupancy_vram(index, &res);
+        let mut alloc = VramAlloc::from_vram(&base_vram);
+        let mut lib = MeshLibrary {
+            base_raw,
+            ..Default::default()
         };
-        match mesh {
-            PropMesh::Object { object } => {
-                let l = base_index(*object)?;
-                lib.entries.push((mesh.clone(), l));
+        // The sheet also carries the dust a light beam draws.
+        if !def.emitters.is_empty() || !def.beams.is_empty() {
+            lib.particle_sheet = Some(
+                particle_sheet(&mut alloc, &mut lib.vram_patches)
+                    .context("the particle sprites")?,
+            );
+        }
+        if def
+            .terrain
+            .as_ref()
+            .and_then(|t| t.water.as_ref())
+            .is_some_and(|w| w.foam > 0.0)
+        {
+            lib.foam_sheet = Some(
+                super::terrain::foam_sheet(&mut alloc, &mut lib.vram_patches)
+                    .context("the shoreline foam")?,
+            );
+        }
+        if let Some(t) = def.terrain.as_ref().filter(|t| !t.borrowed().is_empty()) {
+            let mut t = t.clone();
+            borrow_terrain_cells(index, &mut t, &mut alloc, &mut lib.vram_patches)
+                .context("the terrain's borrowed textures")?;
+            lib.terrain = Some(t);
+        }
+        Ok(Self {
+            res,
+            base_vram,
+            alloc,
+            lib,
+            ground: Default::default(),
+        })
+    }
+
+    /// The ground resolved for drawing, and the palettes it blends through.
+    /// Paints about `points` more of its vertices and quads; `true` while some
+    /// are left.
+    pub fn lay_ground(&mut self, def: &MapDef, points: usize) -> Result<bool> {
+        let Self {
+            base_vram,
+            alloc,
+            lib,
+            ground,
+            ..
+        } = self;
+        let terrain_def = lib.terrain.as_ref().map(|t| MapDef {
+            terrain: Some(t.clone()),
+            ..def.clone()
+        });
+        let Some(surface) = terrain_def
+            .as_ref()
+            .unwrap_or(def)
+            .terrain_surface_step(ground, points)
+            .context("the terrain")?
+        else {
+            return Ok(true);
+        };
+        if let Some(surface) = surface.map(std::sync::Arc::new) {
+            lib.terrain_surface = Some(surface.clone());
+            // The blend palettes copy what the map's VRAM will hold: the base
+            // scene's words under the copies made so far.
+            let mut vram = base_vram.clone();
+            apply_vram_patches(&mut vram, &lib.vram_patches);
+            lib.stp_cluts =
+                super::terrain::stp_palettes(&surface, &vram, alloc, &mut lib.vram_patches)
+                    .context("the terrain's blend palettes")?;
+        }
+        Ok(false)
+    }
+
+    /// The meshes the map names.
+    pub fn finish(
+        self,
+        index: &ProtIndex,
+        def: &MapDef,
+        assets: &BTreeMap<String, Vec<u8>>,
+        base: &Scene,
+        base_entry: Option<u32>,
+    ) -> Result<MeshLibrary> {
+        let Self {
+            res,
+            base_vram,
+            mut alloc,
+            mut lib,
+            ground: _,
+        } = self;
+        // Group the carried-in meshes by source scene so each scene relocates
+        // once.
+        let mut by_scene: BTreeMap<String, Vec<(PropMesh, u16)>> = BTreeMap::new();
+        let borrowed =
+            borrowed_npc_scene(index, def, &base.name).context("the borrowed townsfolk")?;
+        if let Some((scene, _)) = &borrowed {
+            by_scene.entry(scene.clone()).or_default();
+        }
+        for mesh in def.mesh_refs() {
+            if lib.lookup(mesh).is_some() || by_scene.values().flatten().any(|(m, _)| m == mesh) {
+                continue;
             }
-            PropMesh::SceneObject { scene, object } if *scene == base.name => {
-                let l = base_index(*object)?;
-                lib.entries.push((mesh.clone(), l));
-            }
-            PropMesh::SceneObject { scene, object } => {
-                by_scene
-                    .entry(scene.clone())
-                    .or_default()
-                    .push((mesh.clone(), *object));
-            }
-            PropMesh::Tmd {
-                tmd: DiscRef::Tmd { prot, index: n },
-            } => {
-                if Some(u32::from(*prot)) == base_entry {
-                    let l = base_index(*n)?;
+            let base_index = |n: u16| -> Result<LibMesh> {
+                if usize::from(n) >= lib.base_raw.len() {
+                    bail!(
+                        "mesh {n} is past the base scene's geometry pack ({} meshes)",
+                        lib.base_raw.len()
+                    );
+                }
+                Ok(LibMesh::Base(n))
+            };
+            match mesh {
+                PropMesh::Object { object } => {
+                    let l = base_index(*object)?;
                     lib.entries.push((mesh.clone(), l));
-                } else {
-                    let scene = scene_of_entry(index, *prot)
-                        .with_context(|| format!("PROT {prot} is in no CDNAME block"))?;
-                    by_scene.entry(scene).or_default().push((mesh.clone(), *n));
+                }
+                PropMesh::SceneObject { scene, object } if *scene == base.name => {
+                    let l = base_index(*object)?;
+                    lib.entries.push((mesh.clone(), l));
+                }
+                PropMesh::SceneObject { scene, object } => {
+                    by_scene
+                        .entry(scene.clone())
+                        .or_default()
+                        .push((mesh.clone(), *object));
+                }
+                PropMesh::Tmd {
+                    tmd: DiscRef::Tmd { prot, index: n },
+                } => {
+                    if Some(u32::from(*prot)) == base_entry {
+                        let l = base_index(*n)?;
+                        lib.entries.push((mesh.clone(), l));
+                    } else {
+                        let scene = scene_of_entry(index, *prot)
+                            .with_context(|| format!("PROT {prot} is in no CDNAME block"))?;
+                        by_scene.entry(scene).or_default().push((mesh.clone(), *n));
+                    }
+                }
+                PropMesh::Tmd { tmd } => bail!("mesh {tmd} is not a tmd ref"),
+                PropMesh::Asset { asset, colors } => {
+                    let raw = super::gltf::load_model(
+                        assets,
+                        asset,
+                        colors.unwrap_or(256),
+                        &mut alloc,
+                        &mut lib.vram_patches,
+                    )
+                    .with_context(|| format!("model asset `{asset}`"))?;
+                    lib.added.push(raw.into());
+                    lib.entries
+                        .push((mesh.clone(), LibMesh::Added(lib.added.len() - 1)));
                 }
             }
-            PropMesh::Tmd { tmd } => bail!("mesh {tmd} is not a tmd ref"),
-            PropMesh::Asset { asset, colors } => {
-                let raw = super::gltf::load_model(
-                    assets,
-                    asset,
-                    colors.unwrap_or(256),
-                    &mut alloc,
-                    &mut lib.vram_patches,
-                )
-                .with_context(|| format!("model asset `{asset}`"))?;
+        }
+        for (scene_name, meshes) in by_scene {
+            let src =
+                Scene::load(index, &scene_name).with_context(|| format!("scene `{scene_name}`"))?;
+            let src_res = disc_resources(index, &src)
+                .with_context(|| format!("scene `{scene_name}`'s resources"))?;
+            let pack = geometry_pack(&src, &src_res);
+            let mut raws = Vec::with_capacity(meshes.len());
+            for (mesh, n) in &meshes {
+                let raw = pack.get(usize::from(*n)).with_context(|| {
+                    format!(
+                        "{mesh:?}: scene `{scene_name}`'s geometry pack has {} meshes",
+                        pack.len()
+                    )
+                })?;
+                raws.push(raw.clone());
+            }
+            // The borrowed townsfolk's models relocate with the scene's meshes,
+            // so a page they share is copied once.
+            let mut bank = None;
+            if let Some((_, placements)) = borrowed.as_ref().filter(|(s, _)| *s == scene_name) {
+                let first = res.tmds.len() - res.shared_tmd_count;
+                let scene_models = src_res.tmds.len() - src_res.shared_tmd_count;
+                let mut b = NpcBank {
+                    scene: scene_name.clone(),
+                    first,
+                    clips: crate::npc_catalog::scene_anm_bundle(&src).map(|c| c.decoded),
+                    ..Default::default()
+                };
+                for npc in &def.npcs {
+                    let Some(DiscRef::Npc { scene, index: pi }) = &npc.model else {
+                        continue;
+                    };
+                    let Some(p) = placements
+                        .iter()
+                        .find(|p| *scene == scene_name && p.index == usize::from(*pi))
+                        .filter(|p| !p.special_model)
+                    else {
+                        continue;
+                    };
+                    if b.models.contains_key(&p.model_index) {
+                        continue;
+                    }
+                    let t = src_res
+                        .tmds
+                        .get(usize::from(p.model_index))
+                        .filter(|_| usize::from(p.model_index) < scene_models)
+                        .with_context(|| {
+                            format!(
+                                "npc {:?}: scene `{scene_name}` has no model {}",
+                                npc.id, p.model_index
+                            )
+                        })?;
+                    let at = u8::try_from(first + b.tmds.len())
+                        .ok()
+                        .filter(|&i| i < 0xF0)
+                        .with_context(|| {
+                            format!("npc {:?}: the map's model pool is full", npc.id)
+                        })?;
+                    b.models.insert(p.model_index, at);
+                    b.tmds.push((t.entry_idx, t.raw.to_vec()));
+                    raws.push(t.raw.to_vec());
+                }
+                bank = Some(b);
+            }
+            let moved = relocate(
+                &mut raws,
+                &src_res.vram,
+                &base_vram,
+                &mut alloc,
+                &mut lib.vram_patches,
+            )
+            .with_context(|| format!("textures of scene `{scene_name}`"))?;
+            lib.relocations.insert(scene_name.clone(), moved);
+            if let Some(mut b) = bank {
+                let models = raws.split_off(meshes.len());
+                for ((_, raw), moved) in b.tmds.iter_mut().zip(models) {
+                    *raw = moved;
+                }
+                lib.npc_bank = Some(b);
+            }
+            for ((mesh, _), raw) in meshes.into_iter().zip(raws) {
                 lib.added.push(raw.into());
                 lib.entries
-                    .push((mesh.clone(), LibMesh::Added(lib.added.len() - 1)));
+                    .push((mesh, LibMesh::Added(lib.added.len() - 1)));
             }
         }
+        if def.terrain.as_ref().is_some_and(|t| t.detail > 1) {
+            let mut vram = res.vram.clone();
+            apply_vram_patches(&mut vram, &lib.vram_patches);
+            lib.terrain_vram = Some(TerrainVram(std::sync::Arc::new(vram)));
+        }
+        Ok(lib)
     }
-    for (scene_name, meshes) in by_scene {
-        let src =
-            Scene::load(index, &scene_name).with_context(|| format!("scene `{scene_name}`"))?;
-        let src_res = disc_resources(index, &src)
-            .with_context(|| format!("scene `{scene_name}`'s resources"))?;
-        let pack = geometry_pack(&src, &src_res);
-        let mut raws = Vec::with_capacity(meshes.len());
-        for (mesh, n) in &meshes {
-            let raw = pack.get(usize::from(*n)).with_context(|| {
-                format!(
-                    "{mesh:?}: scene `{scene_name}`'s geometry pack has {} meshes",
-                    pack.len()
-                )
-            })?;
-            raws.push(raw.clone());
-        }
-        // The borrowed townsfolk's models relocate with the scene's meshes,
-        // so a page they share is copied once.
-        let mut bank = None;
-        if let Some((_, placements)) = borrowed.as_ref().filter(|(s, _)| *s == scene_name) {
-            let first = res.tmds.len() - res.shared_tmd_count;
-            let scene_models = src_res.tmds.len() - src_res.shared_tmd_count;
-            let mut b = NpcBank {
-                scene: scene_name.clone(),
-                first,
-                clips: crate::npc_catalog::scene_anm_bundle(&src).map(|c| c.decoded),
-                ..Default::default()
-            };
-            for npc in &def.npcs {
-                let Some(DiscRef::Npc { scene, index: pi }) = &npc.model else {
-                    continue;
-                };
-                let Some(p) = placements
-                    .iter()
-                    .find(|p| *scene == scene_name && p.index == usize::from(*pi))
-                    .filter(|p| !p.special_model)
-                else {
-                    continue;
-                };
-                if b.models.contains_key(&p.model_index) {
-                    continue;
-                }
-                let t = src_res
-                    .tmds
-                    .get(usize::from(p.model_index))
-                    .filter(|_| usize::from(p.model_index) < scene_models)
-                    .with_context(|| {
-                        format!(
-                            "npc {:?}: scene `{scene_name}` has no model {}",
-                            npc.id, p.model_index
-                        )
-                    })?;
-                let at = u8::try_from(first + b.tmds.len())
-                    .ok()
-                    .filter(|&i| i < 0xF0)
-                    .with_context(|| format!("npc {:?}: the map's model pool is full", npc.id))?;
-                b.models.insert(p.model_index, at);
-                b.tmds.push((t.entry_idx, t.raw.to_vec()));
-                raws.push(t.raw.to_vec());
-            }
-            bank = Some(b);
-        }
-        let moved = relocate(
-            &mut raws,
-            &src_res.vram,
-            &base_vram,
-            &mut alloc,
-            &mut lib.vram_patches,
-        )
-        .with_context(|| format!("textures of scene `{scene_name}`"))?;
-        lib.relocations.insert(scene_name.clone(), moved);
-        if let Some(mut b) = bank {
-            let models = raws.split_off(meshes.len());
-            for ((_, raw), moved) in b.tmds.iter_mut().zip(models) {
-                *raw = moved;
-            }
-            lib.npc_bank = Some(b);
-        }
-        for ((mesh, _), raw) in meshes.into_iter().zip(raws) {
-            lib.added.push(raw.into());
-            lib.entries
-                .push((mesh, LibMesh::Added(lib.added.len() - 1)));
-        }
-    }
-    if def.terrain.as_ref().is_some_and(|t| t.detail > 1) {
-        let mut vram = res.vram.clone();
-        apply_vram_patches(&mut vram, &lib.vram_patches);
-        lib.terrain_vram = Some(TerrainVram(std::sync::Arc::new(vram)));
-    }
-    Ok(lib)
 }
 
 /// Copy every terrain cell that names another scene's VRAM

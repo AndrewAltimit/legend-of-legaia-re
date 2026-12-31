@@ -117,8 +117,15 @@
    * Config capture) this page calls: the runtime, or the module namespace. */
   let FOLD_SRC = null;
   let CAPTURE_SRC = null;
+  /* The module namespace, for the pictures of the pad's buttons. */
+  let PICTURE_SRC = null;
   function adoptPadSources(src) {
     if (!src) return;
+    if (typeof src.pad_button_cell === 'function') {
+      PICTURE_SRC = src;
+      /* The *Controller buttons* option as the play page stored it. */
+      try { src.pad_adopt_options(); } catch (e) {}
+    }
     if (typeof src.play_menu_pad_button === 'function') CAPTURE_SRC = src;
     /* A runtime outranks the module namespace: it also serves the dead zone. */
     if (typeof src.gamepad_fold === 'function'
@@ -291,6 +298,27 @@
     gamepadHeld = now;
     return { now, pressed, released };
   }
+  /* The picture of a pad button for a page that draws one itself, by the one
+   * rule the prompts follow: `{ cell }` for the disc's own sprite of that
+   * index, `{ image }` (a 16x16 canvas) for another maker's button. */
+  const buttonImages = new Map();
+  window.legaiaPadButtonPicture = (name) => {
+    if (!PICTURE_SRC) return null;
+    const cell = PICTURE_SRC.pad_button_cell(name);
+    if (cell < 0) return null;
+    if (cell < 8) return { cell };
+    if (!buttonImages.has(cell)) {
+      const c = document.createElement('canvas');
+      c.width = 16; c.height = 16;
+      const g = c.getContext('2d');
+      const px = g.createImageData(16, 16);
+      px.data.set(PICTURE_SRC.pad_button_cell_rgba(cell));
+      g.putImageData(px, 0, 0);
+      buttonImages.set(cell, c);
+    }
+    return { image: buttonImages.get(cell) };
+  };
+
   /* A rebind just landed: every controller button held now stays out of
    * the fold until it is let go. The button that made a Key Config bind is
    * still down, and through the new table it is another PSX button - read

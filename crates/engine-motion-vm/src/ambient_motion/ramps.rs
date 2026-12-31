@@ -17,6 +17,28 @@ pub enum RampKind {
     U32,
 }
 
+impl RampKind {
+    /// Cycles `FUN_80036D80` spends on a live slot of this kind, on
+    /// PCSX-Redux's recompiler: the lerp and the store its kind branches to
+    /// (`0x80036F6C..0x80036FD0`), three lerps for a colour. `last` is the
+    /// tick the slot retires on, which stores the end value unlerped and
+    /// unlinks the slot. `retail-exec actor-ticks` over some forty film and
+    /// library states with `1` to `21` live slots reads the walk within a
+    /// few cycles of the sum.
+    ///
+    /// REF: FUN_80036D80
+    pub fn walk_cycles(self, last: bool) -> u32 {
+        match (self, last) {
+            (Self::U8, false) => 123,
+            (Self::U16, false) => 116,
+            (Self::U32, false) => 130,
+            (Self::Rgb, false) => 206,
+            (Self::U8 | Self::U16, true) => 103,
+            (Self::U32 | Self::Rgb, true) => 116,
+        }
+    }
+}
+
 /// One live slot of the `0x801C66A0` pool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ramp {
@@ -194,6 +216,14 @@ impl RampScheduler {
     /// The live ramps, in install order (the order [`Self::tick`] walks).
     pub fn live(&self) -> impl Iterator<Item = &Ramp> + '_ {
         self.order.iter().filter_map(|&i| self.slots[i].as_ref())
+    }
+
+    /// Cycles the ticker's next walk spends on the live slots at frame step
+    /// `speed` ([`RampKind::walk_cycles`]).
+    pub fn walk_cycles(&self, speed: u8) -> u32 {
+        self.live()
+            .map(|r| r.kind.walk_cycles(r.remaining <= i32::from(speed)))
+            .sum()
     }
 
     /// `true` while a ramp is driving `dest`.

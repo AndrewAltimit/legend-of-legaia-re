@@ -954,6 +954,28 @@ fn framing_depth(world: &World) -> i32 {
     }
 }
 
+/// The `ctx[+0xD]` variant the framing call reads. Two passes narrow the byte
+/// behind their own call: the action seed `0x0C` in its category arm
+/// (`0x801E2D50` ahead of `0x801E2EC8`), and an approach that starts in range,
+/// where `0x14` frames on the whole byte (`0x801E305C`) and masks it on the
+/// way to the strike loop (`0x801E321C..0x801E322C`).
+// PORT: FUN_801E295C (states `0x0C` and `0x14`, the case-6 call ahead of the `ctx[+0xD]` store)
+fn framing_variant(world: &World) -> u8 {
+    use legaia_engine_battle_vm::battle_action::ActionState;
+    let ran = world.battle_camera_state();
+    let live = world.battle_ctx.camera_variant;
+    if ran == 0x0C {
+        return world.battle_ctx.seed_camera_variant;
+    }
+    let in_range_exit = ran == ActionState::AttackFace.as_byte()
+        && world.battle.sm_ran_state == Some(ran)
+        && world.battle_ctx.action_state == ActionState::AttackChain.as_byte();
+    match world.battle.sm_ran_camera_variant {
+        Some(v) if in_range_exit => v,
+        _ => live,
+    }
+}
+
 /// The `FUN_801D5854` case-6 context inputs for the acting slot: `party_slot`
 /// is retail's `ctx[+0x13] < 3`, `char_id` its `DAT_8007BD10[slot]`,
 /// `depth_raw` `ctx[+0x6D0]` (what `camera_height_for_frame` last computed),
@@ -969,13 +991,7 @@ pub fn battle_action_framing(world: &World, acting_slot: u8) -> script::ActionFr
         battle_over: false,
         depth_raw: framing_depth(world),
         yaw_base: 0,
-        // The seed pass frames before its category arm narrows the byte
-        // (`0x801E2D50` ahead of `0x801E2EC8`).
-        style: if world.battle_camera_state() == 0x0C {
-            world.battle_ctx.seed_camera_variant
-        } else {
-            world.battle_ctx.camera_variant
-        },
+        style: framing_variant(world),
         char_id: if party {
             world.party_roster_slot(usize::from(acting_slot)) as u8 + 1
         } else {
@@ -1251,6 +1267,25 @@ mod tests {
         world.battle.sm_ran_state = Some(0x50);
         world.battle_ctx.action_state = 0x51;
         assert_eq!(framing_depth(&world), 0x800, "the Done band");
+    }
+
+    /// `0x14` frames on the whole variant (`jal 0x801D5854` at `0x801E3060`)
+    /// and masks it on its in-range exit (`0x801E3220..0x801E322C`), so the
+    /// pass that stores `0x1E` still tilts by variant `2`.
+    #[test]
+    fn an_in_range_exit_pass_frames_on_the_variant_it_found() {
+        let mut world = World::new();
+        world.toggles.battle_sm_frame_cadence = true;
+        world.battle_ctx.camera_variant = 0;
+        world.battle.sm_ran_camera_variant = Some(2);
+        world.battle.sm_ran_state = Some(0x14);
+        world.battle_ctx.action_state = 0x1E;
+        assert_eq!(framing_variant(&world), 2, "the exit pass");
+        world.battle_ctx.action_state = 0x19;
+        assert_eq!(framing_variant(&world), 0, "the walk takes no mask");
+        world.battle.sm_ran_state = Some(0x1E);
+        world.battle_ctx.action_state = 0x1E;
+        assert_eq!(framing_variant(&world), 0, "the strike loop");
     }
 
     /// The off-axis open is the port's judgement; the retail-faithful mode

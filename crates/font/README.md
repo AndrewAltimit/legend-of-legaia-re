@@ -34,6 +34,8 @@ let total_width = layout.advance_x;
 
 `escape_icons::EscapeIcons::from_disc(prot_head, scus)` decodes the sprite every `0xCE` escape draws (buttons, badges, equip-slot and element icons) off the boot-resident TIMs at the head of `PROT.DAT`, as RGBA; `Font::pen_items` reports each escape's operand so a preview can draw it. See [`docs/formats/dialog-font.md`](../../docs/formats/dialog-font.md#escape-table-0x80074050).
 
+`button_pictures` holds the drawn Xbox and Nintendo cells for the eight button escapes (`0xCE` codes 0 to 7). `set_button_pictures` picks which picture each code draws on this thread; the default is the disc's own.
+
 `Font::wrap_bytes` / `layout_wrapped` are engine conveniences with no retail counterpart.
 
 `glyph_count::typewriter_glyph_count` ports retail `FUN_80036044`: the unit count the field dialog pager's typewriter reveal steps through (not a width). `Font::with_sprite_cells` attaches the menu sprite cells retail blits beside the font (menu numerals, the list page header and arrows), addressed by the `sprite_cell_ids` constants.

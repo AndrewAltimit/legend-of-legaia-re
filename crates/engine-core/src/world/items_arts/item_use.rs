@@ -111,6 +111,9 @@ impl World {
             }
         };
         if let Some(outcome) = self.apply_status_clear_item(item_id, target_slot, snapshot.hp) {
+            if field_roster {
+                self.store_record_status(target_slot, idx);
+            }
             return outcome;
         }
         let outcome = legaia_engine_menus::items::apply_effect(entry.effect, &snapshot);
@@ -142,9 +145,15 @@ impl World {
             }
             legaia_engine_menus::items::ItemOutcome::Cured { kind } => {
                 self.battle.status_effects.cure(target_slot, kind);
+                if field_roster {
+                    self.store_record_status(target_slot, idx);
+                }
             }
             legaia_engine_menus::items::ItemOutcome::CuredAll => {
                 self.battle.status_effects.cure_all(target_slot);
+                if field_roster {
+                    self.store_record_status(target_slot, idx);
+                }
             }
             legaia_engine_menus::items::ItemOutcome::Revived { hp_after } => {
                 if field_roster {

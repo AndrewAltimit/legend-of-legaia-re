@@ -92,16 +92,16 @@ pub fn image_problem(name: &str, head: &[u8], file_len: u64) -> Option<String> {
 /// The release on the disc, named, when the port does not run it.
 fn release_problem(head: &[u8]) -> Option<String> {
     // The page runs the USA disc, and the French, German, Italian and
-    // Spanish ones through their relocation maps (experimental, as on the
-    // desktop engine). Another build is named for what it is. A patched USA
+    // Spanish ones through their relocation maps, as the desktop engine
+    // does. Another build is named for what it is. A patched USA
     // disc keeps its executable and passes.
     if let Some(cnf) = psx_iso::iso9660::read_file_in_source(head, "SYSTEM.CNF")
         && let Ok(detected) = psx_iso::region::parse(&cnf)
         && !detected.executable.eq_ignore_ascii_case(USA_EXECUTABLE)
     {
-        use legaia_prot::{DiscVersion, Support};
+        use legaia_prot::DiscVersion;
         return Some(match DiscVersion::from_executable(&detected.executable) {
-            Some(v) if v.support() == Support::Experimental => return None,
+            Some(v) if v.plays() => return None,
             Some(v) => format!(
                 "This is the {} release ({}). {}",
                 v.name(),

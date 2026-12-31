@@ -213,6 +213,7 @@ mod encounters;
 mod expansion;
 mod expansion_arts;
 mod expansion_audio;
+pub use expansion_audio::HeldSoundscape;
 mod expansion_beams;
 mod expansion_boss;
 mod expansion_cards;
@@ -240,7 +241,8 @@ pub use field_xa::{
 mod battle_prestage;
 mod field_loop;
 pub use battle_prestage::{
-    BattlePrestage, BattlePrestagePlan, PRESTAGE_READ_FIRST_CYCLES, prestage_read_vsyncs,
+    BattlePrestage, BattlePrestagePlan, PRESTAGE_READ_FIRST_CYCLES, SOUND_ENTRIES,
+    prestage_read_vsyncs,
 };
 pub use field_loop::rebuild_battle_party_table;
 mod field_movement;
@@ -258,7 +260,9 @@ pub use handler_actors::TransitionSweepReport;
 mod items_arts;
 pub use items_arts::BATTLE_GOLD_CAP;
 mod narration;
-pub use narration::{FrameGrade, MAN_LOAD_FIRST_SCENE_FLAG, MAN_LOAD_FLAG, draws_near_buckets};
+pub use narration::{
+    FrameGrade, MAN_LOAD_FIRST_SCENE_FLAG, MAN_LOAD_FLAG, RunningScript, draws_near_buckets,
+};
 mod npc_morph;
 pub use npc_morph::MorphOwner;
 mod object_actor_height;

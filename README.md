@@ -1,6 +1,6 @@
 # legend-of-legaia-re
 
-A from-scratch Rust port of **Legend of Legaia** (PlayStation, 1998), playable from New Game to the credits in a desktop window, in a browser or on Android, with a controller, a keyboard or touch. It reads the game data from your own disc image: the USA release (`SCUS-94254`) or, experimentally, the French, German, Italian or Spanish one. The repository also holds an asset extractor, a disc patcher (randomizer, translation packs, content mods), interactive viewers, and byte-level documentation of the disc's file formats.
+A from-scratch Rust port of **Legend of Legaia** (PlayStation, 1998), playable from New Game to the credits in a desktop window, in a browser or on Android, with a controller, a keyboard or touch. It reads the game data from your own disc image: the USA release (`SCUS-94254`) or the French, German, Italian or Spanish one. The repository also holds an asset extractor, a disc patcher (randomizer, translation packs, content mods), interactive viewers, and byte-level documentation of the disc's file formats.
 
 **Project site:** [andrewaltimit.github.io/legend-of-legaia-re](https://andrewaltimit.github.io/legend-of-legaia-re/). You can play, browse the game's assets and patch your disc there without installing anything.
 
@@ -95,7 +95,7 @@ An automated [full-game ladder](docs/tooling/full-game-ladder.md) plays one New 
 Known gaps:
 
 - Some scenes and effects do not yet match the original frame for frame. The [retail comparison corpus](docs/tooling/retail-compare.md) scores the port's RAM, camera and picture against retail save states and ranks the differences.
-- The port targets the USA disc. The French, German, Italian and Spanish discs play experimentally, in their own language with the PAL battle rewards. They run at the USA disc's pace unless the *PAL speed (50 Hz)* setting is on ([PAL builds](docs/reference/pal-builds.md)). The English European and Japanese discs are recognised and refused.
+- The port targets the USA disc. The French, German, Italian and Spanish discs play in their own language with the PAL battle rewards; the port's own menus stay in English, and the patcher, the randomizer and translations need the USA disc. They run at the USA disc's pace unless the *PAL speed (50 Hz)* setting is on ([PAL builds](docs/reference/pal-builds.md)). The English European and Japanese discs are recognised and refused.
 - The patcher, the randomizer, language packs, cheat-code lists and expansion packs are made for `SCUS-94254` only. A disc patch made elsewhere goes onto the release it was made for. A randomized or translated USA disc still plays, and an official PAL translation can be lifted into a USA language pack.
 - Some reverse-engineering questions are unanswered: [open threads](docs/reference/open-rev-eng-threads.md).
 
@@ -114,10 +114,10 @@ The reference dumps:
 | Disc | SHA-256 (Mode2/2352 .bin) |
 |---|---|
 | Legend of Legaia (USA), SCUS-94254 | `e6120a5d70716dd2f026a2da32d0171d52651971b52c4347a68541299f75258c` |
-| Legend of Legaia (France), SCES-01944 (experimental) | `13e2971e518ecad0d01447cf70b810017e181a8f268bea681453dc57beb0c307` |
-| Legend of Legaia (Germany), SCES-01945 (experimental) | `56a798ad58fa86def09e257d7f2fb8a16376a4f0d83b36779ff2aecd988f9931` |
-| Legend of Legaia (Italy), SCES-01946 (experimental) | `7780f9c23fc4415c11aff7d177b292cdfa54e9b1064311ffeed700de6bfabdc1` |
-| Legend of Legaia (Spain), SCES-01947 (experimental) | `a2023b98e3605f0d69968b54c81956590f781edfb775fe868a8e5310a22c26da` |
+| Legend of Legaia (France), SCES-01944 | `13e2971e518ecad0d01447cf70b810017e181a8f268bea681453dc57beb0c307` |
+| Legend of Legaia (Germany), SCES-01945 | `56a798ad58fa86def09e257d7f2fb8a16376a4f0d83b36779ff2aecd988f9931` |
+| Legend of Legaia (Italy), SCES-01946 | `7780f9c23fc4415c11aff7d177b292cdfa54e9b1064311ffeed700de6bfabdc1` |
+| Legend of Legaia (Spain), SCES-01947 | `a2023b98e3605f0d69968b54c81956590f781edfb775fe868a8e5310a22c26da` |
 
 `disc-extract verify` names each of these. The hashes come from the project author's dumps, and different dumping tools can produce a different whole-image hash for the same disc. For canonical per-track verification, cross-check against [Redump](http://redump.org/disc/425/).
 

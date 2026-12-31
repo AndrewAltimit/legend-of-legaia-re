@@ -9,7 +9,7 @@ image made from your own copy of the game.
 The port runs as a program on Windows, macOS and Linux, and in a web browser.
 Both read the game from your own disc image, a `.bin` file, with or without
 its `.cue`. The USA release and randomized or translated copies of it work.
-The French, German, Italian and Spanish discs also play, experimentally
+The French, German, Italian and Spanish discs also play
 ([accepted discs](launcher.md#accepted-discs)).
 
 ### On a computer
@@ -592,6 +592,10 @@ where you were:
 | `Ctrl`+`B` | Baka Fighter |
 | `Ctrl`+`M` | Muscle Dome |
 
+Coins, points, records and prizes from a game started this way are yours, as
+if you had walked in, and the next save holds them. The story does not notice
+the visit.
+
 On the play page, use the Minigame list in the Battle tools panel, or play
 them on their own on the [Minigames
 page](https://andrewaltimit.github.io/legend-of-legaia-re/minigames.html). The
@@ -608,7 +612,7 @@ In the game, fishing starts at a fishing spot, as in the original.
 | Cross or Square | Cast |
 | Cross, held | Reel |
 | Square, held | Reel harder |
-| Circle or L2 | Back to the shore |
+| Circle or L2 | Back to the shore, also from the screen after a catch |
 
 Your points stay with the game when you leave. Prizes become available under
 the same conditions as in the original. The score plates, gauges, banners and

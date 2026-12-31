@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import functools
 import json
 import os
 import shlex
@@ -59,6 +60,9 @@ import statistics
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import film_reuse  # noqa: E402
 
 # A film's loss that fails `--check`. The films are deterministic (two runs of one
 # binary score the same to the last digit), so the margin buys no noise: it lets a
@@ -235,21 +239,47 @@ def recording(name: str, args: list[str]) -> Path | None:
     return None
 
 
-def film(name: str, args: list[str], rec: Path, out: Path, engine_env: tuple[str, ...] = (), page: bool = False) -> str | None:
-    """Film one cast on retail's steps and words. The failure, or `None`."""
+@functools.lru_cache
+def main_checkout() -> Path:
+    """The tree this one is a worktree of, whose extracted disc the driver falls back to."""
+    r = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
+    return (REPO / r.stdout.strip()).resolve().parent if r.returncode == 0 else REPO
+
+
+def film_inputs(args: list[str], rec: Path, env: dict, engine_env: tuple[str, ...]) -> dict[str, str] | None:
+    """The digests of what a film is made from ([`film_reuse.inputs`])."""
+    built = REPO / "target" / "release-test"
+    library = Path(env.get("LEGAIA_FILM_LIBRARY") or REPO / "saves" / "library")
+    return film_reuse.inputs(REPO, Path(env.get("LEGAIA_CAST_SEQ_EXE") or built / "legaia-engine"), built / "pcsxr-state", DRIVER,
+                             [*args, *(f"--engine-env={kv}" for kv in engine_env)], rec, env,
+                             [REPO / "extracted", main_checkout() / "extracted"], library)
+
+
+def film(name: str, args: list[str], rec: Path, out: Path, engine_env: tuple[str, ...] = (), page: bool = False,
+         reuse: Path | None = None) -> str | None:
+    """Film one cast on retail's steps and words, or take it over from the earlier run under `reuse`
+    where nothing it is made from has changed. The failure, or `None`."""
     d = out / name
+    env = {k: v for k, v in os.environ.items() if not k.startswith("LEGAIA_") or k in KEPT_ENV}
+    env.setdefault("XMODIFIERS", "@im=none")
+    key = None if page else film_inputs(args, rec, env, engine_env)
+    if reuse:
+        why = film_reuse.refusal(reuse / out.name / name, key)
+        print(f"[reuse] {name}: {f'filmed, {why}' if why else 'taken over'}", flush=True)
+        if why is None:
+            film_reuse.take(reuse / out.name / name, d)
+            return None
     d.mkdir(parents=True, exist_ok=True)
     # A report left by an earlier run would answer for a film that no longer records.
-    for r in ("report.json", "page/pair.json"):
+    for r in ("report.json", film_reuse.KEY, "page/pair.json"):
         (d / r).unlink(missing_ok=True)
     if (d / "retail").is_symlink():
         (d / "retail").unlink()
     (d / "retail").symlink_to(rec)
+    line = args
     if "--retail-from" in args:
         i = args.index("--retail-from")
         args = args[:i] + args[i + 2:]
-    env = {k: v for k, v in os.environ.items() if not k.startswith("LEGAIA_") or k in KEPT_ENV}
-    env.setdefault("XMODIFIERS", "@im=none")
     with open(d / "film.log", "w") as log:
         rc = subprocess.run([sys.executable, str(DRIVER), *args, "--retail-steps", "--rand-force", "--no-build",
                              "--engine-only", *(["--page"] if page else []), *(x for kv in engine_env for x in ("--engine-env", kv)),
@@ -260,7 +290,12 @@ def film(name: str, args: list[str], rec: Path, out: Path, engine_env: tuple[str
         f.unlink()
     # Without its frames the recording cannot stand in for the next run's.
     (d / "engine-key.txt").unlink(missing_ok=True)
-    return None if rc == 0 and (d / "report.json").is_file() else f"{name}: exit {rc}, see {d / 'film.log'}"
+    if rc != 0 or not (d / "report.json").is_file():
+        return f"{name}: exit {rc}, see {d / 'film.log'}"
+    # An input that moved while the film ran leaves it without a key.
+    if key == film_inputs(line, rec, env, engine_env):
+        film_reuse.note(d, key)
+    return None
 
 
 def set_films(sets: tuple[str, ...]) -> list[tuple[str, list[str], str]]:
@@ -272,7 +307,8 @@ def set_films(sets: tuple[str, ...]) -> list[tuple[str, list[str], str]]:
 
 
 def film_gate(out: Path, jobs: int, only: set[str] = frozenset(),
-              engine_env: tuple[str, ...] = (), sets: tuple[str, ...] = GATE_SETS, page: bool = False) -> tuple[list[Path], list[str]] | None:
+              engine_env: tuple[str, ...] = (), sets: tuple[str, ...] = GATE_SETS, page: bool = False,
+              reuse: Path | None = None) -> tuple[list[Path], list[str]] | None:
     """Film the gate's sets (or `sets`), or the films `only` names. `None` when no recording
     of them is on this machine."""
     todo, bad = [], []
@@ -295,7 +331,7 @@ def film_gate(out: Path, jobs: int, only: set[str] = frozenset(),
     subprocess.run(["cargo", "build", "--profile", "release-test", "-p", "psx-pcsx-redux", "--bin", "pcsxr-state",
                     *engine], cwd=REPO, check=True)
     with concurrent.futures.ThreadPoolExecutor(jobs) as pool:
-        bad += [b for b in pool.map(lambda t: film(*t, engine_env, page), [t for t in todo if t[2]]) if b]
+        bad += [b for b in pool.map(lambda t: film(*t, engine_env, page, reuse), [t for t in todo if t[2]]) if b]
     return [out / name for name in sets if (out / name).is_dir()], bad
 
 
@@ -375,6 +411,7 @@ def self_test() -> int:
           and len(set_films(("strike",))) > len([f for f in set_films(GATE_SETS) if f[2] == "strike"]) == len(GATE_FILMS["strike"])
           and len(split_rows({"a": film(1, 0), "b": film(1, 0, "free")})) == 3
           and [m["film"] for m in moment_rows({"a": film(1, 0.1), "b": film(1, 0.2)})] == ["b", "a"])
+    ok = film_reuse.self_test() and ok
     print("self-test ok" if ok else "self-test FAILED")
     return 0 if ok else 1
 
@@ -395,6 +432,9 @@ def main() -> int:
                     help="with --gate: film with this setting, a correction run (checked against no baseline)")
     ap.add_argument("--page", action="store_true",
                     help="with --gate: film the browser play page too, and rank and hold its scores")
+    ap.add_argument("--reuse", type=Path, metavar="DIR",
+                    help="with --gate, between merges only: take over from an earlier run's --out every film whose engine, "
+                         "recording, state, line, settings, disc and scripts are all unchanged (film_reuse.py)")
     ap.add_argument("--propose", type=Path, metavar="JSON", help="with --gate: write a candidate baseline")
     ap.add_argument("--bless", type=Path, metavar="JSON", help="write the films as a baseline")
     ap.add_argument("--check", type=Path, metavar="JSON", help="hold the films to a baseline; exit 1 on a loss")
@@ -403,9 +443,13 @@ def main() -> int:
     if a.self_test:
         return self_test()
     unfilmed: list[str] = []
+    if a.reuse and not a.gate:
+        sys.exit("--reuse goes with --gate")
     if a.gate:
         if not a.out:
             sys.exit("--gate needs --out")
+        if a.reuse and (a.propose or a.bless or a.page):
+            sys.exit("--reuse: a baseline and the page's films are measured, not taken over")
         only = {f for f in a.only.split(",") if f}
         sets = tuple(s for s in a.sets.split(",") if s) or GATE_SETS
         if a.page:
@@ -415,7 +459,7 @@ def main() -> int:
             if not only and not a.sets and PAGE_BASELINE.is_file():
                 # The page's own films, which the gate's sets hold only part of.
                 only, sets = set(json.loads(PAGE_BASELINE.read_text())), PAGE_SETS
-        if (filmed := film_gate(a.out, a.jobs, only, tuple(a.engine_env), sets, a.page)) is None:
+        if (filmed := film_gate(a.out, a.jobs, only, tuple(a.engine_env), sets, a.page, a.reuse)) is None:
             print("[skip] none of the gate's recordings is on this machine")
             return 0
         a.dirs, unfilmed = filmed

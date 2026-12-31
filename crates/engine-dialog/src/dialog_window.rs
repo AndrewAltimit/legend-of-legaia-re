@@ -103,6 +103,12 @@ impl PagerRest {
         self.ramp
     }
 
+    /// The pager is on the rest: its next call counts it down and returns at
+    /// the head (`0x801D8630..0x801D864C`).
+    pub fn resting(&self) -> bool {
+        self.gone != 0
+    }
+
     /// One pager call at frame step `dt`. `true` while the call is the
     /// collapse's or returns on the rest: no box loads or types on it.
     pub fn call(&mut self, dt: u8) -> bool {

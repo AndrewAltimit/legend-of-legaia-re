@@ -51,7 +51,7 @@ pub const LEAST_DIP: f32 = 0.15;
 pub const OPEN_CELLS: usize = 400;
 
 /// Least share of its bounding rectangle an open piece fills, in percent.
-pub const OPEN_FILL: usize = 60;
+pub const OPEN_FILL: usize = 55;
 
 /// The least a clear colour's blue stands over its red to be a sky. The
 /// Sky Gardens' night has it `88` over, `doman`'s sky `56`; the haze over

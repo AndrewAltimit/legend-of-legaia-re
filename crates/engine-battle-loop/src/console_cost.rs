@@ -173,15 +173,23 @@ pub const PART_BIRTH_CYCLES: u64 = 2237;
 /// REF: FUN_8005DAB0, FUN_8003EF14
 pub const READ_SECTOR_CYCLES: u64 = 11_840;
 
-/// `price` with the sectors of a side-band slot that land inside the pass, the
-/// slot's `first` sector so many cycles past the pass's start: each lengthens
+pub use legaia_engine_system::chunk_install::SPU_DMA_WORD_CYCLES;
+
+/// The wait on a VAB body of `bytes` going to the SPU: `FUN_80069B18` sends it
+/// in blocks of `0x40` bytes (`0x80069D24..0x80069D5C`).
+pub const fn spu_bank_transfer_cycles(bytes: u32) -> u64 {
+    bytes.div_ceil(0x40) as u64 * 16 * SPU_DMA_WORD_CYCLES as u64
+}
+
+/// `price` with the sectors of a data read that land inside the pass, the
+/// first of its `count` so many cycles past the pass's start: each lengthens
 /// the pass, which can bring the next one in.
-pub fn with_read_sectors(price: u16, first: i64) -> u16 {
+pub fn with_read_sectors(price: u16, first: i64, count: u64) -> u16 {
     let mut sectors = 0;
     loop {
         let longer = with_added_work(price, hblanks(sectors * READ_SECTOR_CYCLES));
         let span = u64::from(longer) * CYCLES_PER_HBLANK_X10 / 10;
-        let landed = gc::side_band_sectors_in(first, span, gc::SIDE_BAND_SLOT_SECTORS);
+        let landed = gc::side_band_sectors_in(first, span, count);
         if landed <= sectors {
             return longer;
         }
@@ -524,20 +532,32 @@ mod tests {
         assert_eq!(mean, 4177 + VBLANK_SCORE_MEAN_TENTHS);
     }
 
+    /// Noa's clip, the reward bank, and the `4864` words the retail runner
+    /// counts on Vahn's `19440` bytes.
+    #[test]
+    fn a_banks_transfer_runs_at_the_channels_rate() {
+        assert_eq!(hblanks(spu_bank_transfer_cycles(19_648)), 110);
+        assert_eq!(hblanks(spu_bank_transfer_cycles(19_344)), 108);
+        assert_eq!(
+            spu_bank_transfer_cycles(19_440),
+            4_864 * u64::from(SPU_DMA_WORD_CYCLES)
+        );
+    }
+
     /// Noa's Done band under a slot: three sectors land inside a pass of `306`
     /// hblanks whose first is due `160_000` cycles in, and Mednafen reads
     /// `318` to `326`.
     #[test]
     fn a_slots_sectors_lengthen_the_pass_they_land_in() {
         let period = gc::SIDE_BAND_SECTOR_PERIOD_CYCLES as i64;
-        assert_eq!(with_read_sectors(306, 160_000), 306 + 17);
-        assert_eq!(with_read_sectors(306, 160_000 - 4 * period), 306 + 17);
+        assert_eq!(with_read_sectors(306, 160_000, 33), 306 + 17);
+        assert_eq!(with_read_sectors(306, 160_000 - 4 * period, 33), 306 + 17);
         // Not started, and over.
-        assert_eq!(with_read_sectors(306, 3 * period + 700_000), 306);
-        assert_eq!(with_read_sectors(306, -33 * period), 306);
+        assert_eq!(with_read_sectors(306, 3 * period + 700_000, 33), 306);
+        assert_eq!(with_read_sectors(306, -33 * period, 33), 306);
         // Five sectors carry the pass to its second blank, and the `17.7`
         // hblanks of that handler with them.
-        assert_eq!(with_read_sectors(495, 100_000), 540);
+        assert_eq!(with_read_sectors(495, 100_000, 33), 540);
     }
 
     /// Bank 1's Gouraud-textured groups cost the dispatcher its cache lines

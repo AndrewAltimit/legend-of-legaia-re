@@ -592,6 +592,24 @@ fn a_scripted_seat_does_not_start_the_walk() {
     assert!(w.locomotion.actor_moving.contains(&slot));
 }
 
+/// A move a script makes keeps the standing clip, as in retail, until the
+/// script walk is on.
+#[test]
+fn a_scripted_slide_walks_only_with_the_script_walk_on() {
+    for on in [false, true] {
+        let mut w = world_with_bank();
+        assert!(!w.locomotion.script_walk, "a bare world is retail's");
+        w.locomotion.script_walk = on;
+        w.detect_field_actor_motion();
+        let slot = w.player_actor_slot.unwrap();
+        w.actors[usize::from(slot)].move_state.world_x += 16;
+        w.detect_field_actor_motion();
+        assert!(w.locomotion.actor_moving.contains(&slot));
+        let anim = w.locomotion.player_anim.as_ref().unwrap();
+        assert_eq!(anim.moved_this_frame, on);
+    }
+}
+
 /// The follow focus' pin is the player's place on a game frame's own tick, on
 /// the overworld as in a field; a vsync between two frames keeps the last.
 #[test]
@@ -696,4 +714,21 @@ fn a_talks_second_poke_of_the_same_clip_starts_it_over() {
     w.props.bank.actor_clip_mut(player).unwrap().cursor = 72;
     w.poke_player_clip_behind_tick(4);
     assert_eq!(w.props.bank.actor_clip(player).unwrap().cursor, 16);
+}
+
+/// The field init's sweep on a battle return retires the morph-weight actors
+/// (`0x801D759C..0x801D75B4`) ahead of the entry script, whose `4C D8` ops
+/// stand up a new set.
+#[test]
+fn a_battle_return_retires_the_morph_weight_actors() {
+    use legaia_engine_field::actor_handler::ActorHandler;
+    let mut w = world_with_anim();
+    w.actors[5].active = true;
+    w.actors[5].handler = ActorHandler::MorphWeights;
+    w.actors[6].active = true;
+    w.actors[6].handler = ActorHandler::ActorTick;
+    w.seat_warp_field_return();
+    w.retire_yielded_actors();
+    assert!(!w.actors[5].active);
+    assert!(w.actors[6].active);
 }

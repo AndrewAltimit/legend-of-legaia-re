@@ -59,7 +59,7 @@ Breakpoints on the stream reader's entry and the commit's return from it (`0x800
 
 The port stages a priced pass on each sequencer pass. The commit's decode term (`frame_clock::me_decode_work`) is added to it at `2.275` cycles an instruction (two an instruction and one a data access, the retail interpreter's clock over every `readef.DAT` entry). The sequencer's two heavy passes carry their own work (`frame_clock::VICTORY_BANK_PASS_WORK`, `VICTORY_RESULTS_PASS_WORK`). The work the census does not count adds a vblank interrupt for each vblank edge it carries the frame past (`frame_clock::with_uncounted_work`). With these terms every won film's results hold runs retail's length.
 
-The rate and the sequencer's terms are PCSX-Redux measurements and apply on its timing (`WorldToggles::battle_cd_timing`). On a console's and Mednafen's timing, which the play hosts use, the decode runs at `1.165` cycles an instruction and no sequencer term is priced ([the reader on the console's clock](../battle-stage-camera/frame-cost-console.md#the-me-reader-on-the-consoles-clock)). Grade `disassembly` + `capture`.
+The rate and the sequencer's terms are PCSX-Redux measurements and apply on its timing (`WorldToggles::battle_cd_timing`). On a console's and Mednafen's timing, which the play hosts use, the decode runs at `1.165` cycles an instruction and the two sequencer passes add their banks' transfers to the SPU ([the reader on the console's clock](../battle-stage-camera/frame-cost-console.md#the-me-reader-on-the-consoles-clock)). Grade `disassembly` + `capture`.
 
 ## Escape exit
 

@@ -300,7 +300,7 @@ impl ScoreShadow {
                     controls: seq.vsync_controls(),
                     extra_layers: seq.vsync_extra_layers(),
                     reattached: 0,
-                    scanned: seq.vsync_walks().scanned,
+                    scan_cycles: seq.vsync_walks().scan_cycles,
                     remixed: seq.vsync_walks().remixed,
                     released: seq.vsync_walks().released,
                 },

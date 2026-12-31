@@ -32,7 +32,7 @@
     <thead><tr><th>Host</th><th>How it prepares ahead</th></tr></thead>
     <tbody>
       <tr><td>Native</td><td>On a worker thread. The requests start on the frame after the entry, once the window's own rebuild of the entered map is done.</td></tr>
-      <tr><td>Browser</td><td>A few milliseconds per tick, once the player has been idle on the field for half a second (the wasm build has no threads). The terrain's tiles, and the products made from each mesh, are built a few at a time. The two longest steps, the mesh library and the field image of a large terrain, take up to about 0.3 s.</td></tr>
+      <tr><td>Browser</td><td>A few milliseconds per tick, once the player has been idle on the field for half a second (the wasm build has no threads). The terrain's tiles, and the products made from each mesh, are built a few at a time. The mesh library is made in three steps: the base scene, the ground and the meshes. The longest step left is the ground of a large terrain, about 0.1 s.</td></tr>
     </tbody>
   </table>
   <p>A prepared map is then warmed: the occluders, fog surfaces and coplanar lifts a host derives from its static draws are made ahead of the entry as well.</p>

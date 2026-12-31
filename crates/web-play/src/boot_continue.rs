@@ -35,7 +35,8 @@ impl LegaiaRuntime {
         if !self.ensure_menu_assets() {
             return false;
         }
-        self.boot_continue = Some(ContinueScreen::open(self.card_ports()));
+        self.boot_continue =
+            Some(ContinueScreen::open(self.card_ports()).at_save_number(self.last_save_number));
         true
     }
 }
@@ -59,6 +60,7 @@ impl LegaiaRuntime {
             return String::new();
         };
         let step = screen.step(edge, held, ports);
+        self.last_save_number = screen.flow().save_number();
         // The Load's `LaunchFade` stores the live audio level each frame (the
         // native window's Continue arm does the same); the landing's scene
         // load rests it.

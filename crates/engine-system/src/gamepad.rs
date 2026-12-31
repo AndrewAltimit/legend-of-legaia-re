@@ -160,11 +160,14 @@ pub fn parse_capture_name(name: &str) -> Option<(ButtonSpace, usize)> {
 /// the label on their own pad.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum GlyphSet {
-    /// A, B, X, Y, LB, RB, ...: the W3C figure's own labels, and the
-    /// default for a pad whose maker is not recognised.
+    /// The PlayStation's own, with its SELECT and START: what the game draws,
+    /// and what every pad that is not clearly identified gets
+    /// ([`crate::pad_identity::identify`]).
     #[default]
+    Retail,
+    /// A, B, X, Y, LB, RB, ...
     Xbox,
-    /// Cross, Circle, Square, Triangle, L1, R1, ...
+    /// Cross, Circle, Square, Triangle, L1, R1, ..., Share, Options.
     PlayStation,
     /// B, A, Y, X (south, east, west, north), L, R, ZL, ZR, -, +.
     Nintendo,
@@ -174,34 +177,6 @@ pub enum GlyphSet {
 }
 
 impl GlyphSet {
-    /// The set for a controller by the name its backend reports (gilrs'
-    /// `Gamepad::name`, the Gamepad API's `Gamepad.id`, which carries the
-    /// USB vendor id).
-    pub fn from_name(name: &str) -> Self {
-        let n = name.to_ascii_lowercase();
-        let has = |w: &str| n.contains(w);
-        if has("054c")
-            || has("sony")
-            || has("playstation")
-            || has("dualshock")
-            || has("dualsense")
-            || has("ps3")
-            || has("ps4")
-            || has("ps5")
-        {
-            Self::PlayStation
-        } else if has("057e")
-            || has("nintendo")
-            || has("pro controller")
-            || has("joy-con")
-            || has("switch")
-        {
-            Self::Nintendo
-        } else {
-            Self::Xbox
-        }
-    }
-
     /// The printed label of standard button `index`.
     pub fn standard_label(self, index: usize) -> &'static str {
         const XBOX: [&str; STANDARD_BUTTON_COUNT] = [
@@ -220,7 +195,12 @@ impl GlyphSet {
             "Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Select", "Start",
             "L3", "R3", "Up", "Down", "Left", "Right", "Menu",
         ];
+        const RETAIL: [&str; STANDARD_BUTTON_COUNT] = [
+            "Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Select", "Start",
+            "L3", "R3", "D-Up", "D-Down", "D-Left", "D-Right", "Home",
+        ];
         let table = match self {
+            Self::Retail => &RETAIL,
             Self::Xbox => &XBOX,
             Self::Touch => &TOUCH,
             Self::PlayStation => &PS,
@@ -751,26 +731,12 @@ mod tests {
     }
 
     #[test]
-    fn glyphs_follow_the_maker() {
-        let ds4 = "054c-09cc-Wireless Controller";
-        assert_eq!(GlyphSet::from_name(ds4), GlyphSet::PlayStation);
-        assert_eq!(
-            GlyphSet::from_name("Sony Interactive Entertainment DualSense Wireless Controller"),
-            GlyphSet::PlayStation
-        );
-        assert_eq!(
-            GlyphSet::from_name("057e-2009-Pro Controller"),
-            GlyphSet::Nintendo
-        );
-        assert_eq!(
-            GlyphSet::from_name("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e)"),
-            GlyphSet::Xbox
-        );
-        assert_eq!(GlyphSet::from_name("Generic USB Joystick"), GlyphSet::Xbox);
+    fn labels_follow_the_maker() {
         let m = GamepadMapping::default();
         let label = |g| m.label_for(ButtonSpace::Standard, PadButton::Cross, g);
         assert_eq!(label(GlyphSet::Xbox).as_deref(), Some("A"));
         assert_eq!(label(GlyphSet::PlayStation).as_deref(), Some("Cross"));
+        assert_eq!(label(GlyphSet::default()).as_deref(), Some("Cross"));
         // Positional: Nintendo's bottom button is B.
         assert_eq!(label(GlyphSet::Nintendo).as_deref(), Some("B"));
         assert_eq!(

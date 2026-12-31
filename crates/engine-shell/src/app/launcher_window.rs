@@ -741,8 +741,8 @@ const FIRST_RUN_HELP: &str = "Pick your disc image (.bin or .cue), translated or
 /// The line under *Disc ready* for a build the engine runs through a
 /// relocation map: the help box's short form of
 /// [`legaia_prot::DiscVersion::support_note`].
-const EXPERIMENTAL_DISC_NOTE: &str =
-    "Experimental: plays in the disc's own language, at the USA disc's speed.";
+const MAPPED_DISC_NOTE: &str =
+    "Plays in the disc's own language. The port's own menus are in English.";
 
 /// The colour legend the first run's *Choose disc* help ends on, in the ink
 /// it names: the option list marks a value the original game does not have
@@ -1571,9 +1571,7 @@ impl LauncherApp {
                 }
                 self.problem = None;
                 self.typed.clear();
-                let note = info
-                    .is_experimental()
-                    .then(|| EXPERIMENTAL_DISC_NOTE.to_string());
+                let note = info.is_mapped_build().then(|| MAPPED_DISC_NOTE.to_string());
                 self.set_disc(Some(info));
                 self.refresh_recent_offer();
                 self.focus = Item::Play;
@@ -2750,7 +2748,8 @@ impl LauncherApp {
                 .capture
                 .and_then(|(n, _)| legaia_engine_system::gamepad::parse_capture_name(n))
                 .map_or_else(Default::default, |(s, _)| s);
-            self.rebind.set_pad_style(glyphs, space);
+            self.rebind
+                .set_pad_style(self.options.button_pictures.resolve(glyphs), space);
         }
         if self.opened_at.elapsed() < Duration::from_millis(300) {
             return;
@@ -2884,6 +2883,7 @@ impl LauncherApp {
                     self.read_back_settings();
                     self.status = None;
                     self.offer_kept_game();
+                    self.check_unread_disc();
                     evl.set_control_flow(ControlFlow::Wait);
                     self.open_window(evl);
                     return;
@@ -3909,7 +3909,7 @@ impl LauncherApp {
     /// `button`, on a pad with `glyphs`.
     fn pad_label(&self, button: &str, glyphs: legaia_engine_system::gamepad::GlyphSet) -> String {
         let style = legaia_engine_system::gamepad::PadStyle {
-            glyphs,
+            glyphs: self.options.button_pictures.resolve(glyphs),
             space: legaia_engine_system::gamepad::ButtonSpace::Standard,
         };
         self.rebind
@@ -5227,7 +5227,7 @@ impl LauncherApp {
             (Some(d), _) => (
                 if self.disc_is_damaged() { WARN } else { GOOD },
                 format!(
-                    "Legend of Legaia ({}{}) - {}{}{}",
+                    "Legend of Legaia ({}{}) - {}{}",
                     d.version().name(),
                     match d.text {
                         launcher::DiscText::Release
@@ -5243,11 +5243,6 @@ impl LauncherApp {
                         "damaged copy"
                     } else {
                         "ready"
-                    },
-                    if d.is_experimental() {
-                        ", experimental"
-                    } else {
-                        ""
                     },
                     if d.path != d.bin && d.text == launcher::DiscText::Release {
                         " (from the .cue)"
@@ -8820,10 +8815,10 @@ mod tests {
         }
         // A mapped PAL disc is taken with its note under the ready line.
         out.push((
-            "experimental disc ready".into(),
+            "mapped disc ready".into(),
             vec![
                 ("Disc ready. Press Enter to play.".into(), GOOD),
-                (EXPERIMENTAL_DISC_NOTE.into(), ACCENT),
+                (MAPPED_DISC_NOTE.into(), ACCENT),
             ],
         ));
         out.push((

@@ -333,6 +333,26 @@ impl CardView {
         field.map(ascii_field).unwrap_or_default()
     }
 
+    /// Ticks a second of the play clock in the save opening at `block`
+    /// ([`card::save_clock_hz`] of its file name, which a single save without
+    /// a directory frame carries in its own header).
+    pub fn save_clock_hz(&self, bytes: &[u8], block: u8) -> u32 {
+        match self.dir_frame(bytes, block).and_then(|f| f.get(0x0A..)) {
+            Some(name) => card::save_clock_hz(name),
+            None => card::save_clock_hz(self.single_save_name(bytes).as_bytes()),
+        }
+    }
+
+    /// The save in `block`'s SC block, its play time read at the rate of the
+    /// disc that filed it. Every host reads a card save through this.
+    pub fn read_save(&self, bytes: &[u8], block: u8) -> Result<crate::SaveFile> {
+        let Some(sc) = self.sc_block(bytes, block) else {
+            bail!("the container has no block {block}");
+        };
+        let hz = self.save_clock_hz(bytes, block);
+        crate::SaveFile::from_retail_sc_block_at(sc, card::RETAIL_SC_PARTY_RECORDS, hz)
+    }
+
     /// Byte offset of the raw card image inside a whole-card container.
     pub fn card_offset(&self) -> Option<usize> {
         self.format.is_card().then_some(self.card_base)
@@ -484,6 +504,10 @@ pub struct MountedCard {
     /// mounted from bytes (an upload, a fixture) has none and its host
     /// exports it instead.
     pub path: Option<std::path::PathBuf>,
+    /// The file names of the disc that plays with this card
+    /// ([`Self::name_for`]): which saves it lists first, and which it marks
+    /// "Old Filename".
+    pub naming: card::SaveNaming,
 }
 
 impl MountedCard {
@@ -501,7 +525,13 @@ impl MountedCard {
             view,
             dirty: false,
             path: None,
+            naming: card::SaveNaming::USA,
         })
+    }
+
+    /// Read the card the way the release with product code `serial` does.
+    pub fn name_for(&mut self, serial: &str) {
+        self.naming = card::SaveNaming::for_serial(serial);
     }
 
     /// Mount the container at `path`, labelled with its file name.
@@ -598,7 +628,7 @@ impl MountedCard {
     pub fn save_at(&self, cell: u8) -> Option<(crate::SaveFile, crate::SaveResume)> {
         let block = cell.checked_add(1)?;
         let sc = self.sc_block(block)?;
-        let sf = crate::SaveFile::from_retail_sc_block(sc, card::RETAIL_SC_PARTY_RECORDS).ok()?;
+        let sf = self.view.read_save(&self.bytes, block).ok()?;
         if sf.party.members.is_empty() {
             return None;
         }
@@ -611,7 +641,38 @@ impl MountedCard {
         if !self.block_is_save_start(block) {
             return None;
         }
-        card::legaia_save_number(self.dir_frame(block)?.get(0x0A..)?)
+        card::legaia_save_number(self.file_name(block))
+    }
+
+    /// The filename bytes in `block`'s directory frame, empty when the
+    /// container has none.
+    pub fn file_name(&self, block: u8) -> &[u8] {
+        self.dir_frame(block)
+            .and_then(|f| f.get(0x0A..))
+            .unwrap_or(&[])
+    }
+
+    /// Give the file opening at `block` the name `name`, as retail does when
+    /// it saves over a file with the old prefix (it erases that one and
+    /// creates the new). `false`, and no change, when another file on the
+    /// card has the name already or the block opens no save.
+    pub fn rename_save(&mut self, block: u8, name: &str) -> bool {
+        let taken = (1..=card::DIR_FRAMES as u8)
+            .filter(|&b| b != block && self.block_is_save_start(b))
+            .any(|b| {
+                self.file_name(b)
+                    .strip_prefix(name.as_bytes())
+                    .is_some_and(|rest| rest.first() == Some(&0))
+            });
+        if taken || !self.block_is_save_start(block) {
+            return false;
+        }
+        let Some(frame) = self.view.dir_frame_mut(&mut self.bytes, block) else {
+            return false;
+        };
+        card::rename_dir_frame(frame, name);
+        self.dirty = true;
+        true
     }
 
     /// The block holding save number `n`, by filename.
@@ -621,11 +682,18 @@ impl MountedCard {
     /// (`FUN_801E1208`) stamps the slot the name's two digits name, and the
     /// load opens the file by that name. A card that saved out of order -
     /// any real one - holds `-03` in block 2. When two files name the same
-    /// number the later block wins, as the walk's later stamp does.
+    /// number the later block wins, as the walk's later stamp does - among
+    /// the files this disc's own walk takes ([`card::SaveNaming::lists`]); a
+    /// file of another region answers only when none of those has the number.
     pub fn block_of_save_number(&self, n: usize) -> Option<u8> {
-        (1..=card::DIR_FRAMES as u8)
-            .rev()
-            .find(|&b| self.save_number_of_block(b) == Some(n))
+        let filed = || {
+            (1..=card::DIR_FRAMES as u8)
+                .rev()
+                .filter(|&b| self.save_number_of_block(b) == Some(n))
+        };
+        filed()
+            .find(|&b| self.naming.lists(self.file_name(b)))
+            .or_else(|| filed().next())
     }
 
     /// The save filed under number `n` ([`Self::block_of_save_number`]), read
@@ -721,6 +789,31 @@ mod tests {
         assert_eq!(card.first_free_block(), Some(2));
         assert_eq!(card::legaia_save_number(b"BISCPS-10059PRO-1x"), Some(1));
         assert_eq!(card::legaia_save_number(b"BASCUS-94221FFTA00"), None);
+    }
+
+    /// A European save's play time is read at 50 ticks a second out of every
+    /// container, the Action Replay ones too, whose name is in the header.
+    #[test]
+    fn a_european_save_keeps_its_play_time_in_every_container() {
+        let mut sc = vec![0u8; BLOCK_SIZE];
+        sc[..2].copy_from_slice(&SAVE_BLOCK_MAGIC);
+        let at = card::RETAIL_PLAY_COUNTER_OFFSET;
+        sc[at..at + 4].copy_from_slice(&(3600u32 * 50).to_le_bytes());
+        let name = b"BESCES-01945PRO-02";
+        let mut on_card = raw_card();
+        on_card[DIR_FRAME_SIZE + 10..DIR_FRAME_SIZE + 28].copy_from_slice(name);
+        on_card[BLOCK_SIZE..2 * BLOCK_SIZE].copy_from_slice(&sc);
+        let mut replay = vec![0u8; ACTION_REPLAY_HEADER_SIZE];
+        replay[..name.len()].copy_from_slice(name);
+        replay.extend_from_slice(&sc);
+        for (bytes, format) in [(on_card, Format::RawCard), (replay, Format::ActionReplay)] {
+            let view = detect(&bytes).unwrap();
+            assert_eq!(view.format, format);
+            let sf = view.read_save(&bytes, 1).unwrap();
+            assert_eq!(sf.ext_v2.play_time_seconds, 3600, "{format:?}");
+        }
+        // No name at all: the USA rate.
+        assert_eq!(detect(&sc).unwrap().save_clock_hz(&sc, 1), 60);
     }
 
     /// An erased save leaves the listing and frees its block, dirtying the

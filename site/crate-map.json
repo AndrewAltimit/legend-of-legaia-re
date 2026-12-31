@@ -2041,6 +2041,7 @@
    "bins": [],
    "lib": true,
    "modules": [
+    "button_pictures",
     "card_bu_io",
     "card_flow",
     "debug_char_editor",
@@ -2468,8 +2469,10 @@
     "engine-battle-vm",
     "engine-expansion",
     "engine-field",
+    "engine-minigames",
     "engine-world-views",
     "expansion-format",
+    "minigame-formats",
     "prot",
     "scene-formats"
    ],
@@ -2621,7 +2624,8 @@
     "scene-formats",
     "tim",
     "tmd",
-    "ui-formats"
+    "ui-formats",
+    "vab"
    ],
    "dev_deps": [
     "disc-audit",
@@ -2632,8 +2636,7 @@
     "mdt",
     "mes",
     "seq",
-    "translate",
-    "vab"
+    "translate"
    ],
    "bins": [],
    "lib": true,
@@ -2964,6 +2967,7 @@
     "music_labels",
     "option_values",
     "pad",
+    "pad_identity",
     "pause_wipe",
     "prim_census",
     "ram_map",
@@ -3468,6 +3472,7 @@
    "modules": [
     "accent_font",
     "builtin",
+    "button_pictures",
     "cell_text",
     "escape_icons",
     "glyph_count",
@@ -4089,6 +4094,7 @@
    "dev_deps": [
     "arts-patch",
     "disc-patch",
+    "font",
     "lzs",
     "minigame-formats",
     "patcher",
@@ -4110,6 +4116,7 @@
     "cue_differential",
     "mode_trace_oracle",
     "parallel",
+    "pcm_lag",
     "pcm_oracle",
     "pcm_retail",
     "retail_compare",
@@ -5067,6 +5074,7 @@
     "disc-audit",
     "engine-audio",
     "engine-scene",
+    "engine-scene-host",
     "engine-session",
     "engine-shell",
     "explorer",

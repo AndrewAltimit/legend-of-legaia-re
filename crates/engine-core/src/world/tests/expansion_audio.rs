@@ -363,3 +363,52 @@ fn with_no_pack_nothing_sounds() {
 }
 
 use legaia_expansion_format::audio::{MusicRef, SoundRef};
+
+/// Put `w` through a reload of `next` on the hall, as the hosts do: the seat's
+/// soundscape, the activation (which wipes the runtime), the map again.
+/// Returns whether the sound plays on.
+fn reload(w: &mut World, next: Arc<ExpansionPack>) -> bool {
+    let held = w.expansion_soundscape().expect("the map's own music plays");
+    let map = w.expansion.map.clone().unwrap();
+    w.activate_expansion(next.clone())
+        .expect("the pack activates");
+    w.expansion.map = Some(ActiveMap::new(
+        "hall",
+        Arc::new(next.maps["hall"].clone()),
+        map.grid.clone(),
+        (1, 1),
+        |_| false,
+    ));
+    w.resume_expansion_soundscape(held)
+}
+
+#[test]
+fn a_reload_plays_the_music_on() {
+    let mut w = on_map((1, 1));
+    w.tick_expansion_audio();
+    assert_eq!(bgm_events(&mut w), [(2024, 1)]);
+    assert!(reload(&mut w, pack()));
+    w.tick_expansion_audio();
+    assert!(bgm_events(&mut w).is_empty(), "the same music, no start");
+    // The edit gives the map other music: a cross-fade, not a cut.
+    let mut next = (*pack()).clone();
+    let hall = next.maps.get_mut("hall").unwrap();
+    hall.audio.music = Some(MusicRef::Bgm { id: 40 });
+    assert!(reload(&mut w, Arc::new(next)));
+    w.tick_expansion_audio();
+    assert_eq!(bgm_events(&mut w), [(2040, BGM_SUB_OP_ENGINE_FADE)]);
+}
+
+#[test]
+fn a_reload_that_changes_the_track_itself_starts_it_afresh() {
+    let mut w = on_map((10, 3));
+    w.tick_expansion_audio();
+    assert_eq!(bgm_events(&mut w), [(PACK_TRACK_BASE, 1)]);
+    assert!(reload(&mut w, pack()));
+    let mut next = (*pack()).clone();
+    let wav = encode_wav(22050, 1, &[500; 2205], None);
+    next.assets.insert("audio/hum.wav".into(), wav);
+    assert!(!reload(&mut w, Arc::new(next)));
+    w.tick_expansion_audio();
+    assert_eq!(bgm_events(&mut w), [(PACK_TRACK_BASE, 1)]);
+}

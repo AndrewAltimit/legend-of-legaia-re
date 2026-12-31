@@ -29,12 +29,11 @@ fn effect_clipped(p: vec3<f32>) -> bool {
 
 // Whether the fragment stage holds each primitive to the PCSX-Redux walk's own
 // pixels (`winding_dropped`): that instrument, on a battle or field frame whose
-// draws link at their primitives (`flags.w < 0`; the battle's `SZ` scale `1`,
-// the field's `6`). The overworld's map display shares the battle's `SZ` scale
-// and does not.
+// draws carry an ordering-table link (`flags.w`; the battle's and the overworld's
+// `SZ` scale `1`, the field's `6`).
 fn pcsx_exact_spans() -> bool {
     let p = gte_sat_params();
-    return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w < 0.0;
+    return u.psx_params.z > 2.5 && p.x > 0.0 && (p.x < 1.5 || p.x > 5.5) && u.flags.w != 0.0;
 }
 
 // Whether a primitive of such a frame has one depth, so a vertex may stand away

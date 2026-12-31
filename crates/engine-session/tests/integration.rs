@@ -57,6 +57,7 @@ mod minigame_audio_disc;
 mod minigame_emitter_disc;
 mod minigame_return_audio_disc;
 mod monster_bank_overlap_disc;
+mod music_across_screens_audio_disc;
 mod new_game_launch_audio_disc;
 mod new_game_launch_hold_disc;
 mod new_game_seed;

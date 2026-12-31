@@ -1272,65 +1272,23 @@ pub const fn regrounded_leaf_frame_work(
 /// over their neighbours, `22` on the mean of ten.
 pub const END_READ_START_WORK: u16 = 22;
 
-/// Vsyncs from the results frame's read (the teardown staging, PROT 0978) to
-/// each read of its streamer `FUN_801F6B24` (the field's texture pages back,
-/// `0x801F7060` .. `0x801F72A0`): the `--cd-trace` recordings of the garmel,
-/// gimard and ropeway battle ends read them `29..30`, `51..54`, `73..78`,
-/// `95..102` and `121..132` vsyncs past it.
-pub const END_STREAMER_READS: [u16; 5] = [30, 54, 76, 98, 124];
-
-/// Vsyncs from the stream request's drop to the sequencer's second read
-/// (queued from `0x8001FD18`): `17` on garmel's and gimard's
-/// recordings, `23` on the ropeway's.
-pub const END_REWARD_READ: u16 = 17;
-
-/// Where a battle end's reads stand ([`battle_end_read_starts`]).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct EndReadTrack {
-    /// `1` the Done band's first pass seen, `2` the stream request up, `3`
-    /// down, `4` the results frame, `5` the exit.
-    pub stage: u8,
-    /// Vsyncs since the stage opened.
-    pub vsyncs: u16,
-    /// The stage's timed reads already started.
-    pub done: u8,
-}
-
-/// Whether this pass starts one of the battle end's data reads, advancing
-/// `t`: the Done band's side-band read on its first pass, the win-pose stream
-/// on the request's raise, the voice clip on its drop and the second read
-/// [`END_REWARD_READ`] past it, the staging on the results frame and its
-/// streamer's reads [`END_STREAMER_READS`] past that. `stage` is the pass's
-/// stage as [`EndReadTrack::stage`] numbers it (`0` off the battle end),
-/// `step` the vsyncs the pass advances. The `--cd-trace` recordings of three
-/// battle ends start every read on these passes, within a pass.
-pub fn battle_end_read_starts(t: &mut EndReadTrack, stage: u8, step: u8) -> bool {
-    if stage == 0 {
-        *t = EndReadTrack::default();
-        return false;
-    }
-    if stage != t.stage {
-        let opens = stage > t.stage;
-        *t = EndReadTrack {
-            stage,
-            vsyncs: 0,
-            done: 0,
-        };
-        return opens && stage <= 4;
-    }
-    t.vsyncs = t.vsyncs.saturating_add(u16::from(step.max(1)));
-    let due: &[u16] = match stage {
-        3 => &[END_REWARD_READ],
-        4 => &END_STREAMER_READS,
-        _ => &[],
-    };
-    if let Some(&at) = due.get(usize::from(t.done))
-        && t.vsyncs >= at
-    {
-        t.done += 1;
-        return true;
-    }
-    false
+/// A battle end's data read as the pricing times it: the win-pose archive,
+/// the pose's voice clip and the reward bank under the load hold, and the
+/// teardown staging's six under the results or behind a flee
+/// (`legaia_engine_battle::victory::TeardownLoad`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EndRead {
+    /// The display tick of the pass that issued it.
+    pub at: u64,
+    /// Where in that pass its command goes out, in cycles
+    /// (`grounded_cost::END_READ_AT_CYCLES`, or the side-band transfer SM's
+    /// `grounded_cost::SIDE_BAND_READ_AT_CYCLES`).
+    pub sent: u64,
+    /// Its sectors.
+    pub sectors: u32,
+    /// Where the head stood and where the read opens, on a drive that takes
+    /// time to seek.
+    pub place: Option<(u32, u32)>,
 }
 
 /// The work a battle frame whose census counts `linked` primitives costs
@@ -2068,7 +2026,14 @@ pub struct RetailStepTrack {
     wall_total: u64,
     /// The last handed-out frame's.
     wall_last: u16,
+    /// Past the battle: the vsyncs left of the field frame in flight, the
+    /// step of the one after it and how many of the first are past the
+    /// frame's own step ([`Self::field_vsync`]).
+    field: Option<(u8, u8, u8)>,
 }
+
+/// The state byte a film's rows carry for the field behind a battle's return.
+pub const FILM_FIELD_STATE: u8 = 0xE9;
 
 impl RetailStepTrack {
     /// Parse `state phase step [cost]` lines, one retail frame each, in film
@@ -2182,6 +2147,39 @@ impl RetailStepTrack {
     /// and up).
     pub fn names_the_end(&self) -> bool {
         self.frames.keys().any(|&(state, _)| state >= 0xE0)
+    }
+
+    /// One vsync of the field behind the battle's return on the recording's
+    /// own frames: whether a frame opens on it, and the step in force. `free`
+    /// is the engine's own answer for the first one: whether it opens on this
+    /// vsync, and the step the battle left it. That frame credits the
+    /// battle's step and lasts as long as the pacer then measured it, which
+    /// is the step it hands the next frame; every later frame lasts its own.
+    /// `None` before the first frame, and for a film without field rows.
+    pub fn field_vsync(&mut self, free: (bool, u8)) -> Option<(bool, u8)> {
+        if !self.armed || !self.frames.contains_key(&(FILM_FIELD_STATE, 0)) {
+            return None;
+        }
+        let (left, step, next) = match self.field {
+            None if !free.0 => return None,
+            None => {
+                let next = self.next_step(FILM_FIELD_STATE, 0)?;
+                (free.1.max(next), free.1, next)
+            }
+            Some((left, next, over)) if left > 1 => {
+                self.field = Some((left - 1, next, over));
+                return Some((false, free.1));
+            }
+            Some((_, step, _)) => (step, step, self.next_step(FILM_FIELD_STATE, 0)?),
+        };
+        self.field = Some((left.max(1), next, left.saturating_sub(step.max(1))));
+        Some((true, step.max(1)))
+    }
+
+    /// Whether the last [`Self::field_vsync`] fell past its frame's own step,
+    /// so the film's clock does not count it.
+    pub fn field_over(&self) -> bool {
+        self.field.is_some_and(|(left, _, over)| left <= over)
     }
 
     /// The pass [`Self::next_step`] last counted left the action SM under
@@ -2637,28 +2635,6 @@ mod tests {
         }
     }
 
-    /// A battle end's reads start where the three recordings start them.
-    #[test]
-    fn the_battle_end_reads_start_on_their_passes() {
-        let mut t = EndReadTrack::default();
-        let mut starts = Vec::new();
-        let mut v = 0u16;
-        for (stage, n) in [(1u8, 20u16), (0, 2), (2, 9), (3, 17), (4, 60), (5, 5)] {
-            for _ in 0..n {
-                if battle_end_read_starts(&mut t, stage, 3) {
-                    starts.push((stage, v));
-                }
-                v += 3;
-            }
-        }
-        let at = |s: u8| starts.iter().filter(|x| x.0 == s).count();
-        assert_eq!(
-            (at(1), at(2), at(3), at(4), at(5)),
-            (1, 1, 2, 6, 0),
-            "{starts:?}"
-        );
-    }
-
     /// The regrounded price's intercept and the grid's walk at its own cycles.
     #[test]
     fn the_regrounded_price_holds_the_grid_at_its_walk() {
@@ -2798,6 +2774,33 @@ mod tests {
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(112, 1), Some(4));
         assert_eq!(t.next_step(81, 0), Some(2));
+    }
+
+    /// The field behind the return: the first frame credits the battle's step
+    /// and lasts the recording's, every later one opens on its own.
+    #[test]
+    fn the_step_track_paces_the_field_behind_the_return() {
+        let mut t = RetailStepTrack::parse("81 0 2\n233 0 4\n233 0 3\n233 0 2\n");
+        assert_eq!(t.field_vsync((true, 2)), None, "not before the film begins");
+        t.arm(81, 0);
+        assert_eq!(t.field_vsync((false, 2)), None);
+        let opens: Vec<(usize, u8)> = (0..14)
+            .filter_map(|v| Some((v, t.field_vsync((true, 2))?)))
+            .filter_map(|(v, (opens, step))| opens.then_some((v, step)))
+            .collect();
+        assert_eq!(opens, [(0, 2), (4, 4), (8, 3), (11, 2), (13, 2)]);
+        let mut late = RetailStepTrack::parse("81 0 2\n233 0 4\n233 0 3\n");
+        late.arm(81, 0);
+        let over: Vec<bool> = (0..6)
+            .map(|_| {
+                late.field_vsync((true, 2));
+                late.field_over()
+            })
+            .collect();
+        assert_eq!(over, [false, false, true, true, false, false]);
+        let mut bare = RetailStepTrack::parse("81 0 2\n");
+        bare.arm(81, 0);
+        assert_eq!(bare.field_vsync((true, 2)), None);
     }
 
     /// The frames ahead of the film's first are spent when it begins.

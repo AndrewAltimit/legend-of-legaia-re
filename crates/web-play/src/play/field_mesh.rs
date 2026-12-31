@@ -205,7 +205,7 @@ impl LegaiaRuntime {
                         if !legaia_engine_scene::scene_assembly::may_be_sky(&rtmd.tmd) {
                             return None;
                         }
-                        let mesh = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram).0;
+                        let mesh = rtmd.build_filtered_vram_mesh_no_normals(&res.vram);
                         let shell = legaia_engine_scene::scene_assembly::sky_shell(&mesh)?;
                         Some((slot, shell))
                     })

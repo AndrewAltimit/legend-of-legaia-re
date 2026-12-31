@@ -463,3 +463,61 @@ fn a_fight_on_the_events_own_track_keeps_it_through_the_load() {
         eprintln!("[ran] {scene}, instant {instant}: held {held}");
     }
 }
+
+/// A scene that turned its music down (`4C 4D`) hands the live level to the
+/// fight as it is: the fight's theme plays at the scene's level until the
+/// first `0x51` band raises it to the configured one. Retail's store is the
+/// band's (`docs/subsystems/battle-action-helpers.md`, "Audio ducking").
+#[test]
+fn a_fight_plays_at_the_level_the_scene_left() {
+    let Some(mut s) = session() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
+        return;
+    };
+    let opts = FieldLiveOpts {
+        live_loop: true,
+        player_battle: true,
+        battle_bgm: None,
+    };
+    s.enter_scene_live("teien", &opts).expect("enter teien");
+    let mut pcm = Vec::new();
+    for _ in 0..240 {
+        frame(&mut s, &mut pcm);
+    }
+    let (field_track, full) = playing(&s);
+    let full = full.expect("the field's track plays");
+    s.host.world.store_script_audio_level(0xBB8, 0);
+    for _ in 0..4 {
+        frame(&mut s, &mut pcm);
+    }
+    let ducked = playing(&s).1.expect("still playing");
+    assert!(ducked < full, "{ducked} of {full}");
+    let row = s.host.world.registered_formation_ids()[0];
+    assert!(s.host.world.force_encounter(row));
+    let mut levels: Vec<(usize, _)> = Vec::new();
+    let cross = legaia_engine_system::input::PadButton::Cross.mask();
+    for f in 0..6000 {
+        // Attack through the command wheel until a turn's Done band.
+        s.host.world.set_pad(if f % 40 < 4 { cross } else { 0 });
+        s.tick().expect("tick");
+        let events = s.host.world.drain_battle_events();
+        s.route_battle_audio(&events);
+        s.step_audio_frame();
+        let now = playing(&s);
+        if now.0.is_some() && now.0 != field_track && levels.last().is_none_or(|l| l.1 != now) {
+            levels.push((f, now));
+        }
+        if now.0 != field_track && now.1 == Some(full) {
+            break;
+        }
+    }
+    eprintln!("[ran] full {full}, ducked {ducked}, fight {levels:?}");
+    assert_eq!(levels.first().map(|l| l.1.1), Some(Some(ducked)));
+    assert_eq!(levels.last().map(|l| l.1.1), Some(Some(full)));
+    // Back on the field its own track plays, at the configured level too.
+    s.host.world.finish_battle();
+    for _ in 0..900 {
+        frame(&mut s, &mut pcm);
+    }
+    assert_eq!(playing(&s), (field_track, Some(full)));
+}

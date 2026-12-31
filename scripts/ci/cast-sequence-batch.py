@@ -11,8 +11,8 @@ Each line of the batch file is a name and the arguments for one cast:
     scripts/ci/cast-sequence-batch.py casts.txt --out captures/cast-batch --jobs 6 --retail-only
 
 A retail recording is a headless emulator that takes no display (`--jobs` of them
-at once, each in `<out>/<name>/`); the engine runs and scores follow one at a time,
-since the engine child opens a window. Everything `cast-sequence.py` caches stays
+at once, each in `<out>/<name>/`); the engine runs and scores follow, `--engine-jobs` at once:
+each opens a window and holds a share of the GPU's memory, so the default is one. Everything `cast-sequence.py` caches stays
 cached, so re-running a batch after an engine change re-does only the engine side.
 `--jobs` is a throughput knob, not a score knob: a recording paces itself at 1x
 whether it has the machine to itself or not. Exits 1 if any cast failed.
@@ -60,6 +60,7 @@ def main() -> int:
     ap.add_argument("batch", type=Path, help="file of `<name> <cast-sequence.py args>` lines")
     ap.add_argument("--out", type=Path, required=True, help="one directory per cast under here")
     ap.add_argument("--jobs", type=int, default=4, help="retail recordings at once")
+    ap.add_argument("--engine-jobs", type=int, default=1, help="engine runs and scores at once")
     ap.add_argument("--retail-only", action="store_true", help="stop after the retail recordings")
     ap.add_argument("--no-build", action="store_true")
     a = ap.parse_args()
@@ -80,14 +81,13 @@ def main() -> int:
             subprocess.run(["cargo", "build", "-p", "legaia-engine-shell", "-p", "psx-pcsx-redux",
                             "--profile", "release-test", "--features", "legaia-engine-shell/oracles",
                             "--bin", "legaia-engine", "--bin", "pcsxr-state"], cwd=REPO, check=True)
-        for name, args in casts:
-            if name in failed:
-                continue
-            _, rc, secs = run(name, args, a.out, [], "engine.log")
-            summary = (a.out / name / "engine.log").read_text().strip().splitlines()[-1:] or [""]
-            print(f"[engine] {name}: {'ok' if rc == 0 else f'FAILED (exit {rc})'}, {secs:.0f}s: {summary[0][:120]}")
-            if rc != 0:
-                failed.add(name)
+        ready = [c for c in casts if c[0] not in failed]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.engine_jobs)) as pool:
+            for name, rc, secs in pool.map(lambda c: run(*c, a.out, [], "engine.log"), ready):
+                summary = (a.out / name / "engine.log").read_text().strip().splitlines()[-1:] or [""]
+                print(f"[engine] {name}: {'ok' if rc == 0 else f'FAILED (exit {rc})'}, {secs:.0f}s: {summary[0][:120]}")
+                if rc != 0:
+                    failed.add(name)
     if failed:
         print(f"failed: {' '.join(sorted(failed))}")
     return 1 if failed else 0

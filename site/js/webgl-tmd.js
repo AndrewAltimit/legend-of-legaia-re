@@ -683,6 +683,7 @@ class TmdRenderer {
     this.locEclipB     = gl.getUniformLocation(this.program, 'u_eclip_b');
     this.locOcclLift   = gl.getUniformLocation(this.program, 'u_occl_lift');
     this.locPsx      = gl.getUniformLocation(this.program, 'u_psx');
+    this.locTrueTexels = gl.getUniformLocation(this.program, 'u_true_texels');
     this.locDitherCut = gl.getUniformLocation(this.program, 'u_dither_cut_w');
     this.locTexFilter = gl.getUniformLocation(this.program, 'u_tex_filter');
     /* The scene pass drawn upside down (renderAssembled's `sceneFlip`). */
@@ -820,6 +821,9 @@ class TmdRenderer {
     this.psxWideStage = 0;
     /* Whether the canvas is the game's own view (false in VR). */
     this.viewStage = true;
+    /* Perspective-correct texels and colours, set by a VR session
+     * (vr-mode.js); off, they walk linearly in screen space as on the GPU. */
+    this.trueTexels = false;
     /* The single-mesh path's link order (the dance hall's frame, as the
      * native window's prim_link_order for SceneMode::Dance): under PSX mode
      * and an engine view-projection each primitive takes its corners' mean

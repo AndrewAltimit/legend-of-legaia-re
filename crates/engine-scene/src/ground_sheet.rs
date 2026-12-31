@@ -9,7 +9,10 @@
 //! behind everything else on the frame, so they fill clear colour and nothing
 //! more. Water is the exception, being drawn over that colour: a map with a
 //! flat translucent sheet beside its ground (Rim Elm's sea) has the copies end
-//! at its edge, the last of them sloping down to it. A backdrop that stands
+//! at its edge, the last of them sloping down to it. The water itself is
+//! repeated past its other three edges ([`GroundSheets::water_copies`]), blended
+//! as the authored one is: Rim Elm's sea is four sheets, `5632 x 2302` units
+//! together, and the shot of the town from the air sees past them. A backdrop that stands
 //! upright behind open ground, one flat panel like `suimon`'s mountains, runs on
 //! past its two ends the same way. Both play hosts draw them on a clean field frame wider than 4:3.
 
@@ -31,6 +34,8 @@ const BORDER: i32 = 8;
 /// piece of a set.
 const PANEL_WIDTH: f32 = 3000.0;
 const PANEL_HEIGHT: f32 = 512.0;
+/// The same for a panel an actor carries, which may as well be a wall or a door.
+const ACTOR_PANEL: [f32; 2] = [2560.0, 2048.0];
 /// How far past the authored sheet the copies reach.
 const REACH: f32 = 8192.0;
 
@@ -164,23 +169,30 @@ impl Sheet {
         out
     }
 
-    /// Note water over the box `lo..hi`, if it lies past an end of the ground.
-    fn end_at(&mut self, lo: [f32; 3], hi: [f32; 3]) {
+    /// Note water over the box `lo..hi`, if it lies past an end of the ground:
+    /// the ends it does, `[axis, end]` each.
+    fn end_at(&mut self, lo: [f32; 3], hi: [f32; 3]) -> [Option<[usize; 2]>; 2] {
+        let mut past = [None; 2];
         for (k, axis, other) in [(0, 0, 2), (1, 2, 0)] {
             // Water off a corner of the ground faces neither end.
             if hi[other] <= self.ground[0][1 - k] || lo[other] >= self.ground[1][1 - k] {
                 continue;
             }
             let [low, high] = &mut self.shore[k];
-            if hi[axis] <= self.ground[0][k].min(self.min[k]) && low.is_none_or(|s| s.0 < hi[axis])
-            {
-                *low = Some((hi[axis], hi[1]));
+            if hi[axis] <= self.ground[0][k].min(self.min[k]) {
+                past[k] = Some([k, 0]);
+                if low.is_none_or(|s| s.0 < hi[axis]) {
+                    *low = Some((hi[axis], hi[1]));
+                }
             }
-            if lo[axis] >= self.ground[1][k].max(self.max[k]) && high.is_none_or(|s| s.0 > lo[axis])
-            {
-                *high = Some((lo[axis], hi[1]));
+            if lo[axis] >= self.ground[1][k].max(self.max[k]) {
+                past[k] = Some([k, 1]);
+                if high.is_none_or(|s| s.0 > lo[axis]) {
+                    *high = Some((lo[axis], hi[1]));
+                }
             }
         }
+        past
     }
 
     /// The copy that fills `steps`, one on each axis.
@@ -209,21 +221,81 @@ impl Sheet {
     }
 }
 
+/// The water that ends a scene's open ground: one or more flat translucent
+/// sheets side by side at one height.
+#[derive(Debug, Clone, PartialEq)]
+struct Water {
+    /// The caller's indices of the placed draws it is laid from. Two sheets may
+    /// lie over each other.
+    draws: Vec<usize>,
+    /// The whole of it, with the land's side closed by a shore. Its `draw` is
+    /// not used.
+    sheet: Sheet,
+    /// The ground of the open sheets it borders.
+    ground: [[f32; 2]; 2],
+}
+
+impl Water {
+    /// The water of `tiles`, `(placed draw, box)`, past the end `side` (`[axis,
+    /// end]`) of `ground`: one rectangle filled by them, or none.
+    fn of(
+        tiles: &[(usize, [f32; 3], [f32; 3])],
+        [axis, end]: [usize; 2],
+        ground: [[f32; 2]; 2],
+    ) -> Option<Self> {
+        let &(_, first_lo, first_hi) = tiles.first()?;
+        let (mut lo, mut hi) = (first_lo, first_hi);
+        for (_, a, b) in tiles {
+            lo = std::array::from_fn(|k| lo[k].min(a[k]));
+            hi = std::array::from_fn(|k| hi[k].max(b[k]));
+        }
+        let mut boxes: Vec<[f32; 4]> = Vec::new();
+        for (_, a, b) in tiles {
+            let at = [a[0], a[2], b[0], b[2]];
+            if !boxes.contains(&at) {
+                boxes.push(at);
+            }
+        }
+        let area: f32 = boxes.iter().map(|b| (b[2] - b[0]) * (b[3] - b[1])).sum();
+        let whole = (hi[0] - lo[0]) * (hi[2] - lo[2]);
+        if hi[1] - lo[1] > LEVEL || (area - whole).abs() > whole * 0.01 {
+            return None;
+        }
+        let (min, max) = ([lo[0], lo[2]], [hi[0], hi[2]]);
+        // The ground lies past the water's opposite end.
+        let mut shore = [[None; 2]; 2];
+        shore[axis][1 - end] = Some(([min, max][1 - end][axis], hi[1]));
+        Some(Self {
+            draws: tiles.iter().map(|t| t.0).collect(),
+            sheet: Sheet {
+                draw: usize::MAX,
+                min,
+                max,
+                y: hi[1],
+                ground: [min, max],
+                shore,
+            },
+            ground,
+        })
+    }
+}
+
 /// The open-ground sheets of a scene.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct GroundSheets {
     sheets: Vec<Sheet>,
     panels: Vec<Panel>,
+    waters: Vec<Water>,
 }
 
 impl GroundSheets {
     /// The sheets among `draws`, each a `(draw, res.tmds index, model)` of the
     /// scene's terrain layer. A floor laid on the grid itself is a room's and
     /// is no sheet, and neither is one with no ground near it. `placed` are the
-    /// placed objects, `(res.tmds index, model)`: water is laid as those.
+    /// placed objects, `(draw, res.tmds index, model)`: water is laid as those.
     pub fn build(
         draws: impl IntoIterator<Item = (usize, usize, Mat4)>,
-        placed: impl IntoIterator<Item = (usize, Mat4)>,
+        placed: impl IntoIterator<Item = (usize, usize, Mat4)>,
         res: &SceneResources,
         ground: &WalkHeightfield,
     ) -> Self {
@@ -239,7 +311,7 @@ impl GroundSheets {
                     all.map(|v| [f32::from(v.x), f32::from(v.y), f32::from(v.z)])
                 };
                 let placed = points().map(|p| model.transform_point3(p.into()).to_array());
-                if let Some((min, max, along)) = upright(placed) {
+                if let Some((min, max, along)) = upright(placed, [PANEL_WIDTH, PANEL_HEIGHT]) {
                     let grid = grid.get_or_insert_with(|| pieces(ground));
                     panels.extend(behind(min, max, grid).map(|ground| Panel {
                         draw,
@@ -256,19 +328,39 @@ impl GroundSheets {
                 sheet(draw, model, &mesh.positions, &mesh.indices, grid)
             })
             .collect();
+        let mut waters = Vec::new();
         if !sheets.is_empty() {
-            let waters = placed.into_iter().filter_map(|(tmd, model)| {
+            let flat = placed.into_iter().filter_map(|(draw, tmd, model)| {
                 let rtmd = res.tmds.get(tmd)?;
                 let mesh = rtmd.build_filtered_vram_mesh_lit_vertices(&res.vram).0;
                 let clear = |c: &[u16; 2]| c[1] & 0x8000 != 0;
                 let at = |&p: &[f32; 3]| model.transform_point3(p.into()).to_array();
-                (mesh.cba_tsb.iter().all(clear)).then(|| extent(mesh.positions.iter().map(at)))?
+                let (lo, hi) = (mesh.cba_tsb.iter().all(clear))
+                    .then(|| extent(mesh.positions.iter().map(at)))??;
+                Some((draw, lo, hi))
             });
-            for (lo, hi) in waters {
-                sheets.iter_mut().for_each(|s| s.end_at(lo, hi));
+            let flat: Vec<_> = flat.collect();
+            for s in &mut sheets {
+                let mut past: [Vec<_>; 4] = Default::default();
+                for &(draw, lo, hi) in &flat {
+                    for [axis, end] in s.end_at(lo, hi).into_iter().flatten() {
+                        past[2 * axis + end].push((draw, lo, hi));
+                    }
+                }
+                for (i, tiles) in past.iter().enumerate() {
+                    if let Some(w) = Water::of(tiles, [i / 2, i % 2], s.ground)
+                        && !waters.contains(&w)
+                    {
+                        waters.push(w);
+                    }
+                }
             }
         }
-        Self { sheets, panels }
+        Self {
+            sheets,
+            panels,
+            waters,
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -282,10 +374,7 @@ impl GroundSheets {
     /// elsewhere on the map keeps its authored surround.
     pub fn copies(&self, focus: [f32; 2], clip: &Mat4) -> Vec<SheetCopy> {
         let mut out = Vec::new();
-        let beside = |g: &[[f32; 2]; 2]| {
-            let off = |k: usize| (g[0][k] - focus[k]).max(focus[k] - g[1][k]);
-            off(0).max(off(1)) <= BORDER as f32 * CELL
-        };
+        let beside = |g: &[[f32; 2]; 2]| beside(g, focus);
         for p in self.panels.iter().filter(|p| beside(&p.ground)) {
             let seen = |c: &SheetCopy| in_picture_box(&(*clip * c.turn()), p.min, p.max);
             out.extend(p.copies().filter(seen));
@@ -306,6 +395,32 @@ impl GroundSheets {
         }
         out
     }
+
+    /// The copies of the water those sheets end at, past its far edge and both
+    /// its sides, chosen as [`Self::copies`] are. A copy's `draw` is the index of
+    /// a placed draw. They meet the authored water edge to edge and never lie
+    /// over it, so each blends with what the authored one does: the clear colour.
+    pub fn water_copies(&self, focus: [f32; 2], clip: &Mat4) -> Vec<SheetCopy> {
+        let mut out = Vec::new();
+        for w in self.waters.iter().filter(|w| beside(&w.ground, focus)) {
+            let along = w.sheet.steps(1);
+            for (i, x) in w.sheet.steps(0).into_iter().enumerate() {
+                for (j, &z) in along.iter().enumerate() {
+                    let copy = w.sheet.copy([x, z]);
+                    if (i, j) != (0, 0) && in_picture(&(*clip * copy.turn()), &w.sheet) {
+                        out.extend(w.draws.iter().map(|&draw| SheetCopy { draw, ..copy }));
+                    }
+                }
+            }
+        }
+        out
+    }
+}
+
+/// Whether the camera's `focus` (`[x, z]`) stands over the ground `g` or near it.
+fn beside(g: &[[f32; 2]; 2], focus: [f32; 2]) -> bool {
+    let off = |k: usize| (g[0][k] - focus[k]).max(focus[k] - g[1][k]);
+    off(0).max(off(1)) <= BORDER as f32 * CELL
 }
 
 /// Whether any of the sheet, drawn through `clip`, may be in the picture.
@@ -342,9 +457,33 @@ fn extent(points: impl IntoIterator<Item = [f32; 3]>) -> Option<([f32; 3], [f32;
         .then_some((lo, hi))
 }
 
+/// The mirror images past the two ends of a backdrop an actor carries, applied
+/// to the mesh before the actor's own model: `edson`'s evening sky is one panel
+/// `3040` units wide, a little wider than a 4:3 picture. `None` for any mesh but
+/// one upright panel ([`ACTOR_PANEL`]). Drawn as the copies of a sheet are,
+/// behind everything else on a clean field frame wider than 4:3.
+pub fn backdrop_sides(positions: &[[f32; 3]]) -> Option<[SheetCopy; 2]> {
+    let (lo, hi, along) = upright(positions.iter().copied(), ACTOR_PANEL)?;
+    let k = along / 2;
+    let past = |end: f32| {
+        let (mut scale, mut offset) = ([1.0; 2], [0.0; 2]);
+        (scale[k], offset[k]) = (-1.0, 2.0 * end);
+        SheetCopy {
+            draw: 0,
+            scale,
+            offset,
+            tilt: [0.0; 3],
+        }
+    };
+    Some([past(lo[along]), past(hi[along])])
+}
+
 /// The box of `points` and the axis they run along when they are one upright
-/// panel ([`PANEL_WIDTH`], [`PANEL_HEIGHT`]).
-fn upright(points: impl IntoIterator<Item = [f32; 3]>) -> Option<([f32; 3], [f32; 3], usize)> {
+/// panel at least `width` by `height`.
+fn upright(
+    points: impl IntoIterator<Item = [f32; 3]>,
+    [width, height]: [f32; 2],
+) -> Option<([f32; 3], [f32; 3], usize)> {
     let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
     for p in points {
         for k in 0..3 {
@@ -354,7 +493,7 @@ fn upright(points: impl IntoIterator<Item = [f32; 3]>) -> Option<([f32; 3], [f32
     }
     let span = |k: usize| hi[k] - lo[k];
     let along = if span(0) >= span(2) { 0 } else { 2 };
-    (span(2 - along) <= LEVEL && span(along) >= PANEL_WIDTH && span(1) >= PANEL_HEIGHT)
+    (span(2 - along) <= LEVEL && span(along) >= width && span(1) >= height)
         .then_some((lo, hi, along))
 }
 
@@ -573,8 +712,76 @@ mod tests {
         assert_eq!(panned, copies, "a pan over the wall");
     }
 
+    /// Water past the ground runs on seaward and along the coast, each of its
+    /// tiles in every copy, and never over the authored water or the land.
+    #[test]
+    fn the_water_runs_on_past_its_own_edges() {
+        let (p, i) = quad(512.0, 1792.0);
+        let mut s = sheet(3, at(1600.0, 0.0, 0.0), &p, &i, &town()).expect("a sheet");
+        let tile = |k: f32| {
+            let x = -800.0 + 1400.0 * k;
+            ([x, 200.0, -2900.0], [x + 1400.0, 200.0, -500.0])
+        };
+        let mut tiles = Vec::new();
+        // Two layers of two tiles.
+        for draw in 0..4 {
+            let (lo, hi) = tile((draw % 2) as f32);
+            assert_eq!(s.end_at(lo, hi), [None, Some([1, 0])]);
+            tiles.push((draw, lo, hi));
+        }
+        let ground = s.ground;
+        assert_eq!(Water::of(&tiles[..0], [1, 0], ground), None);
+        let (far, end) = tile(2.0);
+        let gap = [tiles[0], (9, far, end)];
+        assert_eq!(Water::of(&gap, [1, 0], ground), None, "a hole between");
+        let water = Water::of(&tiles, [1, 0], ground).expect("one rectangle");
+        let sheets = GroundSheets {
+            waters: vec![water],
+            ..Default::default()
+        };
+        // From straight above, nearly everything in reach is in the picture.
+        let clip = glam::camera::rh::proj::directx::perspective(1.5, 1.78, 4.0, 1.0e6)
+            * glam::camera::rh::view::look_at_mat4(
+                Vec3::new(600.0, 30000.0, -500.0),
+                Vec3::new(600.0, 0.0, -500.0),
+                Vec3::Z,
+            );
+        let copies = sheets.water_copies([600.0, 600.0], &clip);
+        for draw in 0..4 {
+            let of = copies.iter().filter(|c| c.draw == draw).count();
+            assert_eq!(of * 4, copies.len());
+        }
+        let held = |x: f32, z: f32| {
+            let over = |c: &&SheetCopy| {
+                let p = c.turn().inverse().transform_point3(Vec3::new(x, 200.0, z));
+                let (lo, hi) = (tiles[c.draw].1, tiles[c.draw].2);
+                (lo[0]..hi[0]).contains(&p.x) && (lo[2]..hi[2]).contains(&p.z)
+            };
+            copies.iter().filter(over).count()
+        };
+        assert_eq!(held(300.0, -1000.0), 0, "the authored water");
+        assert_eq!(held(300.0, -400.0), 0, "the land");
+        assert_eq!(held(5000.0, -400.0), 0, "and along the coast");
+        for (x, z) in [(300.0, -3000.0), (2300.0, -1000.0), (-5000.0, -8000.0)] {
+            assert_eq!(held(x, z), 2, "both layers at {x}, {z}");
+        }
+        assert!(sheets.water_copies([8000.0, 8000.0], &clip).is_empty());
+    }
+
     /// A backdrop behind open ground runs on past both ends, and one that stands
     /// among a room's few cells or in the middle of the ground does not.
+    #[test]
+    fn an_actors_backdrop_is_mirrored_past_both_ends() {
+        let sky = |x: f32, y: f32| [[-x, -y, 0.0], [x, 0.0, 0.0]];
+        let at = |c: SheetCopy| [-1520.0, 1520.0].map(|x| c.turn().transform_point3(Vec3::X * x).x);
+        let [left, right] = backdrop_sides(&sky(1520.0, 2304.0)).expect("a sky");
+        assert_eq!(at(left), [-1520.0, -4560.0]);
+        assert_eq!(at(right), [4560.0, 1520.0]);
+        assert!(left.reflected() && right.reflected());
+        assert_eq!(backdrop_sides(&sky(1520.0, 900.0)), None, "a wall");
+        assert_eq!(backdrop_sides(&sky(600.0, 2304.0)), None, "a banner");
+    }
+
     #[test]
     fn an_upright_panel_runs_on_past_its_ends() {
         let wall = |z: f32| ([1536.0, -1104.0, z], [6016.0, -208.0, z]);
@@ -582,8 +789,10 @@ mod tests {
         let open: Vec<HashSet<Cell>> = vec![field(30).collect()];
         let room: Vec<HashSet<Cell>> = vec![field(3).collect()];
         let (lo, hi) = wall(14016.0);
-        assert_eq!(upright([lo, hi]), Some((lo, hi, 0)));
-        assert_eq!(upright([lo, [3000.0, -208.0, 14016.0]]), None, "too short");
+        let least = [PANEL_WIDTH, PANEL_HEIGHT];
+        assert_eq!(upright([lo, hi], least), Some((lo, hi, 0)));
+        let short = [3000.0, -208.0, 14016.0];
+        assert_eq!(upright([lo, short], least), None, "too short");
         let ground = behind(lo, hi, &open).expect("open ground before it");
         assert_eq!(behind(lo, hi, &room), None);
         let (mid, high) = wall(12000.0);

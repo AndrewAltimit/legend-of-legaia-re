@@ -205,9 +205,9 @@ these rows. Its states come from the harvester's `LEGAIA_PARTY_ARTS`, each membe
 direction swings against one monster family, and from `LEGAIA_APPROACH`, an attack saved two
 vsyncs into its walk-in.
 
-Fifteen attack clips have no film and no formation row either: Cort's `180` and `183` to `186`,
-Rogue's `168`, Comm's `78` and Evil Bat's `140` and `176` to `178`. No random encounter seats those
-monsters, so a film needs a forced formation.
+[`film-sets/enemy-clips.txt`](../../scripts/ci/film-sets/enemy-clips.txt) holds one film for each
+block, flinch, walk, get-up and knockout taunt that no other set shows. Its states come from the
+harvester's `LEGAIA_WANT_CLIPS`, below.
 
 A Seru cast changes its side effect with its level.
 [`film-sets/seru-level.txt`](../../scripts/ci/film-sets/seru-level.txt) films the tiers, the Seru
@@ -240,7 +240,10 @@ cast the AI will not pick in the rounds given still needs `--monster-pick`.
 
 A run can be told what to wait for. `LEGAIA_WANT_CASTS=133:70` names monster ids with a
 hexadecimal spell id, `LEGAIA_WANT_SWINGS=149:6` monster ids with a swing entry, and either
-passes over every other action. Four more knobs open a pick's gate, and each belongs in the
+passes over every other action. `LEGAIA_WANT_CLIPS=60:2;104:5` names monster ids with a clip entry
+that no command stages on demand, such as a block or a get-up. The probe keeps one emulator state
+per action, taken `LEGAIA_CLIP_LEAD` vsyncs into it (default 2), and writes it out if a monster of
+that id commits the entry before the action ends. Four more knobs open a pick's gate, and each belongs in the
 state's `ram_poked`:
 
 - `LEGAIA_WOUND_DIV` sets the share the wound cut leaves.
@@ -386,6 +389,48 @@ A harvested state is a candidate, not a corpus state, until:
 
 The scores of that scratch run are what the state adds to the corpus; the
 baseline takes them at the next reviewed bless.
+
+## Attacks and clips the game never plays
+
+Some records hold an attack or a clip that no fight reaches. The film counts leave these out, and
+the report lists each with its reason under "Never played by the game". The list is
+[`never_played.py`](../../scripts/ci/never_played.py).
+
+**Monsters no fight seats.** Comm (`78`), Evil Bat (`140`, `176` to `178`) and four copies of Cort
+(`183` to `186`) are in no MAN formation row of any scene and not in the Muscle Dome roster
+(PROT 0977, `0x801D1920`). The formation cell `0x8007BD0C` has three writers: the encounter roll
+`FUN_801DA51C`, `FUN_801D1510`, and `FUN_8005567C`, whose own choice comes from the debug menu
+(`_DAT_8007B7FC`). The copies' clips count as filmed when a seated record holds the same data.
+
+**Two physical attacks the AI never picks.** Rogue's (`168`) picker arm stores the magic category
+every round (`0x801EB910..0x801EB95C`), and Cort's (`180`) forces a cast
+(`0x801EA18C..0x801EA198`). Neither walks to a target, so their walk clips do not play either.
+
+**Clips behind a cast that plays another one.** A monster's cast module writes the caster's clip
+`+0x1DA` itself, or leaves it at the idle. The entry tagged for the spell is then unused.
+
+| Monsters | Entry | What the cast plays instead |
+|---|---|---|
+| `122` to `124` | 7, 8 | entry 9 (module 0935) |
+| `159` to `161`, `164`, `165` | 9; 11; 11 | entries the module names itself (0952, 0957) |
+| `31` to `33`, `55` to `57` | 7 | the idle |
+| `92` to `94` | 9, 10 | the idle |
+| `119` to `121` | 11 | the idle |
+| `153` to `155` | 10 | the idle |
+| `167` | 8 to 11 | the idle |
+| `75`, `151`, `152` | 10 | the last entry tagged for a cast; the picker's scan `0x801EA4A8..0x801EA96C` keeps the last match |
+| `28` | 8 | nothing: the record has no spell |
+
+The evidence is the constants each module stores and the caster's clip column in the retail
+recordings of those casts (`seats.csv`), which holds the same entry from start to end.
+
+**A close-in without a walk.** Entry 6 of the worm family (`34` to `36`) carries tag `0x21`. State
+`0x14` searches the record for the walk tag `0x20` (`0x801E3268`) and goes straight to `0x19`
+without it. Tag `0x21` is searched only in state `0x16` (`0x801E33D0`), which follows the walk.
+
+The taunt of a monster that fights a lone member, or that only casts, does play: the results
+sequencer stages it when the party is wiped
+([battle round loop](../subsystems/battle-round-loop.md#camera-after-a-wipe)).
 
 ## See also
 

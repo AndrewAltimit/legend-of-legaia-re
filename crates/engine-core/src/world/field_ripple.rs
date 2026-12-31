@@ -44,6 +44,12 @@ impl FieldRipple {
         };
     }
 
+    /// Cycles the pool's next walk spends on these words' ramps
+    /// ([`RampScheduler::walk_cycles`]).
+    pub(super) fn ramp_walk_cycles(&self, speed: u8) -> u32 {
+        self.ramps.walk_cycles(speed)
+    }
+
     /// Op `0x4C` nibble-4 sub `A` / `B` / `C`: write the word when
     /// `ticks == 0`, else ramp it from its live value over `ticks` vsyncs
     /// (the scheduler counts `DAT_1F800393` a frame).

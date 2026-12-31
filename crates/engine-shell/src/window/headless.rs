@@ -627,6 +627,34 @@ impl HeadlessPlayWindow {
         self.app.netplay = Some(super::netplay::NetHost::joined(link, code));
     }
 
+    /// Open a room over `link`, as `--host` does over a socket.
+    pub fn host_room(&mut self, link: Box<dyn legaia_netplay::transport::Transport>) {
+        self.app.netplay = Some(super::netplay::NetHost::hosting(link));
+    }
+
+    /// The room the window is in.
+    pub fn room(&self) -> Option<&legaia_engine_netplay::room::NetPlay> {
+        self.app.netplay.as_ref().map(|n| &n.net)
+    }
+
+    /// Leave the room, as the room screen's Leave row does.
+    pub fn leave_room(&mut self) {
+        if let Some(mut n) = self.app.netplay.take() {
+            n.net.leave(&mut self.app.session.host.world);
+        }
+    }
+
+    /// The connection goes without a word, as a crash or a pulled cable
+    /// ends it.
+    pub fn drop_room(&mut self) {
+        self.app.netplay = None;
+    }
+
+    /// Arm a fight on the field (`--battle <spec>`).
+    pub fn arm_battle(&mut self, spec: &str) {
+        super::run::arm_requested_battle(&mut self.app.session, spec);
+    }
+
     /// Whether the start-up key line of a started game draws this frame.
     pub fn startup_line_shows(&mut self) -> bool {
         self.app.startup_hint.arm();
@@ -700,6 +728,11 @@ impl HeadlessPlayWindow {
             } => Some(s.phase()),
             _ => None,
         }
+    }
+
+    /// The cell the pause menu's Load / Save grid stands its cursor on.
+    pub fn save_grid_cursor(&self) -> u8 {
+        self.app.save_flow.grid_cursor()
     }
 
     /// Whether the window's pause menu owns the frame (the boot-UI arm).

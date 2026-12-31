@@ -396,15 +396,35 @@ Not found. What is measured:
   Ozma) add `1`, the commit bit. None of the seven sets bit `0x4` on seat 7. Grade `disassembly`.
 - One Rogue's Tower enemy special cast before the party's Orb leaves the byte at 0.
 
+- Five recordings of automatic play on the retail disc (four areas, party seats given random summons
+  and items) read the byte on every vsync. In battle only bit 0 is ever raised, for a few vsyncs
+  inside a summon. The field's own data can leave another value there before a fight, and battle
+  setup zeroes it. No actor targets slot 7 and slot 7 never acts. Grade `capture`.
+
 The remaining explanation is an `inference`: a routine outside the cast modules starts a reaction on
 whichever actor it is given. After a summon ends, slot 7 keeps a non-zero HP and is no longer
 animated, so a bit set on it then is not cleared by a clip ending and is still set for the next
-summon. Code outside the cast modules that sets bit `0x4` includes `0x80042144` (the hit flinch of
-`FUN_800402F4`, the item and Spirit flinch), `0x8004F8D0` and the commit code at `0x8004BF08` in
-`SCUS_942.54`, and `0x801E19DC`, `0x801E4868`, `0x801E5E9C` and `0x801EEC84` in PROT entry 0898.
-The commit site applies to whichever actor's clip is installed, but only when the new clip is a
-get-up (tag byte `5`, `0x8004BEEC..0x8004BF08`). That list comes from a pattern scan and may be
-incomplete. It is not traced which of the others can be given slot 7.
+summon.
+
+**Which routines can be given slot 7.** Seven stores outside the cast modules set bit `0x4`
+(pattern scan, so the list may be incomplete). Grade `disassembly`:
+
+| Store | Whose actor | Slot 7 |
+|---|---|---|
+| `0x8004BF08` | the actor whose clip is installed | only for a get-up clip (tag byte `5`, `0x8004BEEC..0x8004BF08`) |
+| `0x8004F8D0`, `0x801E4868`, `0x801E5E9C` | the acting actor, `ctx[+0x13]` | only if slot 7 acts; the initiative pick covers slots 0 to 6 |
+| `0x801E19DC` | the hit list at `ctx[+0x252]`, filled from the attacker's target at `0x801DF3BC` | only if the target is 7 |
+| `0x801EEC84` | the attacker's target `+0x1DD` | only if the target is 7 |
+| `0x80042144` | the target passed in `a2` | only if the target is 7 |
+
+So the question is what can store 7 as a target. The stores to `+0x1DD` in PROT entry 0898 and
+`SCUS_942.54` write a party slot, 3 plus a monster index, a value copied from the slot lists, or a
+group (`8`, `9`), with one exception. `FUN_801DB8B4` returns the first monster slot with HP, and **7
+when slots 3 to 6 have none**. The round sweep `FUN_801D88CC` stores that result (`0x801D8A54`) for
+each party member whose old target is dead, and the command menu stores it when it opens a target
+cursor. A round that opened with no living monster would therefore aim the party at slot 7. In
+normal play the fight ends first, and poison cannot empty the row between rounds because its tick
+leaves 1 HP. No recording shows such a round.
 
 ### Addresses
 
@@ -461,10 +481,10 @@ wrap.
 
 ### Open questions
 
-- What sets bit `0x4` on slot 7 in ordinary play. This measurement would answer the question: a
-  write breakpoint on `0x800EDF90` that records the program counter whenever the bit becomes set
-  while no cast is running. A save state taken during a bad cast, or just before one with the
-  preceding action known, would also do.
+- What sets bit `0x4` on slot 7 in ordinary play. The one route found needs a round that opens with
+  no living monster. A write breakpoint on `0x800EDF90` that records the program counter when the
+  bit becomes set outside a cast would answer it, as would a save state from a bad cast or from just
+  before one with the preceding action known.
 
 ## Jette's Clone refills his MP and moves him
 

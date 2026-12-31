@@ -62,21 +62,92 @@ pub const LEGAIA_SAVE_FILENAME_PREFIX: &str = "BASCUS-94254PRO-";
 /// `0x801EF054`), and the preview marks such a block "Old Filename".
 pub const LEGAIA_SAVE_FILENAME_PREFIX_JP: &str = "BISCPS-10059PRO-";
 
+/// Bytes of the region prefix before the two save-number digits.
+const FILENAME_PREFIX_LEN: usize = LEGAIA_SAVE_FILENAME_PREFIX.len();
+
+/// The file names one release of the game uses: the prefix it writes, and the
+/// one other prefix its save screen reads and marks "Old Filename".
+///
+/// Each release's menu overlay holds the prefix twice for the composer and
+/// the walk, and the second prefix once (USA PROT 0899 file `0x2080C` /
+/// `0x20824` / `0x2083C`; the European discs' own copies of the same three
+/// literals name `BESCES-0194x`, with the French prefix as the second on all
+/// four). So a console lists no save of another continent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SaveNaming {
+    /// The prefix this release writes.
+    pub own: &'static str,
+    /// The other prefix its directory walk takes, captioned "Old Filename".
+    /// On the French disc it is the release's own, so that disc puts the
+    /// caption on every save.
+    pub old: &'static str,
+}
+
+impl SaveNaming {
+    /// The USA release (`SCUS-94254`).
+    pub const USA: Self = Self {
+        own: LEGAIA_SAVE_FILENAME_PREFIX,
+        old: LEGAIA_SAVE_FILENAME_PREFIX_JP,
+    };
+
+    /// The names the release with product code `serial` (`SCES-01944`) uses.
+    /// A release whose menu program has not been read gets the USA names.
+    pub fn for_serial(serial: &str) -> Self {
+        const FRENCH: &str = "BESCES-01944PRO-";
+        let own = match serial {
+            "SCES-01944" => FRENCH,
+            "SCES-01945" => "BESCES-01945PRO-",
+            "SCES-01946" => "BESCES-01946PRO-",
+            "SCES-01947" => "BESCES-01947PRO-",
+            _ => return Self::USA,
+        };
+        Self { own, old: FRENCH }
+    }
+
+    /// The directory-frame filename for save slot `slot` (0-based).
+    pub fn filename(&self, slot: u32) -> String {
+        format!("{}{:02}", self.own, slot.min(99))
+    }
+
+    /// Whether this release's own save screen lists the file `name`.
+    pub fn lists(&self, name: &[u8]) -> bool {
+        name.starts_with(self.own.as_bytes()) || name.starts_with(self.old.as_bytes())
+    }
+}
+
+impl Default for SaveNaming {
+    fn default() -> Self {
+        Self::USA
+    }
+}
+
+/// Ticks a second of the play clock in a block filed under `name`: 50 for a
+/// European file, else 60.
+///
+/// The clock counts vsyncs, and each release's save screen divides it by its
+/// own rate: hours are `clock / 216000` in the USA program and
+/// `clock / 180000` in the European ones, minutes `clock / 3600` against
+/// `clock / 3000` (the USA `0x801E0AC0..0x801E0B00` and the Spanish
+/// `0x801E1C38..0x801E1C78`).
+pub fn save_clock_hz(name: &[u8]) -> u32 {
+    if name.starts_with(b"BE") {
+        50
+    } else {
+        RETAIL_PLAY_COUNTER_HZ
+    }
+}
+
 /// The save number a directory-frame filename names, or `None` when the
 /// name is not a Legaia save's.
 ///
-/// Retail's walk (`FUN_801E1208`) matches either regional prefix over 16
+/// Retail's walk (`FUN_801E1208`) matches its release's two prefixes over 16
 /// bytes, then reads the two bytes after it as ASCII digits; the second only
-/// folds in when it is a digit.
+/// folds in when it is a digit. This takes **every** release's prefix
+/// ([`names_a_legaia_save`]): the block is the same on all of them, and a
+/// card may hold saves from a disc of another region.
 pub fn legaia_save_number(name: &[u8]) -> Option<usize> {
-    let n = LEGAIA_SAVE_FILENAME_PREFIX.len();
-    if name.len() < n + 2 {
-        return None;
-    }
-    let prefix = &name[..n];
-    if prefix != LEGAIA_SAVE_FILENAME_PREFIX.as_bytes()
-        && prefix != LEGAIA_SAVE_FILENAME_PREFIX_JP.as_bytes()
-    {
+    let n = FILENAME_PREFIX_LEN;
+    if name.len() < n + 2 || !is_save_prefix(&name[..n]) {
         return None;
     }
     let hi = name[n].wrapping_sub(b'0');
@@ -88,18 +159,39 @@ pub fn legaia_save_number(name: &[u8]) -> Option<usize> {
     })
 }
 
+/// Product codes the releases of the game file their saves under: USA, the
+/// Japanese disc and its reissue, and the English, French, German, Italian
+/// and Spanish discs of Europe.
+const SAVE_PRODUCT_CODES: [&[u8]; 8] = [
+    b"BASCUS-94254",
+    b"BISCPS-10059",
+    b"BISCPS-91246",
+    b"BESCES-01752",
+    b"BESCES-01944",
+    b"BESCES-01945",
+    b"BESCES-01946",
+    b"BESCES-01947",
+];
+
+/// One of the game's product codes and `PRO-`. The code is compared whole:
+/// another game may end its own names in `PRO-NN`, and a block taken for a
+/// Legaia save is one the save screen offers to write over.
+fn is_save_prefix(prefix: &[u8]) -> bool {
+    prefix.get(12..16) == Some(b"PRO-") && SAVE_PRODUCT_CODES.contains(&&prefix[..12])
+}
+
 /// Whether a directory-frame filename is some region's Legaia save: the
-/// sixteen-byte prefix every build uses, a twelve-character product code and
-/// `PRO-`, whatever the region in it. Another game's file on the same card is
+/// sixteen-byte prefix every build uses, one of the releases' product codes
+/// and `PRO-`. Another game's file on the same card is
 /// not one, and its block read as a Legaia save is garbage. A raw single save
 /// carries no name (`""`) and is taken on its contents alone.
 pub fn names_a_legaia_save(name: &str) -> bool {
-    name.is_empty() || name.as_bytes().get(12..16) == Some(b"PRO-")
+    name.is_empty() || is_save_prefix(name.as_bytes())
 }
 
-/// The directory-frame filename for save slot `slot` (0-based).
+/// The USA release's directory-frame filename for save slot `slot` (0-based).
 pub fn legaia_save_filename(slot: u32) -> String {
-    format!("{LEGAIA_SAVE_FILENAME_PREFIX}{:02}", slot.min(99))
+    SaveNaming::USA.filename(slot)
 }
 
 /// The two title digits for save slot `slot`.
@@ -116,13 +208,14 @@ pub fn save_title_digits(slot: u32) -> [u8; 2] {
 }
 
 /// The four play-time digits of a save title for a play clock of `ticks`
-/// (`1/60` s): `HH:MM`, clamped at `99:59` as the save screen's own time line
-/// clamps.
-pub fn save_title_time_digits(ticks: u32) -> [u8; 4] {
-    let (h, m) = if ticks / 216_000 > 99 {
+/// at `hz` a second ([`save_clock_hz`]): `HH:MM`, clamped at `99:59` as the
+/// save screen's own time line clamps.
+pub fn save_title_time_digits(ticks: u32, hz: u32) -> [u8; 4] {
+    let minutes = ticks / (hz * 60);
+    let (h, m) = if minutes / 60 > 99 {
         (99, 59)
     } else {
-        (ticks / 216_000, ticks / 3600 % 60)
+        (minutes / 60, minutes % 60)
     };
     [h / 10, h % 10, m / 10, m % 10].map(|d| SAVE_TITLE_DIGIT_BASE + d as u8)
 }
@@ -179,10 +272,14 @@ pub struct RetailBlockIcon {
 /// otherwise-empty title would produce a name that is two numerals and
 /// nothing else.
 ///
+/// `hz` is the block's play-clock rate ([`save_clock_hz`] of its file name),
+/// for the time in the title.
+///
 /// PORT: FUN_801e1934
 pub fn write_retail_block_identity(
     sc_block: &mut [u8],
     slot: u32,
+    hz: u32,
     icon: Option<&RetailBlockIcon>,
 ) -> Result<()> {
     if sc_block.len() < RETAIL_GAME_DATA_OFFSET {
@@ -207,7 +304,7 @@ pub fn write_retail_block_identity(
         if let Some(clock) = clock {
             for (off, d) in RETAIL_TITLE_TIME_DIGIT_OFFSETS
                 .iter()
-                .zip(save_title_time_digits(clock))
+                .zip(save_title_time_digits(clock, hz))
             {
                 title[*off] = d;
             }

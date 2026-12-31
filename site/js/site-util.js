@@ -324,8 +324,20 @@
     return new Promise((go) => { waitingTasks.push(go); taskPort.postMessage(0); });
   }
 
+  /* Read the pack `bytes` into `rt` a slice at a time, ahead of the call that
+   * wants it (`load_expansion`, `stage_expansion_reload`), which then finds it
+   * read: a generator that yields between slices of `slice()` milliseconds.
+   * It changes nothing the game plays by, and may be left at any point. */
+  function* readPackSlices(rt, bytes, checked, slice) {
+    if (typeof rt.expansion_read_begin !== 'function') return;
+    rt.expansion_read_begin(bytes, !!checked);
+    do yield; while (rt.expansion_read_step(slice()));
+    yield;
+  }
+
   window.LegaiaUtil = {
     nextTask: nextTask,
+    readPackSlices: readPackSlices,
     escapeHtml: escapeHtml,
     rgbaCanvas: rgbaCanvas,
     downloadFile: downloadFile,

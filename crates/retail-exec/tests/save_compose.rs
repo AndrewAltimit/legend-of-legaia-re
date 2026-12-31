@@ -86,7 +86,7 @@ fn the_composer_stages_the_block_the_port_composes() {
         let mut template = pristine;
         for (off, digit) in RETAIL_TITLE_TIME_DIGIT_OFFSETS
             .iter()
-            .zip(save_title_time_digits(clock))
+            .zip(save_title_time_digits(clock, 60))
         {
             template[*off] = digit;
         }
@@ -122,7 +122,7 @@ fn the_composer_stages_the_block_the_port_composes() {
             }),
             pixels: std::array::from_fn(|i| vram_byte(frame, i)),
         };
-        write_retail_block_identity(&mut port, slot, Some(&icon)).unwrap();
+        write_retail_block_identity(&mut port, slot, 60, Some(&icon)).unwrap();
         write_retail_save_summary(&mut port).unwrap();
         assert!(
             retail == port,

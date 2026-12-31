@@ -836,6 +836,19 @@ pub(super) fn battle_image(
             legaia_engine_capture::bar_seeds::bar_seeds_to_env(&engine.hp_seed),
         ),
     ];
+    // The party stats an earlier spell or item of the fight changed, for a
+    // film's own action.
+    if !battle.changed_stats.is_empty() {
+        let row = |(seat, stats): &(u8, [u16; 10])| {
+            std::iter::once(u16::from(*seat))
+                .chain(*stats)
+                .map(|w| w.to_string())
+                .collect::<Vec<_>>()
+                .join(":")
+        };
+        let rows: Vec<_> = battle.changed_stats.iter().map(row).collect();
+        env.push(("LEGAIA_SEAT_PARTY_STATS", rows.join(",")));
+    }
     // HARNESS: a prompt capture's party readouts caught mid-roll, stood on
     // at the capture tick (`LEGAIA_BATTLE_READOUT`) as the displayed frame
     // drew them: the RAM's roll walked back the passes the display lags it
@@ -1133,6 +1146,43 @@ pub(super) fn battle_image(
         env.push((
             "LEGAIA_DIAG_RETURN_PART_VM",
             legaia_engine_capture::field_seeds::part_vm_env(&retail.return_part_vm),
+        ));
+    }
+    // ... its live sheets and posed parts whole (`retail_stashed_whole_parts`).
+    if !retail.return_whole_parts.is_empty() {
+        env.push((
+            "LEGAIA_DIAG_RETURN_PARTS",
+            legaia_engine_capture::field_seeds::whole_parts_env(&retail.return_whole_parts),
+        ));
+    }
+    if !retail.return_part_keyframes.is_empty() {
+        env.push((
+            "LEGAIA_DIAG_RETURN_PART_KEYFRAMES",
+            legaia_engine_capture::field_seeds::part_keyframes_env(&retail.return_part_keyframes),
+        ));
+    }
+    if retail.return_title_row != 0 {
+        env.push((
+            "LEGAIA_DIAG_RETURN_TITLE_ROW",
+            retail.return_title_row.to_string(),
+        ));
+    }
+    if let Some(w) = retail
+        .return_view_window
+        .filter(|_| !retail.return_part_vm.is_empty())
+    {
+        env.push((
+            "LEGAIA_DIAG_RETURN_VIEW_WINDOW",
+            legaia_engine_capture::field_seeds::view_window_env(&w),
+        ));
+    }
+    if let Some(b) = retail
+        .return_region_box
+        .filter(|_| !retail.return_part_vm.is_empty())
+    {
+        env.push((
+            "LEGAIA_DIAG_RETURN_REGION_BOX",
+            legaia_engine_capture::field_seeds::region_box_env(&b),
         ));
     }
     // ... and its placements' seats and motion streams
@@ -1852,11 +1902,7 @@ pub(super) fn battle_image(
     ) {
         Ok(ef) => {
             if let Some(dir) = opts.out_dir {
-                let _ = crate::retail_compare_image::write_side_by_side(
-                    &dir.join(format!("{}.png", entry.label)),
-                    rf,
-                    &ef,
-                );
+                crate::retail_compare_image::write_report_frames(dir, &entry.label, rf, &ef);
             }
             Some(crate::retail_compare_image::score(rf, &ef))
         }

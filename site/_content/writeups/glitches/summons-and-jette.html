@@ -302,7 +302,9 @@
   <h4>Where the flag could come from</h4>
   <p>Not found. Measured so far: battle setup leaves seat 7 all zero; eighteen other player summons followed to their end (<code>0x81</code>, <code>0x83</code>, <code>0x84</code>, <code>0x86..0x88</code>, <code>0x8A..0x8C</code>, <code>0x8E..0x90</code>, <code>0x92..0x95</code>, <code>0x98</code>) and six more from other runs (<code>0x82</code>, <code>0x85</code>, <code>0x8D</code>, <code>0x89</code>, <code>0x96</code>, <code>0x99</code>) all finish with the flag byte at 0; seven long ones (<code>0x91</code>, <code>0x9A</code>, <code>0x9B</code>, <code>0x9D..0xA0</code>) read 0 as far as they were followed but were not followed to their last phase; and one Rogue's Tower enemy special cast before the party's Orb leaves it at 0.</p>
   <p>The remaining explanation is an inference: a routine outside the spell modules starts a reaction on whichever actor it is given. After a summon ends, seat 7 keeps a non-zero HP and is no longer animated, so a flag set on it then is not cleared by a clip ending and is still set for the next summon.</p>
-  <p>Code outside the spell modules that sets the bit includes the hit flinch at <code>0x80042144</code> (the item and Spirit flinch), <code>0x8004F8D0</code> and <code>0x8004BF08</code> in <code>SCUS_942.54</code>, and <code>0x801E19DC</code>, <code>0x801E4868</code>, <code>0x801E5E9C</code>, <code>0x801EEC84</code> in the battle overlay (PROT entry 0898). The list comes from a pattern scan and may be incomplete; it is not traced which of them can be given seat 7.</p>
+  <p>Five recordings of automatic play on the retail disc, with random summons and items, read the byte on every vsync. In battle only bit 0 is ever raised, briefly, inside a summon. No actor targets seat 7, and seat 7 never acts.</p>
+  <p>Seven places outside the spell modules set the bit (from a pattern scan, so the list may be incomplete). <code>0x8004BF08</code> sets it only for a get-up clip. <code>0x8004F8D0</code>, <code>0x801E4868</code> and <code>0x801E5E9C</code> set it on the acting seat, and the turn order covers seats 0 to 6. <code>0x801E19DC</code>, <code>0x801EEC84</code> and <code>0x80042144</code> set it on a target, so they reach seat 7 only if an actor is aimed at it.</p>
+  <p>One routine can give that target. <code>FUN_801DB8B4</code> returns the first monster seat with HP, and 7 when seats 3 to 6 have none. The start of a round (<code>FUN_801D88CC</code>) stores the result for each party member whose old target is dead. A round that opened with no living monster would therefore aim the party at seat 7. In normal play the fight ends first, and poison always leaves 1 HP. No recording shows such a round.</p>
 
   <h4>Addresses</h4>
   <table class="data-table">
@@ -342,7 +344,7 @@
     <li>This measurement would answer the question: a write breakpoint on <code>0x800EDF90</code> that records the program counter whenever bit <code>0x4</code> becomes set while no cast is running. A save state taken during a bad cast, or just before one with the preceding action known, would also do.</li>
   </ul>
   <p>The seven long summons cannot be the source: their code sets the bit only on the monsters they hit, never on their own creature. Nine other summons queue a clip on their creature the way Orb does, with no commit flag (Gola Gola, Jedo, Nova, Puera, Slippery, Zenoir, Kemaro, Meta and Mule), so with the same bit set they would lose their queued animation too.</p>
-  <p>Open: what sets the bit on seat 7 in ordinary play.</p>
+  <p>Open: what sets the bit on seat 7 in ordinary play. The one route found needs a round that opens with no living monster.</p>
 </div>
 </details>
 </section>

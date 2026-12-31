@@ -271,6 +271,27 @@ mod tests {
         );
     }
 
+    /// The MAN loader links a closer before the field init links the ambient
+    /// emitter, so its parts draw their `rand()` words first; an opener a
+    /// travel art queues is linked at the list's tail, behind the emitter.
+    #[test]
+    fn a_resumed_closer_steps_ahead_of_the_emitter_and_an_opener_behind_it() {
+        let mut w = world_with_player();
+        w.system_flag_set(u16::from(FLAG_PROGRAM_1));
+        assert_eq!(w.man_load_resume_programs(), vec![3]);
+        w.cutscene.program_pass_owed = true;
+        w.cutscene.element_pass_owed = true;
+        w.step_owed_element_pass([0; 3]);
+        assert!(!w.cutscene.program_pass_owed, "stepped with the emitter's");
+
+        w.man_load_resume_programs();
+        w.spawn_scene_program(0).expect("a seat for the opener");
+        w.cutscene.program_pass_owed = true;
+        w.cutscene.element_pass_owed = true;
+        w.step_owed_element_pass([0; 3]);
+        assert!(w.cutscene.program_pass_owed, "still owed behind it");
+    }
+
     #[test]
     fn the_lift_closer_reads_the_live_side_band_pair_and_lifts_the_player() {
         // Program 2 (the flag-`0x17` closer) parks on `request == ack` before

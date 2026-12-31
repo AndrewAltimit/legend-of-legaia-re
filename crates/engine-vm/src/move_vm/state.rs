@@ -293,14 +293,19 @@ impl ActorState {
     }
 
     /// Take the part words `+0x24..+0xD4` of an actor record as a retail
-    /// state holds them, `word(off)` the halfword at `off`: the render banks,
-    /// the program's place, the level, colour and scale, the rates and the
+    /// state holds them, `word(off)` the halfword at `off`: the program's own
+    /// flag bits of `+0x10`, the render banks, the program's place, the level, colour and scale, the rates and the
     /// anim block. The list links, the pointers (`+0x44..+0x4C`, and `+0xA8`
     /// off a sheet) and
     /// the world position are the caller's.
     pub fn load_actor_words(&mut self, word: impl Fn(usize) -> u16) {
         let i = |off| word(off) as i16;
         let long = |off| u32::from(word(off)) | (u32::from(word(off + 2)) << 16);
+        // The flag bits a program sets for itself: hidden (op `0x3A`; both
+        // actor sweeps skip it, `0x8001AE54`) and the draw-order bits of the
+        // extension ops `0x15` / `0x16`.
+        const PROGRAM_FLAGS: u32 = 0x2 | 0x80_0000 | 0x20_0000;
+        self.flags = (self.flags & !PROGRAM_FLAGS) | (long(0x10) & PROGRAM_FLAGS);
         [self.render_24, self.render_26, self.render_28] = [i(0x24), i(0x26), i(0x28)];
         [self.anim_3c, self.anim_3e, self.anim_40] = [i(0x3C), i(0x3E), i(0x40)];
         self.field_42 = word(0x42);

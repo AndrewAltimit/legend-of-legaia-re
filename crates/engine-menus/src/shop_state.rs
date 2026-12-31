@@ -50,6 +50,10 @@ pub struct ShopState {
     /// `true` while the opened prize-exchange UI is still up; cleared via
     /// `World::finish_prize_exchange` so the tristate flips Armed -> Done.
     pub prize_exchange_open: bool,
+    /// A scene load took the scene out from under an open shop or prize
+    /// counter (`World::abandon_scene_screens`): the menu runtime holding the
+    /// screen drops it on its next step.
+    pub screen_abandoned: bool,
 }
 
 impl ShopState {
@@ -64,6 +68,7 @@ impl ShopState {
             prize_exchange_armed: false,
             prize_exchange_open: false,
             shop_open: false,
+            screen_abandoned: false,
         }
     }
 }

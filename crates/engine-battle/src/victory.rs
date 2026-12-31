@@ -160,6 +160,25 @@ pub fn victory_rest_window(seeking: bool) -> u16 {
     }
 }
 
+/// Where `monster.snd` (raw TOC entry `0x37D`) opens on the disc.
+pub const MONSTER_SND_LBA: u32 = 242 + 38_042;
+/// Where the reward bank PROT 0889 (raw TOC entry `0x37B`) opens on the disc.
+pub const REWARD_BANK_LBA: u32 = 242 + 37_958;
+
+/// [`victory_cd_wait_vsyncs`] on a drive that takes time to seek: the read of
+/// `sectors` at `lba` from where the last one left the head. Three Mednafen
+/// recordings wait `28`, `28` and `26` vsyncs at two vsyncs a pass on clips of
+/// `12`, `12` and `6` sectors behind the pose's archive (the law reads `27.1`
+/// and `24.7`), and `45`, `45` and `44` on the reward bank's `50` behind
+/// those (`42.0`, behind the clip's transfer to the SPU: `late` cycles into
+/// the pass). The `44` is a fight at two vsyncs a pass throughout; the other
+/// two pass to three on the transfer.
+pub fn victory_cd_wait_seeking(head: u32, lba: u32, sectors: u16, late: u64) -> u16 {
+    use legaia_engine_battle_vm::battle_cd_drive as cd;
+    let cycles = late + cd::seeking_read_cycles(head, lba, u32::from(sectors));
+    cycles.div_ceil(cd::CONSOLE_VSYNC_CYCLES) as u16
+}
+
 /// Sectors of PROT 0978, the field back-read overlay the teardown staging
 /// loads first (`overlay_loader_b(0x53, 0)`).
 const TEARDOWN_OVERLAY_SECTORS: u32 = 2;
@@ -172,21 +191,34 @@ const TEARDOWN_STRIP_SECTORS: u32 = 0x10;
 /// recorded word: `145` leaving the Rugi fight, `144` leaving a walked
 /// `map03` fight, under half a vsync of reading apart.
 const TEARDOWN_PACK_SECTORS: u32 = 145;
-/// What the staging runs over on a drive that takes time to seek. Not
-/// measured on a flee: a Mednafen win from
-/// `rim_elm_gimard_seru_capture_before` runs it for `197` vsyncs from its
-/// first seek where PCSX-Redux's five run `185` on average, and the flee's
-/// last read is lengthened to match.
-const TEARDOWN_SEEKING_SURPLUS_MILLI: u32 = 16_000;
+/// Where PROT 0978 opens on the disc.
+const TEARDOWN_OVERLAY_LBA: u32 = 242 + 47_772;
+/// Where raw TOC entry `0x36C` opens on the disc, the four strips' file.
+const TEARDOWN_STRIP_LBA: u32 = 242 + 37_002;
+/// Sectors into the scene's first entry the last read opens at
+/// (`0x801F727C`).
+const TEARDOWN_PACK_OFFSET: u32 = 0x20;
 
-/// The teardown staging a granted flee waits out: the loader of PROT 0978
-/// that the sequencer's escape arm ticks once a pass (`ctx[+0xC]` `1 -> 2`,
-/// `0x8004E64C..0x8004E6E4`), storing its still-loading return in
+/// The drive under the teardown staging where it takes time to seek (a
+/// console's, Mednafen's).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TeardownSeek {
+    /// Where the last read left the head.
+    pub head: u32,
+    /// Where the scene's first TOC entry (`*0x80084540`) opens on the disc.
+    pub scene_lba: u32,
+}
+
+/// The teardown staging: the loader of PROT 0978 that a flee's sequencer arm
+/// ticks once a pass (`ctx[+0xC]` `1 -> 2`, `0x8004E64C..0x8004E6E4`) and a
+/// won fight's results arm on every pass whose drive word is clear
+/// (`0x8004F800..0x8004F8B0`), storing its still-loading return in
 /// `ctx[+0xB]`. The frame driver will not leave the battle while that byte is
 /// set: with the phase halfword at `0x43` or over it stores `0x42` back and
-/// runs the frame (`0x80046DC0..0x80046DD4`). A flee has no results hold to
-/// cover the reads, so the black screen behind the exit fade stands until
-/// they land.
+/// runs the frame (`0x80046DC0..0x80046DD4`); the results hold does not end
+/// on it either (`0x8004F784`). A flee has no results hold to cover the
+/// reads, so the black screen behind the exit fade stands until they land.
+/// The annihilated arm runs none.
 ///
 /// The loader steps one state a pass and polls each read (`FUN_8003DE7C(1)`)
 /// on the passes behind the one that issued it, so its length follows the
@@ -205,15 +237,20 @@ pub struct TeardownLoad {
     pub waited: u32,
     /// That read's length, in thousandths of a vsync.
     pub read: u32,
-    /// The drive takes time to seek.
-    pub seeking: bool,
+    /// That read's length in sectors.
+    pub sectors: u32,
+    /// Where that read opens on the disc and where the head stood ahead of
+    /// it; `None` where the drive answers a seek at once.
+    pub place: Option<(u32, u32)>,
+    /// The drive, where it takes time to seek.
+    pub seek: Option<TeardownSeek>,
 }
 
 impl TeardownLoad {
     /// The staging as the end signal arms it.
-    pub fn new(seeking: bool) -> Self {
+    pub fn new(seek: Option<TeardownSeek>) -> Self {
         Self {
-            seeking,
+            seek,
             ..Self::default()
         }
     }
@@ -227,28 +264,39 @@ impl TeardownLoad {
     /// while it is still loading. `drive_busy` is the drive word
     /// `_DAT_8007BC20`: a sounding CD-XA clip holds the whole walk.
     pub fn step(&mut self, drive_busy: bool) -> bool {
-        use legaia_engine_battle_vm::battle_cd_drive::pcsx_read_vsyncs_milli as read;
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
         if drive_busy {
             return true;
         }
+        let scene = self.seek.map_or(0, |s| s.scene_lba);
         let issue = match self.state {
-            0 => read(TEARDOWN_OVERLAY_SECTORS),
-            6 | 8 | 0xA | 0xC => read(TEARDOWN_STRIP_SECTORS),
-            0x10 if self.seeking => read(TEARDOWN_PACK_SECTORS) + TEARDOWN_SEEKING_SURPLUS_MILLI,
-            0x10 => read(TEARDOWN_PACK_SECTORS),
+            0 => (TEARDOWN_OVERLAY_LBA, TEARDOWN_OVERLAY_SECTORS),
+            s @ (6 | 8 | 0xA | 0xC) => (
+                TEARDOWN_STRIP_LBA + u32::from((s - 6) / 2) * TEARDOWN_STRIP_SECTORS,
+                TEARDOWN_STRIP_SECTORS,
+            ),
+            0x10 => (scene + TEARDOWN_PACK_OFFSET, TEARDOWN_PACK_SECTORS),
             1 | 7 | 9 | 0xB | 0xD | 0x11 => {
                 if self.waited.saturating_mul(1000) < self.read {
                     return true;
                 }
-                0
+                (0, 0)
             }
             0x12.. => return false,
             // `2..=5`, `0xE`, `0xF`: a pass of work, or a poll of an idle drive.
-            _ => 0,
+            _ => (0, 0),
         };
-        if issue != 0 {
-            self.read = issue;
+        if let (lba, sectors @ 1..) = issue {
+            self.sectors = sectors;
             self.waited = 0;
+            self.place = self.seek.map(|s| (s.head, lba));
+            self.read = match self.seek.as_mut() {
+                Some(seek) => {
+                    let from = std::mem::replace(&mut seek.head, lba + sectors);
+                    cd::seeking_read_vsyncs_milli(from, lba, sectors)
+                }
+                None => cd::pcsx_read_vsyncs_milli(sectors),
+            };
         }
         self.state += 1;
         true
@@ -338,18 +386,19 @@ pub struct VictorySequence {
     /// request ([`Self::land_stream`]).
     pub signal_step: u8,
     /// Vsyncs from the pass that runs phase 0 to the results frame
-    /// ([`victory_rest_window`]); on PCSX-Redux's drive with the clip's
-    /// sector count known, to the end of the voice clip's read alone
-    /// ([`victory_cd_wait_vsyncs`]), with [`Self::reward_wait`] behind it.
+    /// ([`victory_rest_window`]); with the clip's sector count known, to the
+    /// end of the voice clip's read alone ([`victory_cd_wait_vsyncs`],
+    /// [`victory_cd_wait_seeking`]), with [`Self::reward_wait`] behind it.
     pub rest_after_pick: u16,
     /// Vsyncs of the second read (phase 2's, waited out by phase 4), started
     /// on the first pass once [`Self::rest_after_pick`] has run out; the
     /// results frame opens on the first pass once it has. `0` where the
-    /// hold is the one span (a seeking drive, or no `monster.snd` table).
+    /// hold is the one span (no `monster.snd` table).
     pub reward_wait: u16,
-    /// The teardown staging's loader on a flee ([`TeardownLoad`]): the exit
-    /// gate holds the battle while it stands. `None` once it is through, on
-    /// every other end, and where the port skips its load holds.
+    /// The teardown staging's loader ([`TeardownLoad`]) from a flee's signal
+    /// or a win's results frame: the exit gate and the results hold wait
+    /// while it stands. `None` once it is through, on a wipe, and where the
+    /// port skips its load holds.
     pub teardown_load: Option<TeardownLoad>,
     /// The side-band request `ctx[+0x26B]` as the sequencer's head read it
     /// on the latest pass, or `None` on the signal's own pass. The yaw
@@ -634,6 +683,27 @@ mod tests {
                 step,
             );
             assert_eq!(r, results, "{sectors} sectors at {step}");
+        }
+    }
+
+    /// The seeking drive's waits against the three Mednafen recordings': the
+    /// clips of Noa's `12` and Vahn's `6` sectors behind the pose's archive,
+    /// and the reward bank behind them, each polled on the first pass past it.
+    #[test]
+    fn the_seeking_drives_waits_are_the_recorded_ones() {
+        let up = |n: u16, step: u16| n.div_ceil(step) * step;
+        for (char_id, start, sectors, step, clip, reward) in [
+            (2u8, 2_648u32, 12u16, 3u16, 28u16, 45u16),
+            (1, 2_672, 6, 2, 26, 44),
+        ] {
+            let lba = MONSTER_SND_LBA + start;
+            let w = victory_cd_wait_seeking(victory_stream_end_lba(char_id), lba, sectors, 0);
+            assert_eq!(up(w, 2), clip);
+            // `110` hblanks of transfer ahead of the second read.
+            let end = lba + u32::from(sectors);
+            let w =
+                victory_cd_wait_seeking(end, REWARD_BANK_LBA, VICTORY_REWARD_READ_SECTORS, 236_000);
+            assert_eq!(up(w, step), reward);
         }
     }
 

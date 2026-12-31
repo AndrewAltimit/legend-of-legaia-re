@@ -511,6 +511,11 @@ pub struct BattleActor {
     /// creature seat - and the Jette clip hook in `FUN_8004CE2C`. Nothing
     /// clears it inside a fight; the record is rebuilt with the next one.
     pub shatter: u16,
+    /// The node's `+0x7A` where it still holds the word of a pass ago: the
+    /// Jette hook stores [`Self::shatter`] behind the node tick's copy, so
+    /// the draw takes the hook's word one pass late. `None` where the two
+    /// agree.
+    pub node_shatter: Option<u16>,
     /// The render node's `+0x6D`: the row of the deformation table
     /// `0x8007BE60` the shatter reads (offset, sweep front, flags). `None`
     /// is the byte battle setup leaves there - `0xFF` on every node the

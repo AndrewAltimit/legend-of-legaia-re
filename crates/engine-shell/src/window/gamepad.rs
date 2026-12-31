@@ -570,7 +570,12 @@ fn poll_gilrs(
                         out.taps |= btn.mask();
                     }
                     if out.capture.is_none() {
-                        let glyphs = GlyphSet::from_name(gilrs.gamepad(ev.id).name());
+                        let pad = gilrs.gamepad(ev.id);
+                        let glyphs = legaia_engine_system::pad_identity::identify(
+                            pad.vendor_id(),
+                            pad.product_id(),
+                            pad.name(),
+                        );
                         out.capture =
                             capture_name(ButtonSpace::Standard, index).map(|n| (n, glyphs));
                     }

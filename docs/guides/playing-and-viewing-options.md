@@ -95,6 +95,7 @@ off.
 | See-through walls | Walls between the camera and you fade, except in cutscenes. | on | `F4` | `--no-occlusion-fade` |
 | Smooth motion | Cameras, walking, townsfolk and their animations, and the map screen move every frame. Off steps them 15 to 30 times a second, as the original does. | on | - | off = `--no-smooth-motion` |
 | Living ground pulse | Keeps the living-flesh ground of a few scenes rolling, which the original leaves still. Applies from the next scene you enter. | on | - | off = `--no-entry-pulse` |
+| Walk in scenes | Your character walks when a story scene moves them. Off: they slide along in a standing pose, as in the original. | on | - | off = `--no-script-walk` |
 
 #### Play
 
@@ -110,13 +111,14 @@ off.
 | Heal numbers | Show the amount, in green, over a character healed in battle. The original only counts the HP figure up. | off | - | on = `--heal-numerals` |
 | Reduce flashing | Softens fast-flashing light effects (a photosensitivity guard). Off shows them exactly as the original does. | on | - | - |
 | Pause when not focused | Pause the game and its music while you are in another window (on the play page: another window or tab). Off keeps it running, for streaming. | off | - | - |
+| Controller buttons | Whose buttons the hints show. *Automatic* shows your controller's own when the game is sure which one it is, and PlayStation buttons when it is not. | Automatic | - | - |
 | Stick dead zone | How far a controller's stick moves before it walks or moves a cursor, 20% to 80%. Raise it if a worn stick drifts. Lower it to react to a lighter push. | 50% | - | - |
 
 [Smooth
 actors](../subsystems/field-locomotion.md#smooth-field-actors-enhancement)
 describes how *Smooth motion* works. On the play page, *Smooth motion*,
 *Instant controls* and *Skip loading pauses* are under *Gameplay tweaks*, and
-the stick dead zone is in the *Controls* card.
+*Controller buttons* and the stick dead zone are in the *Controls* card.
 
 #### Gameplay tweaks
 
@@ -343,9 +345,9 @@ each one to the game as a flag when it starts:
 
 - `legaia-options.toml`: all of Window (the size is `window_scale` and
   Pixel-exact scaling is `integer_scale`), Lighting and Sound; Graphics except
-  *PlayStation pixel look*; *Camera distance*, *See-through walls*,
+  *PlayStation pixel look*; *Camera distance*, *See-through walls*, *Walk in scenes*,
   *Free-angle movement*, *Cast speed controls*, *Reduce flashing*, *Pause when
-  not focused*, *Stick dead zone*, the two culling options and *PAL speed (50
+  not focused*, *Controller buttons*, *Stick dead zone*, the two culling options and *PAL speed (50
   Hz)*.
 - `launcher.toml`: *PlayStation pixel look*, *Smooth motion*, *Living ground
   pulse*, the other six Play options, every gameplay tweak and battle tuning

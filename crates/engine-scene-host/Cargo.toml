@@ -53,6 +53,7 @@ legaia-engine-camera.workspace = true
 glam.workspace = true
 anyhow.workspace = true
 log.workspace = true
+psx-vab.workspace = true
 
 [dev-dependencies]
 # translated_field_strings_disc imports a language pack in memory and reads
@@ -69,7 +70,6 @@ legaia-gamedata.workspace = true
 legaia-mdt.workspace = true
 legaia-mes.workspace = true
 psx-seq.workspace = true
-psx-vab.workspace = true
 legaia-expansion-format.workspace = true
 # expansion_cards_disc writes the card portraits it renders to a scratch
 # directory when asked, for a person to look at.

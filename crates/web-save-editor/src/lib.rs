@@ -20,10 +20,13 @@ fn js_err(e: anyhow::Error) -> JsValue {
 }
 
 /// List the container's saves and each Legend of Legaia save's fields,
-/// ranges and warnings, as JSON (see [`editor::open`]).
+/// ranges and warnings, as JSON. `raw_name` is the file name of a raw save
+/// (see [`editor::open`]).
 #[wasm_bindgen]
-pub fn save_editor_open(bytes: Vec<u8>) -> Result<String, JsValue> {
-    editor::open(&bytes).map(|v| v.to_string()).map_err(js_err)
+pub fn save_editor_open(bytes: Vec<u8>, raw_name: &str) -> Result<String, JsValue> {
+    editor::open(&bytes, raw_name)
+        .map(|v| v.to_string())
+        .map_err(js_err)
 }
 
 /// Apply a JSON edit list (`[{"block", "field", "value"}]`) to a copy of the
@@ -45,10 +48,15 @@ pub fn save_editor_diff(before: Vec<u8>, after: Vec<u8>) -> Result<String, JsVal
 
 /// Write the container out as format `target` (`"mcr"`, `"gme"`, `"vgs"`,
 /// `"mcs"`, `"psx"`, `"raw"`); a card written as a single save keeps the
-/// save at `block`.
+/// save at `block`, and a raw save is filed under `raw_name`.
 #[wasm_bindgen]
-pub fn save_editor_export(bytes: Vec<u8>, target: &str, block: u8) -> Result<Vec<u8>, JsValue> {
-    editor::export(&bytes, target, block).map_err(js_err)
+pub fn save_editor_export(
+    bytes: Vec<u8>,
+    target: &str,
+    block: u8,
+    raw_name: &str,
+) -> Result<Vec<u8>, JsValue> {
+    editor::export(&bytes, target, block, raw_name).map_err(js_err)
 }
 
 /// The item names of the disc's boot executable `exe` (its bytes, read out

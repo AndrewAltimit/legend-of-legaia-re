@@ -107,6 +107,31 @@ impl FrameRender {
     }
 }
 
+/// The smoke-tier modes an accuracy child draws its captured tick in again
+/// ([`draw_looks`]), each under its own name in the report directory.
+pub const LOOKS: [(FrameRender, &str); 2] = [
+    (FrameRender::Clean, "clean"),
+    (FrameRender::Enhanced, "enhanced"),
+];
+
+static DRAW_LOOKS: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+
+/// Have every accuracy child of this process draw its captured tick in the
+/// smoke tier's modes too ([`LOOKS`]).
+pub fn draw_looks() {
+    let _ = DRAW_LOOKS.set(());
+}
+
+/// The looks this run draws, with the report directory each has under `out`:
+/// what a run of its own in that mode would write there.
+fn looks_of(out: &Path) -> impl Iterator<Item = (FrameRender, &'static str, PathBuf)> + '_ {
+    let on = DRAW_LOOKS.get().is_some() && frame_render() == FrameRender::Psx;
+    LOOKS
+        .iter()
+        .filter(move |_| on)
+        .map(|&(mode, name)| (mode, name, out.join(name)))
+}
+
 static FRAME_RENDER: std::sync::OnceLock<FrameRender> = std::sync::OnceLock::new();
 
 /// Choose the render mode of every image child this process runs; the
@@ -141,7 +166,7 @@ pub fn frame_render() -> FrameRender {
 }
 
 /// An RGB frame, `FRAME_W x FRAME_H`, 3 bytes per pixel.
-#[derive(Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
     pub rgb: Vec<u8>,
     /// The display at its own width when it runs wider than the stage (the
@@ -457,6 +482,9 @@ pub fn panel_score(retail: &Frame, engine: &Frame, rect: (usize, usize, usize, u
 pub fn pixel_scores(retail: &Frame, engine: &Frame) -> (f64, f64) {
     let (mut same, mut step) = (0usize, 0usize);
     let (r, e, _) = pixel_view(retail, engine);
+    if r == e && !r.is_empty() {
+        return (1.0, 1.0);
+    }
     let px = r.as_chunks::<3>().0;
     for (r, e) in px.iter().zip(e.as_chunks::<3>().0) {
         let d = (0..3)
@@ -477,6 +505,9 @@ pub fn pixel_scores(retail: &Frame, engine: &Frame) -> (f64, f64) {
 /// chance, so the figure is an upper bound on displacement.
 pub fn moved_share(retail: &Frame, engine: &Frame) -> f64 {
     let (rf, ef, w) = pixel_view(retail, engine);
+    if rf == ef {
+        return 0.0;
+    }
     let h = hires_rows(rf.len().min(ef.len()), w);
     let at = |f: &[u8], x: usize, y: usize| {
         let o = (y * w + x) * 3;
@@ -508,35 +539,63 @@ pub fn luma(f: &Frame) -> f64 {
     s / (FRAME_W * FRAME_H) as f64
 }
 
-/// Score an engine frame against retail's.
-pub fn score(retail: &Frame, engine: &Frame) -> ImageScore {
+/// The mean difference of the two frames' bytes.
+fn mean_abs(retail: &Frame, engine: &Frame) -> f64 {
     let mut abs = 0u64;
     for (a, b) in retail.rgb.iter().zip(&engine.rgb) {
         abs += u64::from(a.abs_diff(*b));
     }
-    let mae = abs as f64 / retail.rgb.len() as f64;
+    abs as f64 / retail.rgb.len() as f64
+}
+
+/// The share of `BLOCK x BLOCK` blocks whose mean colours stand within
+/// [`BLOCK_TOLERANCE`] of each other.
+fn blocks_within(retail: &Frame, engine: &Frame) -> f64 {
     let (bw, bh) = (FRAME_W / BLOCK, FRAME_H / BLOCK);
+    // Each block's difference of sums, a row of blocks at a time.
     let mut ok = 0usize;
-    for by in 0..bh {
-        for bx in 0..bw {
-            let mut sr = [0f64; 3];
-            let mut se = [0f64; 3];
-            for y in by * BLOCK..(by + 1) * BLOCK {
-                for x in bx * BLOCK..(bx + 1) * BLOCK {
-                    let (r, e) = (retail.px(x, y), engine.px(x, y));
+    let band = BLOCK * FRAME_W * 3;
+    for (r, e) in retail
+        .rgb
+        .chunks_exact(band)
+        .zip(engine.rgb.chunks_exact(band))
+        .take(bh)
+    {
+        let mut diff = [[0i32; 3]; FRAME_W / BLOCK];
+        let rows = |f| <[u8]>::as_chunks::<{ FRAME_W * 3 }>(f).0;
+        for (r, e) in rows(r).iter().zip(rows(e)) {
+            let cells = |f| <[u8]>::as_chunks::<{ BLOCK * 3 }>(f).0;
+            for (d, (r, e)) in diff.iter_mut().zip(cells(r).iter().zip(cells(e))) {
+                for (r, e) in r.as_chunks::<3>().0.iter().zip(e.as_chunks::<3>().0) {
                     for c in 0..3 {
-                        sr[c] += f64::from(r[c]);
-                        se[c] += f64::from(e[c]);
+                        d[c] += i32::from(r[c]) - i32::from(e[c]);
                     }
                 }
             }
-            let n = (BLOCK * BLOCK) as f64;
-            if (0..3).all(|c| ((sr[c] - se[c]) / n).abs() <= BLOCK_TOLERANCE) {
-                ok += 1;
-            }
         }
+        let n = (BLOCK * BLOCK) as f64;
+        ok += diff
+            .iter()
+            .filter(|d| {
+                d.iter()
+                    .all(|&d| (f64::from(d) / n).abs() <= BLOCK_TOLERANCE)
+            })
+            .count();
     }
-    let (rl, el) = (luma(retail), luma(engine));
+    ok as f64 / (bw * bh) as f64
+}
+
+/// Score an engine frame against retail's.
+pub fn score(retail: &Frame, engine: &Frame) -> ImageScore {
+    // Most of a film's pairs are one picture: every sum below is then known.
+    let same = retail == engine;
+    let (mae, within) = if same {
+        (0.0, 1.0)
+    } else {
+        (mean_abs(retail, engine), blocks_within(retail, engine))
+    };
+    let rl = luma(retail);
+    let el = if same { rl } else { luma(engine) };
     let note = if rl < DARK_LUMA {
         "retail frame is near-black".to_string()
     } else if el < DARK_LUMA {
@@ -547,7 +606,7 @@ pub fn score(retail: &Frame, engine: &Frame) -> ImageScore {
     let (exact, exact_step) = pixel_scores(retail, engine);
     ImageScore {
         mae,
-        within: ok as f64 / (bw * bh) as f64,
+        within,
         exact,
         exact_step,
         moved: moved_share(retail, engine),
@@ -710,6 +769,10 @@ pub fn engine_frame(
 /// (the battle half passes `--battle <row>` / `--party`), and the capture
 /// tick and the entry chosen by the caller, plus extra environment for the
 /// child (the battle half's `LEGAIA_BATTLE_STAGE`).
+///
+/// Under [`draw_looks`] the same child draws the smoke tier's frames of the
+/// tick. A look it did not write has a child of its own, as a run in that mode
+/// has.
 #[allow(clippy::too_many_arguments)]
 pub fn engine_frame_with(
     exe: &Path,
@@ -718,6 +781,84 @@ pub fn engine_frame_with(
     seat: Option<(i16, i16)>,
     extra: &[String],
     env: &[(&str, String)],
+    tick: u64,
+    out_dir: Option<&Path>,
+    label: &str,
+    entry: FrameEntry<'_>,
+) -> Result<Frame> {
+    let looks: Vec<_> = out_dir.into_iter().flat_map(looks_of).collect();
+    let mut list = String::new();
+    for (_, name, dir) in &looks {
+        let shot = work_dir(Some(dir)).join(format!("{label}.png"));
+        std::fs::create_dir_all(work_dir(Some(dir)))?;
+        let _ = std::fs::remove_file(&shot);
+        let sep = if list.is_empty() { "" } else { ";" };
+        list.push_str(&format!("{sep}{name}={}", shot.display()));
+    }
+    let mut own = env.to_vec();
+    if !list.is_empty() {
+        own.push(("LEGAIA_CAPTURE_LOOKS", list));
+    }
+    let mut settled = Vec::new();
+    let frame = child_frame(
+        frame_render(),
+        exe,
+        extracted,
+        scene,
+        seat,
+        extra,
+        &own,
+        &mut settled,
+        tick,
+        out_dir,
+        label,
+        entry,
+    )?;
+    for (mode, name, dir) in &looks {
+        if work_dir(Some(dir)).join(format!("{label}.png")).exists() {
+            continue;
+        }
+        eprintln!("retail-compare: {label}: {name} drawn by a child of its own");
+        // The child starts with the rescues the state needed.
+        if let Err(e) = child_frame(
+            *mode,
+            exe,
+            extracted,
+            scene,
+            seat,
+            extra,
+            env,
+            &mut settled.clone(),
+            tick,
+            Some(dir),
+            label,
+            entry,
+        ) {
+            eprintln!("retail-compare: {label}: {name}: {e:#}");
+        }
+    }
+    Ok(frame)
+}
+
+/// What a child's rescues set on the command, [`child_frame`]'s `settled`. Not
+/// the retake's tick: two looks can reach one state on different ticks
+/// (`cort_mystic_circle_mid_cast`: 694 in the accuracy look, 675 in the others),
+/// so each look's child names its own.
+const SETTLED: [&str; 2] = ["LEGAIA_BATTLE_STRIKE_AIM", "LEGAIA_BATTLE_PARTY_STEP"];
+
+/// One `play-window` child drawing in `render`, and its retakes. `settled` is
+/// taken onto the command, and left holding what the run that drew the frame
+/// had of [`SETTLED`], so another look's child does not search for them again.
+#[allow(clippy::too_many_arguments)]
+fn child_frame(
+    render: FrameRender,
+    exe: &Path,
+    extracted: &Path,
+    scene: &str,
+    seat: Option<(i16, i16)>,
+    extra: &[String],
+    env: &[(&str, String)],
+    settled: &mut Vec<(&'static str, std::ffi::OsString)>,
     tick: u64,
     out_dir: Option<&Path>,
     label: &str,
@@ -767,7 +908,6 @@ pub fn engine_frame_with(
     // on the ambient CLUT cyclers. `LaunchFidelity::retail` is the list. The
     // accuracy mode adds `--psx-render`: the frame drawn at the display's own
     // 320x240 with retail's snap and dither (`FrameRender`).
-    let render = frame_render();
     let pcsx_redux = CAPTURE_EMULATOR.with(|c| c.get()) == "pcsx-redux";
     if render == FrameRender::Psx && pcsx_redux {
         cmd.env("LEGAIA_PSX_CAPTURE_RASTER", "pcsx-redux");
@@ -795,6 +935,11 @@ pub fn engine_frame_with(
         cmd.env("LEGAIA_SEAT_RECOMPILER", "1");
     }
     cmd.env("LEGAIA_CAPTURE_NO_PRESENT", "1");
+    // One picture draws with a few of the pipelines: the child builds those as
+    // it comes to them, and does not warm up the rest.
+    if std::env::var_os("LEGAIA_DIAG_PIPELINE_THREADS").is_none() {
+        cmd.env("LEGAIA_DIAG_PIPELINE_THREADS", "0");
+    }
     cmd.args(["play-window", "--no-audio"])
         .args(render.child_args())
         .args(["--scene", scene])
@@ -824,6 +969,7 @@ pub fn engine_frame_with(
             );
         }
     }
+    cmd.envs(settled.iter().map(|(k, v)| (k, v)));
     if std::env::var_os("LEGAIA_RC_CHILD_CMD").is_some() {
         eprintln!("[rc-cmd] {cmd:?}");
     }
@@ -848,8 +994,12 @@ pub fn engine_frame_with(
         if let Some(target) = lines.next().map(str::trim).filter(|l| !l.is_empty()) {
             cmd.env("LEGAIA_BATTLE_CAM_GATE_TARGET", target);
         }
-        out = crate::window_child::output_retrying_startup_race(&mut cmd, label)
-            .context("spawn play-window")?;
+        // A film's seed reads the command alone (`cast-sequence.py`), which is
+        // whole here: the re-run would only take the picture.
+        if std::env::var_os("LEGAIA_DIAG_RC_SEED_ONLY").is_none() {
+            out = crate::window_child::output_retrying_startup_race(&mut cmd, label)
+                .context("spawn play-window")?;
+        }
     }
     // A strike whose walk the ring's pace never brings to the capture's gate
     // parks in `0x19` to the deadline (`battle_map03_death_trigger_strike`). The
@@ -881,6 +1031,12 @@ pub fn engine_frame_with(
             cmd.env("LEGAIA_BATTLE_STRIKE_AIM", "1");
             out = crate::window_child::output_retrying_startup_race(&mut cmd, label)
                 .context("spawn play-window")?;
+        }
+    }
+    settled.clear();
+    for (k, v) in cmd.get_envs() {
+        if let (Some(&k), Some(v)) = (SETTLED.iter().find(|&&s| k == s), v) {
+            settled.push((k, v.to_owned()));
         }
     }
     let retries = String::from_utf8_lossy(&out.stderr)
@@ -940,6 +1096,28 @@ pub fn work_dir(out_dir: Option<&Path>) -> PathBuf {
         .map(Path::to_path_buf)
         .unwrap_or_else(|| std::env::temp_dir().join("legaia-retail-compare"))
         .join("engine")
+}
+
+/// Write a state's side-by-side picture into the report directory `out`, and
+/// each look's into its own directory under it ([`draw_looks`]).
+pub fn write_report_frames(out: &Path, label: &str, retail: &Frame, engine: &Frame) {
+    let name = format!("{label}.png");
+    let _ = write_side_by_side(&out.join(&name), retail, engine);
+    for (_, _, dir) in looks_of(out) {
+        let drawn = read_png_rgba(&work_dir(Some(&dir)).join(&name))
+            .and_then(|(rgba, w, h)| Frame::from_engine_capture(&rgba, w, h));
+        if let Ok(f) = drawn {
+            let _ = write_side_by_side(&dir.join(&name), retail, &f);
+        }
+    }
+}
+
+/// [`write_report_frames`] of a frame no look changes (a movie's).
+pub fn write_movie_frames(out: &Path, label: &str, retail: &Frame, engine: &Frame) {
+    let name = format!("{label}.png");
+    for dir in std::iter::once(out.to_path_buf()).chain(looks_of(out).map(|(_, _, d)| d)) {
+        let _ = write_side_by_side(&dir.join(&name), retail, engine);
+    }
 }
 
 /// Write `retail | engine | |diff|` as one PNG for a human reader.
@@ -1044,11 +1222,50 @@ mod tests {
         }
     }
 
+    /// The block sums taken a band at a time are the ones taken a block at a
+    /// time, on frames whose blocks fall both sides of the tolerance.
+    #[test]
+    fn the_banded_block_sums_are_each_blocks_own() {
+        let noise = |mut n: u32, spread: u32| {
+            let mut f = solid(0);
+            for v in &mut f.rgb {
+                n = n.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                *v = (100 + (n >> 16) % spread) as u8;
+            }
+            f
+        };
+        let (r, mut e) = (noise(1, 60), noise(2, 60));
+        for (i, v) in e.rgb.iter_mut().enumerate() {
+            *v = v.saturating_add((i / 997 % 48) as u8);
+        }
+        let mut ok = 0;
+        for by in 0..FRAME_H / BLOCK {
+            for bx in 0..FRAME_W / BLOCK {
+                let mut d = [0f64; 3];
+                for y in by * BLOCK..(by + 1) * BLOCK {
+                    for x in bx * BLOCK..(bx + 1) * BLOCK {
+                        for (c, d) in d.iter_mut().enumerate() {
+                            let o = (y * FRAME_W + x) * 3 + c;
+                            *d += f64::from(r.rgb[o]) - f64::from(e.rgb[o]);
+                        }
+                    }
+                }
+                let n = (BLOCK * BLOCK) as f64;
+                ok += usize::from(d.iter().all(|d| (d / n).abs() <= BLOCK_TOLERANCE));
+            }
+        }
+        let blocks = (FRAME_W / BLOCK) * (FRAME_H / BLOCK);
+        assert!(ok > 0 && ok < blocks, "{ok} of {blocks} blocks within");
+        assert_eq!(score(&r, &e).within, ok as f64 / blocks as f64);
+    }
+
     #[test]
     fn identical_frames_score_one() {
         let s = score(&solid(100), &solid(100));
         assert_eq!(s.within, 1.0);
         assert_eq!(s.mae, 0.0);
+        assert_eq!((s.exact, s.exact_step, s.moved), (1.0, 1.0, 0.0));
+        assert_eq!(s.engine_luma, luma(&solid(100)));
     }
 
     /// The panel test counts pixels, so a few off pixels inside the panel

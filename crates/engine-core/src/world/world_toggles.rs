@@ -607,9 +607,11 @@ pub struct WorldToggles {
     /// arts' and enemy casts' step agreement, no film falling past `.01`.
     /// The session sets it either way from `LEGAIA_BATTLE_LEAF_BUILDS`.
     pub battle_leaf_builds: bool,
-    /// On PCSX-Redux's battle timing, price the passes of a granted flee's
-    /// exit on the grounded table whatever prices the fight
-    /// (`grounded_cost::EndFrame::Escape`). Behind the end signal retail runs
+    /// On PCSX-Redux's battle timing, price a run action's passes and a
+    /// granted flee's exit on the grounded table whatever prices the fight
+    /// (`grounded_cost::EndFrame::Escape`). On the recorded flee the line
+    /// reads the run `10` to `30` hblanks over and carries its last passes
+    /// past `0x1FF`; the table reads it within `5` until the last four. Behind the end signal retail runs
     /// neither the action machine, the separation driver nor the effect
     /// walker, which the fitted line's intercept holds: it priced every pass
     /// of the exit about `50` hblanks over, on step `3` where retail runs

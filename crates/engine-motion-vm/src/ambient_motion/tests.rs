@@ -752,3 +752,24 @@ fn a_script_ramp_reads_its_ticks_signed() {
     assert_eq!(w.len(), 1);
     assert_eq!(w[0].value, 0x400);
 }
+
+#[test]
+fn the_pool_walk_costs_its_live_slots() {
+    let mut pool = RampScheduler::default();
+    assert_eq!(pool.walk_cycles(3), 0);
+    let ramp = |owner, kind, remaining| Ramp {
+        dest: RAMP_DEST_HEADING,
+        owner,
+        start: 0,
+        end: 64,
+        total: 8,
+        remaining,
+        kind,
+    };
+    pool.install(ramp(1, RampKind::U16, 8));
+    pool.install(ramp(2, RampKind::Rgb, 8));
+    assert_eq!(pool.walk_cycles(3), 116 + 206);
+    // The visit a ramp retires on stores its end value unlerped.
+    pool.install(ramp(3, RampKind::U16, 3));
+    assert_eq!(pool.walk_cycles(3), 116 + 206 + 103);
+}

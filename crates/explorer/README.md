@@ -389,7 +389,9 @@ When the disc opened last has moved, it is looked for under its own file
 name in those folders and their direct subfolders (`launch::moved_disc_offer`,
 `legaia_app_theme::folder_list::find_moved`, the search the game's launcher
 makes for its remembered disc): found, it takes the main button with *The disc
-you opened last, now in ...* under it, in place of the moved-disc warning.
+you opened last, now in ...* under it, in place of the moved-disc warning. Not
+found, its own path is looked at every two seconds until something is open, so
+a disc on a drive connected later opens by itself.
 
 ### Scripted runs
 

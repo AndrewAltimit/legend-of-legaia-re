@@ -369,6 +369,7 @@ function setupTextureReplacer(wasm, discBytes) {
     pngInput.value = '';
     newCanvas.width = newCanvas.height = 0;
     addBtn.disabled = true;
+    exportBtn.disabled = true;   // until the original is decoded
     // A view-only family still shows and exports its texture; only the write
     // half is withheld, and it says why rather than silently doing nothing.
     pngInput.disabled = !t.replaceable;
@@ -503,8 +504,10 @@ function setupTextureReplacer(wasm, discBytes) {
     try {
       const mod = await wasm();
       const buf = await discBytes();
+      if (!sel || sel.row !== t) return;   // another texture was picked meanwhile
       if (!t.replaceable) {
         sel.origImg = mod.decode_texture(buf, t.tier, t.entry, t.section, t.offset);
+        exportBtn.disabled = false;
         drawRgba(origCanvas, sel.origImg);
         const fam = tierOf(t.tier);
         setVerdict('View and export only. ' + (fam ? fam.about : ''), 'warn');
@@ -516,6 +519,7 @@ function setupTextureReplacer(wasm, discBytes) {
         buf, t.tier, t.entry, t.section, t.offset, png, quantizeChk.checked,
         isTimTier(t.tier) ? sel.view : undefined);
       sel.origImg = r.original;
+      exportBtn.disabled = false;
       drawRgba(origCanvas, r.original);
       if (!sel.pngBytes) {
         setVerdict('Download the original, edit it (keep the size!), then choose your PNG above.');

@@ -130,7 +130,21 @@ baseline reports differences that are not faults.
 
 - **Frame step.** The first field frame runs on the battle's last step. The step byte `0x1F800393`
   has one writer, the pacer `FUN_80016B6C`, and the field init `FUN_801D6704` stores only the floor
-  (`0x801D6990`).
+  (`0x801D6990`). A `--retail-steps` film also paces the field frames after it on the recording's
+  steps (`RetailStepTrack::field_vsync`), so the entry fade climbs as retail's does where its first
+  frames run long: `stone` runs `4, 3, 4` before it settles at `3`.
+- **Parked field.** The ambient parts stand on the words that the battle parked in VRAM: program,
+  angles, sheet cells and pose blocks
+  ([field ambient effects](../../subsystems/field-ambient-fx.md#rogues-tower-one-texture-two-looks)).
+  The visible-tile window is the battle state's own scratchpad word
+  (`LEGAIA_DIAG_RETURN_VIEW_WINDOW`), since the replay enters by the scene's door and passes none of
+  the region records that set it.
+- **Walk-region box.** `LEGAIA_DIAG_RETURN_REGION_BOX` holds the box `0x1F800384..87` the field
+  had latched, for the same reason.
+- **Title row.** After a party wipe the title opens on the row counter `0x8007B820` the session was
+  started from, which nothing resets (`LEGAIA_DIAG_RETURN_TITLE_ROW`).
+- **Party stats.** `LEGAIA_SEAT_PARTY_STATS` seats the stats of a member whose base ATK or INT an
+  earlier spell or item of the fight changed.
 - **Random stream.** The return tops up an encounter step counter below 487 with two draws
   ([the counter](../../subsystems/script-vm-menuctrl.md#encounter-step-counter-reroll-fun_801ddf48)).
   The harvested states hold `1`, which the script that forced their fights wrote, so the film seats

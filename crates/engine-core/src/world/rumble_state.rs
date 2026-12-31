@@ -36,6 +36,12 @@ pub struct WorldRumble {
 }
 
 impl WorldRumble {
+    /// Cycles the pool's next walk spends on these words' ramps
+    /// ([`RampScheduler::walk_cycles`]).
+    pub(super) fn ramp_walk_cycles(&self, speed: u8) -> u32 {
+        self.ramps.walk_cycles(speed)
+    }
+
     /// Op `0x4C` nibble-4 sub `6` (`pulse`) / `7` (`level`): write the word
     /// when `ticks == 0`, else ramp it from its live value over `ticks`
     /// frames. `sub` outside `6..=7` is ignored.
@@ -175,6 +181,8 @@ impl World {
     pub fn tick_rumble(&mut self) {
         let speed = self.ramp_pool_step();
         self.rumble.step(speed);
+        // The live audio level's job runs in the same pool.
+        self.audio.live_level.step(speed);
     }
 
     /// The controller output this tick produced, for the host's gamepad.

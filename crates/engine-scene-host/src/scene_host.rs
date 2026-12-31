@@ -275,6 +275,9 @@ pub struct SceneHost {
     /// VRAM: the title's image, staged by [`SceneHost::leave_title_vram`] and
     /// spent by the entry, whether or not it succeeds.
     pub(crate) entry_vram: Option<psx_tim::Vram>,
+    /// The image a harness staged by [`SceneHost::enter_over_vram`], before
+    /// [`Self::entry_vram`] and spent with it.
+    pub(crate) left_vram: Option<psx_tim::Vram>,
     /// The loaded scene's **model bank** - the window of the global
     /// registered-TMD pool (`DAT_8007C018`) this scene's loader fills, in
     /// registration order ([`legaia_engine_scene::model_bank::SceneModelBank`]).

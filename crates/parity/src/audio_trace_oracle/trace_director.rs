@@ -133,6 +133,19 @@ impl TraceBgmDirector {
         self.spu.render_into(sink);
     }
 
+    /// [`Self::advance_frame`] with nothing mixed: the envelopes and the
+    /// samples' ends move `samples` on and the decoders stand
+    /// ([`legaia_engine_audio::Spu::advance_silent`]). A director moved this way
+    /// is only ever moved this way.
+    pub fn advance_frame_silent(&mut self, us_per_frame: f64, samples: u32) {
+        if !self.paused
+            && let Some(seq) = self.sequencer.as_mut()
+        {
+            seq.tick_us(&mut self.spu, us_per_frame);
+        }
+        self.spu.advance_silent(samples);
+    }
+
     /// `true` if the director currently has a sequencer attached and is not
     /// paused.
     pub fn is_playing(&self) -> bool {

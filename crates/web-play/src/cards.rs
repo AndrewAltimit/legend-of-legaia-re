@@ -146,6 +146,18 @@ impl LegaiaRuntime {
         Ok(())
     }
 
+    /// Have the inserted cards use the loaded disc's save-file names: a
+    /// European disc files its saves under its own product code. Runs when a
+    /// card is inserted and when a disc is read, whichever comes second.
+    pub(crate) fn name_cards_for_disc(&mut self) {
+        let Some(version) = self.disc_version else {
+            return;
+        };
+        for card in self.cards.iter_mut().flatten() {
+            card.name_for(&version.serial());
+        }
+    }
+
     /// JsValue-free core of [`Self::insert_card`] (JsValue panics off-wasm,
     /// so the testable body lives here - same split as
     /// [`crate::session_save`]).
@@ -166,6 +178,7 @@ impl LegaiaRuntime {
         emu::detect(&bytes).map_err(|e| format!("insert_card: {e}"))?;
         self.cards[slot] =
             Some(MountedCard::from_bytes(bytes, label).map_err(|e| format!("insert_card: {e}"))?);
+        self.name_cards_for_disc();
         self.note_card_replaced(slot as u8);
         Ok(self.card_slot_json(slot))
     }

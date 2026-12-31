@@ -212,7 +212,7 @@ pub fn run_on_platform() -> Result<()> {
 fn run_command(cmd: Cmd) -> Result<()> {
     match cmd {
         Cmd::Launch { .. } => unreachable!("expanded into play-window above"),
-        Cmd::PrepareGraphics { needs } => launcher_window::prepare::run(&needs),
+        Cmd::PrepareGraphics { needs } => launcher_window::prepare::run(needs.as_deref()),
         #[cfg(feature = "oracles")]
         Cmd::RetailCompare(args) => legaia_parity::retail_compare_cli::run(args),
         #[cfg(feature = "oracles")]
@@ -577,6 +577,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
             save_anywhere,
             action_movement,
             no_occlusion_fade,
+            no_script_walk,
             pal_50hz,
             no_ssao,
             spatial_aa,
@@ -766,6 +767,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
                         instant_controls: !no_instant_controls,
                     },
                     occlusion_fade: !no_occlusion_fade,
+                    script_walk: !no_script_walk,
                     pal_clock: pal_50hz,
                     ssao: !no_ssao,
                     post_fx: window::PostFxLaunch {

@@ -100,8 +100,10 @@ fn the_victory_load_hold_follows_the_drive() {
 /// On PCSX-Redux's drive the hold's first wait is the voice clip's read, so
 /// it follows the clip bank's sector count: the pick's pass, then the clip's
 /// read (`13 + sectors * 2 / 5` vsyncs), then the second read's `33`, each
-/// ending on a pass. Without the `monster.snd` table, or on a seeking drive,
-/// the hold keeps its one measured span.
+/// ending on a pass. On a seeking drive both waits take the drive's law, the
+/// clips standing where the disc keeps the heroes' (`2_648` sectors in and
+/// up, a long seek from the reward bank). Without the `monster.snd` table the
+/// hold keeps its one measured span.
 #[test]
 fn the_victory_load_hold_follows_the_voice_clip_size() {
     use legaia_engine_battle_loop::frame_clock::CdTiming;
@@ -123,7 +125,7 @@ fn the_victory_load_hold_follows_the_voice_clip_size() {
         world.tables.victory_voice_table = Some([[3; 8]; 4]);
         // Bank 2 spans `n` sectors: `[reserved][count][start_sector[4]]`.
         world.tables.monster_snd_index = sectors.map(|n: u16| {
-            [0u32, 3, 0, 9, 18, 18 + u32::from(n)]
+            [0u32, 3, 0, 9, 2_700, 2_700 + u32::from(n)]
                 .iter()
                 .flat_map(|w| w.to_le_bytes())
                 .collect::<std::sync::Arc<[u8]>>()
@@ -148,10 +150,12 @@ fn the_victory_load_hold_follows_the_voice_clip_size() {
     assert_eq!(held(Some(12), CdTiming::PcsxRedux), flat);
     assert_eq!(held(Some(13), CdTiming::PcsxRedux), flat + 1);
     assert_eq!(held(Some(21), CdTiming::PcsxRedux), flat + 4);
-    assert_eq!(
-        held(Some(21), CdTiming::Mednafen),
-        held(None, CdTiming::Mednafen)
-    );
+    // `25`, `28` and `31` vsyncs of clip and `42` of reward bank, against the
+    // flat `73`.
+    let flat = held(None, CdTiming::Mednafen);
+    assert_eq!(held(Some(6), CdTiming::Mednafen), flat - 6);
+    assert_eq!(held(Some(12), CdTiming::Mednafen), flat - 3);
+    assert_eq!(held(Some(21), CdTiming::Mednafen), flat);
 }
 
 #[test]

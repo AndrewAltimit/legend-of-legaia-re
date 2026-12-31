@@ -9,9 +9,11 @@
 # has not moved since the last run that passed.
 #
 # Requires the `LEGAIA_DISC_BIN` repository variable (Settings > Variables >
-# Actions): the disc image path on the runner. `LEGAIA_MAX_OTHER_SKIPS`, when
-# set, bounds how many tests may skip on an input other than the disc; read the
-# first run's job summary for the figure before setting it.
+# Actions): the disc image path on the runner. At most 300 tests may skip on an
+# input other than the disc; the `LEGAIA_MAX_OTHER_SKIPS` variable overrides it.
+# About 240 do, for the save library, the captures, the function dumps, the
+# overlay images, a display and the other discs, none of which a checkout has.
+# Without the extracted disc it would be over a thousand more.
 
 name: Disc Nightly
 
@@ -35,7 +37,7 @@ jobs:
     timeout-minutes: 120
     env:
       LEGAIA_DISC_BIN: ${{ vars.LEGAIA_DISC_BIN }}
-      LEGAIA_MAX_OTHER_SKIPS: ${{ vars.LEGAIA_MAX_OTHER_SKIPS }}
+      LEGAIA_MAX_OTHER_SKIPS: ${{ vars.LEGAIA_MAX_OTHER_SKIPS || '300' }}
       # The last commit this job passed on, kept outside the target cache, which select-ci-target-dir.sh prunes.
       LAST_PASS_FILE: /home/mikunpc/.cache/legaia-disc-nightly-last-pass
     steps:
@@ -63,6 +65,12 @@ jobs:
       - name: Select per-toolchain target dir
         if: steps.fresh.outputs.run == 'true'
         run: scripts/ci/select-ci-target-dir.sh
+
+      # The tests that read `extracted/` skip without it. The tree lives in the
+      # runner's cache, never in the checkout, and nothing here uploads it.
+      - name: Extract the disc
+        if: steps.fresh.outputs.run == 'true'
+        run: scripts/ci/extract-for-tests.sh /home/mikunpc/.cache/legaia-ci-extracted
 
       - name: Run disc-gated test suite
         if: steps.fresh.outputs.run == 'true'

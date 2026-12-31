@@ -59,6 +59,10 @@ pub struct CutsceneState {
     /// Whether this tick's pass still owes the scripted-scene programs their
     /// step ([`crate::world::World::step_owed_program_pass`]).
     pub(crate) program_pass_owed: bool,
+    /// The live scripted-scene program is one the MAN loader resumed, so its
+    /// node stands ahead of the ambient emitter's
+    /// ([`crate::world::World::man_load_resume_programs`]).
+    pub(crate) program_ahead_of_emitter: bool,
     /// Active opening-cutscene narration presenter, or `None` when no cutscene
     /// narration is playing. Installed by [`crate::world::World::open_cutscene_narration`]
     /// (the `opdeene` opening prologue) with the inline subtitle pages decoded
@@ -207,6 +211,7 @@ impl CutsceneState {
             element_pass_owed: false,
             timer_pass_owed: false,
             program_pass_owed: false,
+            program_ahead_of_emitter: false,
             pending_fmv_trigger: None,
             active_fmv: None,
             return_mode: None,

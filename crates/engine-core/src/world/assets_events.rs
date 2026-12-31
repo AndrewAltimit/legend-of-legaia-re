@@ -325,13 +325,32 @@ impl World {
         Some(self.ramp_pool_step()).filter(|&s| s != 0)
     }
 
+    /// The live audio level `_DAT_8007B910`, one cell for the field and the
+    /// fight ([`crate::world::audio_state::LiveAudioLevel`]).
+    pub fn live_audio_level(&self) -> i32 {
+        self.audio
+            .live_level
+            .get(self.audio.levels.configured_level)
+    }
+
+    /// Field op `4C 4D`: `share` of the configured level in `1/0x1000`,
+    /// outright or ramped over `ticks`, in the world's cell and on the way to
+    /// the audio director's.
+    pub fn store_script_audio_level(&mut self, share: i32, ticks: u16) {
+        let configured = self.audio.levels.configured_level;
+        self.audio.live_level.script(share, ticks, configured);
+        self.audio
+            .field_levels
+            .push(FieldAudioLevel::Script { share, ticks });
+    }
+
     /// One pass's store into the live audio level
     /// ([`BattleEvent::RampAudioLevel`](legaia_engine_battle::battle_events::BattleEvent::RampAudioLevel)).
     pub(crate) fn ramp_audio_level(&mut self, pct: u8, by: u8, up: bool) {
         let rest = self.audio.levels.configured_level;
-        let live = self.battle.audio_level_live.unwrap_or(rest);
+        let live = self.live_audio_level();
         let bound = rest * i32::from(pct.min(100)) / 100;
-        self.battle.audio_level_live = Some(if up {
+        self.audio.live_level.store(if up {
             (live + i32::from(by)).min(bound)
         } else {
             (live - i32::from(by)).max(bound)

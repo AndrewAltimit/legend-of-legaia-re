@@ -6,6 +6,9 @@
 #   scripts/ci/field-sound-films.py --set scripts/ci/film-sets/cutscene-sound.txt \
 #       --cache captures/film-retail/cutscene --baseline scripts/ci/cutscene-sound-baseline.json --check
 #
+# A line's `--retail` names another recording of the film under captures/film-retail: town01_p2_20 is
+# read on the one that carries every column.
+#
 # See docs/tooling/walk-film.md, "The field sound ratchet".
 bubu1_p2_1 bubu1_field_door_hop 1125 99990-99991:L2 --page 16 --poke 30:9024:1984
 bubu2_p2_2 bubu2_field_door_hop 8000 99990-99991:L2 --page 16 --poke 30:8896:3520
@@ -54,7 +57,7 @@ taiku_p2_13 taiku_field_card_walk 1122 99990-99991:L2 --page 16 --poke 30:1088:1
 taiku_p2_18 taiku_field_card_walk 2667 99990-99991:L2 --page 16 --poke 30:1344:1344
 taiku_p2_24 taiku_field_card_walk 4848 99990-99991:L2 --page 16 --poke 30:6976:2368
 teien_p2_1 teien_field_run 1875 99990-99991:L2 --page 16 --poke 30:5568:5952
-town01_p2_20 town01_field_card_boot 2641 99990-99991:L2 --page 16 --poke 30:11840:8000
+town01_p2_20 town01_field_card_boot 2641 99990-99991:L2 --page 16 --poke 30:11840:8000 --retail cutscene-emitter-repeat/town01_p2_20_1
 town01_p2_4 first_town_interactive 3002 99990-99991:L2 --page 16 --poke 30:2880:3392
 town0b_p2_19 town0b_field_door_hop 3470 99990-99991:L2 --page 16 --poke 30:3648:12608
 town0b_p2_28 town0b_field_door_hop 1405 99990-99991:L2 --page 16 --poke 30:4160:10560

@@ -1039,32 +1039,59 @@ const PLAN_MEMO_CELLS: usize = 4_000_000;
 /// Lattice cells a side the wall table holds: the whole `0x4000`-unit grid.
 const WALL_TABLE_SIDE: usize = 512;
 
-/// [`World::field_dir_blocked`] per lattice cell and direction, for one wall
-/// grid: a search asks it twelve probes a cell, and its answer is a function of
-/// the grid alone. A byte holds four answers and which of them are known.
+/// Wall grids the tables are kept for. A scene's scripts flip a gate's walls
+/// open and shut, and a search per tick on either side of it would otherwise
+/// start its table over each time.
+const WALL_TABLES: usize = 4;
+
+/// What one wall grid answers a search, per lattice cell and direction: whether
+/// [`World::field_dir_blocked`] stops the step ([`WallTable::blocked`]) and
+/// where along it ([`WallTable::rest`]). A search asks both of every cell it
+/// expands, up to sixteen footprints a step, and each answer is a function of
+/// the grid alone.
 #[derive(Default)]
 struct WallTable {
     grid: u64,
+    /// Four answers and, in the high nibble, which of them are known.
     cells: Vec<u8>,
+    /// The step of [`step_rest`]'s walk that stops, [`REST_NONE`] for a step
+    /// that reaches the next centre, `0` until asked.
+    rests: Vec<[u8; 4]>,
 }
 
+/// [`WallTable::rests`]' value for a step nothing stops.
+const REST_NONE: u8 = u8::MAX;
+
 impl WallTable {
-    fn for_grid(mut self, grid: u64) -> Self {
-        if self.grid != grid || self.cells.is_empty() {
-            self.grid = grid;
-            self.cells.clear();
-            self.cells.resize(WALL_TABLE_SIDE * WALL_TABLE_SIDE, 0);
+    /// The table for `grid` out of `held`, newest first, or a fresh one.
+    fn take(held: &mut Vec<Self>, grid: u64) -> Self {
+        if let Some(i) = held.iter().position(|t| t.grid == grid) {
+            return held.remove(i);
         }
-        self
+        let mut t = if held.len() < WALL_TABLES {
+            Self::default()
+        } else {
+            held.pop().unwrap_or_default()
+        };
+        t.grid = grid;
+        t.cells.clear();
+        t.cells.resize(WALL_TABLE_SIDE * WALL_TABLE_SIDE, 0);
+        t.rests.clear();
+        t.rests.resize(WALL_TABLE_SIDE * WALL_TABLE_SIDE, [0; 4]);
+        t
+    }
+
+    fn index(cell: Cell) -> Option<usize> {
+        let (x, z) = (cell.0 as usize, cell.1 as usize);
+        (x < WALL_TABLE_SIDE && z < WALL_TABLE_SIDE).then_some(z * WALL_TABLE_SIDE + x)
     }
 
     fn blocked(&mut self, w: &legaia_engine_core::world::World, cell: Cell, dir: usize) -> bool {
         let (cx, cz) = cell_center(cell);
-        let (x, z) = (cell.0 as usize, cell.1 as usize);
-        if x >= WALL_TABLE_SIDE || z >= WALL_TABLE_SIDE {
+        let Some(i) = Self::index(cell) else {
             return w.field_dir_blocked(cx, cz, dir);
-        }
-        let byte = &mut self.cells[z * WALL_TABLE_SIDE + x];
+        };
+        let byte = &mut self.cells[i];
         let bit = 1u8 << dir;
         if *byte & (bit << 4) == 0 {
             *byte |= bit << 4;
@@ -1074,22 +1101,46 @@ impl WallTable {
         }
         *byte & bit != 0
     }
+
+    /// [`step_rest`]'s point for a step out of `cell`.
+    fn rest(
+        &mut self,
+        w: &legaia_engine_core::world::World,
+        cell: Cell,
+        dir: usize,
+    ) -> Option<(i16, i16)> {
+        let Some(i) = Self::index(cell) else {
+            return step_rest(w, cell, dir).map(|k| rest_point(cell, dir, k));
+        };
+        let held = &mut self.rests[i][dir];
+        if *held == 0 {
+            *held = step_rest(w, cell, dir).map_or(REST_NONE, |k| k as u8 + 1);
+        }
+        (*held != REST_NONE).then(|| rest_point(cell, dir, i16::from(*held) - 1))
+    }
 }
 
 /// Where the walk's three-probe footprint stops a step from `cell`'s centre
 /// toward the next cell in `dir`: `None` when the step reaches the next
-/// centre, else the last point the footprint lets the player stand on. The
+/// centre, else the count of [`FIELD_STEP`]s to the last point the footprint
+/// lets the player stand on ([`rest_point`]). The
 /// locomotion tests the footprint at every 2-unit step from where the player
 /// stands, and the lattice tests it at the centre alone, so a step the
 /// lattice takes can leave the player up to a cell short. `deroa`'s walk
 /// back past the transporter hub planned down the line `x = 7552`, tile 59,
 /// and the player, stopped at 7546 in tile 58, stepped onto the hub's band.
-fn step_rest(w: &legaia_engine_core::world::World, cell: Cell, dir: usize) -> Option<(i16, i16)> {
+fn step_rest(w: &legaia_engine_core::world::World, cell: Cell, dir: usize) -> Option<i16> {
+    (0..SUBCELL / FIELD_STEP).find(|&k| {
+        let (x, z) = rest_point(cell, dir, k);
+        w.field_dir_blocked(x, z, dir)
+    })
+}
+
+/// The point `k` locomotion steps from `cell`'s centre toward `dir`.
+fn rest_point(cell: Cell, dir: usize, k: i16) -> (i16, i16) {
     let (cx, cz) = cell_center(cell);
     let ((dx, dz), _) = STEPS[dir];
-    (0..SUBCELL / FIELD_STEP)
-        .map(|k| (cx + dx * k * FIELD_STEP, cz + dz * k * FIELD_STEP))
-        .find(|&(x, z)| w.field_dir_blocked(x, z, dir))
+    (cx + dx * k * FIELD_STEP, cz + dz * k * FIELD_STEP)
 }
 
 /// The locomotion's step, in world units.
@@ -1109,7 +1160,7 @@ pub(super) fn forget_unreached() {
 
 thread_local! {
     static PLAN_MEMO: std::cell::RefCell<PlanMemo> = std::cell::RefCell::new(PlanMemo::default());
-    static WALL_TABLE: std::cell::Cell<Option<WallTable>> = const { std::cell::Cell::new(None) };
+    static WALL_TABLE: std::cell::RefCell<Vec<WallTable>> = const { std::cell::RefCell::new(Vec::new()) };
     /// [`overworld_portal_sites`] per scene: a function of the scene's script
     /// and triggers, asked afresh at every walk.
     static PORTAL_SITES: std::cell::RefCell<
@@ -1339,10 +1390,7 @@ pub(super) fn plan_search(
     let start_f = s.h(from);
     s.nodes.open.push(start_f, 0, from);
     let mut best = from;
-    let mut walls = WALL_TABLE
-        .with(std::cell::Cell::take)
-        .unwrap_or_default()
-        .for_grid(grid_key);
+    let mut walls = WALL_TABLE.with(|t| WallTable::take(&mut t.borrow_mut(), grid_key));
     // Reused per expanded cell: the platforms and door leaves this cell may
     // pass, and the doors its step probes can touch.
     let mut skip: Vec<(i16, i16)> = Vec::new();
@@ -1538,7 +1586,7 @@ pub(super) fn plan_search(
             // lattice puts it on, since the bands it steps over are then
             // not the ones the search avoided ([`step_rest`]).
             let rest = if next != gc && edge_probes() {
-                step_rest(w, cur, dir)
+                walls.rest(w, cur, dir)
             } else {
                 None
             };
@@ -1549,7 +1597,7 @@ pub(super) fn plan_search(
             s.step(None, cur, next, gcur + cost);
         }
     }
-    WALL_TABLE.with(|t| t.set(Some(walls)));
+    WALL_TABLE.with(|t| t.borrow_mut().insert(0, walls));
     let cells = s.nodes.len();
     PLAN_STATS.with(|p| {
         let (n, total) = p.get();

@@ -484,6 +484,11 @@ pub struct RetailBattle {
     /// which a seat's own word `+0x152` shows a battle-local write
     /// ([`Self::party_seat_mp_max_off_record`]).
     pub record_mp_max: Vec<u16>,
+    /// The party seats whose base ATK or INT (`+0x15A` / `+0x16A`) is not
+    /// their record's (`+0x112` / `+0x11A`, which the battle loader copies
+    /// with no fold): a Seru spell's side effect lowered them, or an elixir
+    /// raised them. The seat and its ten stat halfwords `+0x158..+0x16A`.
+    pub changed_stats: Vec<(u8, [u16; 10])>,
     /// Each party seat's committed action category `+0x1DE` (`4` = Spirit).
     /// For the seats a menu capture's member follows, this round's commit.
     pub party_categories: Vec<u8>,
@@ -871,6 +876,8 @@ pub struct RetailBattle {
     /// (`(base * 7) / 5 + 8`), and the extension decides both the arts
     /// entry's AP pool and which saved command band it preseeds.
     pub acting_gauge: Option<(u16, u16)>,
+    /// The acting seat's SPD, working `+0x164` over base `+0x166`.
+    pub acting_spd: Option<(u16, u16)>,
     /// The battle-end sequence's position, when the capture is past the end
     /// signal ([`SpanGate`]).
     pub span_gate: SpanGate,

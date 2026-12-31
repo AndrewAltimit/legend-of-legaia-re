@@ -378,7 +378,14 @@ impl World {
     /// emitter's draws first on every pass of the opener. Stepped ahead of
     /// it, the opener's stars and the fog's sheets took each other's words.
     ///
-    // REF: FUN_801D5A24, FUN_801D4A60, FUN_8002519C
+    /// A closer the MAN loader resumes is the other way round. The field init
+    /// `FUN_801D6704` calls the loader (`0x801D6DA8`) before it links the
+    /// emitter, so list `0` of a Door of Light's `map03` arrival reads
+    /// `FUN_801DA51C`, `FUN_80025000`, `FUN_801D4A60`, `FUN_801D6058`, and
+    /// the first nine draws of a pass go to the three sparkles it stages
+    /// ([`Self::step_owed_element_pass`] steps it first).
+    ///
+    // REF: FUN_801D5A24, FUN_801D4A60, FUN_8002519C, FUN_801D6704, FUN_8003AEB0
     pub(crate) fn step_owed_program_pass(&mut self) {
         if std::mem::take(&mut self.cutscene.program_pass_owed) {
             self.tick_scene_programs(self.clock.frame_step.max(1));
@@ -804,6 +811,7 @@ impl World {
         // The MAN loader resets the live audio level `_DAT_8007B910` to the
         // configured one, so a field script's duck (`4C 4D`) ends at the door.
         self.audio.field_levels = vec![crate::world::FieldAudioLevel::Rest];
+        self.audio.live_level.rest();
         let present = self
             .find_actor_by_handler(ActorHandler::SubmodeDriver)
             .is_some();
@@ -912,6 +920,7 @@ impl World {
             }
             spawned.push(program);
         }
+        self.cutscene.program_ahead_of_emitter = !spawned.is_empty();
         spawned
     }
 
@@ -927,6 +936,7 @@ impl World {
         self.actors[slot].state_50 = a.program;
         self.actors[slot].state_54 = a.state;
         self.actors[slot].scene_program = Some(a);
+        self.cutscene.program_ahead_of_emitter = false;
         Some(slot)
     }
 

@@ -352,6 +352,10 @@ copies of the engine's first part of that record, each with its own program.
 `map02_field_door_hop`'s spawner `0x148` has eighteen `0x1D6` children against the engine's eight,
 and each child's random-operand op (`0x801D371C`) draws on its own pass, so the film's `rand()`
 agrees to its end. If the engine has more, the extra ones are removed from the end of the list.
+A record that the state has no live part of is removed completely. Every part takes a node of the
+actor pool, and the spawn guards count nodes: `kor_field_route_walk` has fourteen parts against the
+engine's twenty-two, and with the extra eight the guard refused two of the Door of Light's sparkles
+(`door_light`, vsyncs `479` to `551`).
 `garmel_zeto_appears_rising` has twenty-nine parts of the spark record `0x728` against the engine's
 thirty-six. Without the extra parts, the film calculates a cost of `318` against retail's `312`
 (`332` with them).
@@ -1180,7 +1184,8 @@ scripts/ci/field-sound-films.py --set scripts/ci/film-sets/cutscene-sound.txt \
 ```
 
 It finds a cutscene whose script has retail's timing but plays the wrong track, which the cutscene
-ratchet does not notice.
+ratchet does not notice. A line of a set may name another recording of its film with `--retail`, a
+folder under `captures/film-retail`: `town01_p2_20` is read on a later one that has the `av` column.
 
 A film's row has the groups below (`level` only where an emitter sounds on a recording with the `av`
 column). Each group has the number of edges that retail made, how many the engine paired (`paired`,
@@ -1225,6 +1230,7 @@ the port's frame of the same pass, at the native 320x240 in PSX mode.
 ```bash
 scripts/ci/motion-films.py --iso <scratch disc> --record    # film retail's side of the films with no recording
 scripts/ci/motion-films.py --only town_menu --worst 3       # one film, its three worst passes as pictures
+scripts/ci/motion-films.py --check --jobs 3                 # three films at once, the same scores
 scripts/ci/motion-films.py --propose /tmp/motion.json       # score the set, write a candidate baseline
 scripts/ci/motion-films.py --check                          # score the set against the baseline
 scripts/ci/motion-films.py --selftest
@@ -1555,9 +1561,21 @@ the talk never ends. The engine skips the op and finishes the talk.
 
 The recorder arms a Lua breakpoint, so the talks run on PCSX-Redux's interpreter with the debugger
 hook, while the cutscene and walk films run on the recompiler ([emulator
-core](#emulator-core-of-the-state-and-of-the-film)). The port's frame cost is fitted to the
-recompiler films. If the frames of a scene cost almost as much as one of the limits, a talk there
-can have another step than in retail even when every term of the cost is right:
+core](#emulator-core-of-the-state-and-of-the-film)). The two cores charge the same frame
+differently, so `npc-talks.py` reads the core from the recording's `pcsx.log`
+(`lane_guards.frame_price_env`) and sets two variables for the engine:
+
+- `LEGAIA_FIELD_COST_RECOMPILER_CORE` is `0` for the interpreter and `1` for the recompiler.
+- `LEGAIA_RC_NO_COST_ANCHOR=1` drops the offset from the state's ring, because the core that saved
+  the state filled that ring.
+
+A folder whose log names no core is refused. Nine talks were recorded with `run_probe.sh --fast` and
+copied into a folder that holds an interpreter's log. `ON_RECOMPILER` in the script lists them. The
+same talk recorded again on the interpreter (`tunnelc_field_route_walk:10`) costs `3..10` hblanks
+more in every frame, which is the difference between the two clocks.
+
+If the frames of a scene cost almost as much as one of the limits, a talk there can have another
+step than in retail even when every term of the cost is right:
 
 | Talk | Retail's ring | Retail's code on the interpreter's clock | Port |
 |---|---|---|---|
@@ -1584,11 +1602,10 @@ Grade `capture`.
 
 Two more differences come from the state. `koin1_field_route_walk`'s ring has about `503`, but its
 frames cost `455..468` once the film runs. Retail replaces the ring in sixteen frames and has step
-`2` from vsync `56`, while the port with the anchor keeps the old level. Without the anchor `:23`,
-`:24` and `:25` agree. Over the whole set the anchor still helps more talks than it hurts, so it
-stays. `conc3_mist_night_free_displayed` has step `3` for sixteen frames in retail because its first
-frame after the load measures `513`. The port calculates `500` for it, and is within `2` on the next
-two frames.
+`2` from vsync `56`; an offset taken from the ring keeps the old level.
+`conc3_mist_night_free_displayed` has step `3` for sixteen frames in retail because its first frame
+after the load measures `513`. The port calculates `500` for it, and is within `2` on the next two
+frames.
 
 Recordings from before the recorder waited for the pad controller's entry can have a smaller region
 than their poke names, because the ground pass wrote the old corner back. `vozz_field_card_boot:11`

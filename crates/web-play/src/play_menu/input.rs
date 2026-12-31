@@ -237,6 +237,7 @@ impl LegaiaRuntime {
                     .as_ref()
                     .map(|m| m.save_flow.clone())
                     .unwrap_or_default();
+                self.last_save_number = flow.save_number();
                 let sub = self.play_menu.as_mut().and_then(|m| m.sub.take());
                 if let Some(PlaySub::Session(session)) = sub {
                     // Fold the result into the live world through the one
@@ -372,6 +373,7 @@ impl LegaiaRuntime {
                 && let Some(m) = self.play_menu.as_mut()
             {
                 m.sub = Some(sub);
+                m.save_flow.seat_save_number(self.last_save_number);
                 m.save_flow.reset();
             }
         }

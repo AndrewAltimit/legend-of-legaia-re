@@ -301,6 +301,7 @@ pub fn compare(
         .map_or(u64::MAX, |r| r.t);
     let retail = Side {
         dir: retail.dir.clone(),
+        read: retail.read.clone(),
         rows: retail
             .rows
             .iter()
@@ -633,6 +634,7 @@ mod tests {
         }
         Side {
             dir: PathBuf::new(),
+            read: Default::default(),
             rows,
         }
     }

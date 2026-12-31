@@ -65,6 +65,30 @@ fn save_full_round_trips_globals() {
     assert_eq!(world2.party.party_count, 2);
 }
 
+/// A save written at a slot machine holds the machine's coins, not those the
+/// player walked in with.
+#[test]
+fn a_save_at_the_slots_holds_the_machines_coins() {
+    use legaia_minigame_formats::slot_payout::{SLOT_SYMBOL_COUNT, SlotPayoutTable};
+    let mut world = World::new();
+    world.load_party(legaia_save::Party::zeroed(1));
+    world.minigames.casino_coins = 7;
+    let payouts = [2u8; SLOT_SYMBOL_COUNT];
+    world.enter_slot_machine(legaia_engine_minigames::slot_machine::SlotMachine::new(
+        SlotPayoutTable { payouts },
+        1,
+        50,
+    ));
+    let bytes = world.save_full().write();
+    let mut loaded = World::new();
+    loaded.load_full(legaia_save::SaveFile::parse(&bytes).unwrap());
+    assert_eq!(loaded.minigames.casino_coins, 50);
+    assert_eq!(
+        world.minigames.casino_coins, 7,
+        "the machine still pays out"
+    );
+}
+
 /// Casino coins, the Point Card bank and the fishing point record survive a
 /// save / load - through the LGSF `LGX7` block and through a retail SC block,
 /// where retail keeps all eleven words in its live-state window.

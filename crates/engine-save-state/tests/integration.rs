@@ -15,4 +15,5 @@ mod party_composition;
 mod save_block_checksum;
 mod save_state;
 mod shiny;
+mod status_words;
 mod support;

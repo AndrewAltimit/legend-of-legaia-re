@@ -808,8 +808,11 @@ impl World {
         let carried = player_slot
             .and_then(|s| self.actors.get(s as usize))
             .is_some_and(|a| a.move_state.flags & crate::world::field_loop::PLAYER_Y_FROM_8E != 0);
+        // With the script walk off (retail) a scripted slide keeps the clip
+        // the player stood in; the pad path raises its own flag.
         if moved_player
             && !carried
+            && self.locomotion.script_walk
             && let Some(anim) = &mut self.locomotion.player_anim
         {
             anim.moved_this_frame = true;

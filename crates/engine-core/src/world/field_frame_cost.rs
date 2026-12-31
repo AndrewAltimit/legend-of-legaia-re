@@ -135,6 +135,9 @@ impl MeshCost {
 pub struct CostCell {
     pub col: u8,
     pub row: u8,
+    /// The rungs [`Self::pos`]'s height was resolved from, so it follows a
+    /// ladder a script moved.
+    pub floor: legaia_engine_scene::field_env::FloorAnchor,
     pub radius: u8,
     pub prims: u16,
     pub verts: u16,
@@ -244,7 +247,7 @@ pub struct FieldCostTable {
     /// library a move-VM part's record names (`record[+0] - 5`).
     pub part_meshes: Vec<MeshCost>,
     /// The same meshes as their leaves walk them.
-    pub part_geoms: Vec<super::field_deco_outcomes::DecoGeom>,
+    pub part_geoms: Vec<std::sync::Arc<super::field_deco_outcomes::DecoGeom>>,
     /// The decoration and placed draws' pack meshes as their leaves walk
     /// them, one per distinct mesh ([`CostCell::geom`], [`CostPlaced::geom`]).
     pub decoration_geoms: Vec<std::sync::Arc<super::field_deco_outcomes::DecoGeom>>,
@@ -649,6 +652,34 @@ impl FieldFrameFeatures {
         price.x10 as u64
     }
 
+    fn sweep_counts(&self) -> SweepCounts {
+        SweepCounts {
+            draws: self.decoration_draws,
+            draw_cycles: self.decoration_draw_cycles,
+            prims: self.decoration_prims,
+            verts: self.decoration_verts,
+            quads: self.decoration_quads,
+            lit: self.decoration_lit,
+            groups: self.decoration_groups,
+            group_extra: self.decoration_group_extra,
+            kinds: self.decoration_kinds,
+            drop_cycles: self.decoration_drop_cycles,
+        }
+    }
+
+    fn take_sweep_counts(&mut self, c: &SweepCounts) {
+        self.decoration_draws = c.draws;
+        self.decoration_draw_cycles = c.draw_cycles;
+        self.decoration_prims = c.prims;
+        self.decoration_verts = c.verts;
+        self.decoration_quads = c.quads;
+        self.decoration_lit = c.lit;
+        self.decoration_groups = c.groups;
+        self.decoration_group_extra = c.group_extra;
+        self.decoration_kinds = c.kinds;
+        self.decoration_drop_cycles = c.drop_cycles;
+    }
+
     fn add_morph(&mut self, [cycles, copied, verts]: [u32; 3]) {
         self.morph_call_cycles += cycles;
         self.morph_copied += copied;
@@ -1041,6 +1072,9 @@ pub struct FieldFrameFeatures {
     pub sprite_sheets_ticked: u32,
     /// The screen-mask widget is up.
     pub mask_widget: bool,
+    /// The property-ramp pool's walk over its live slots
+    /// (`World::field_ramp_walk_cycles`).
+    pub ramp_walk_cycles: u32,
     /// The ambient emitter's loop ran in the frame's tick pass.
     pub emitter_up: bool,
     pub sprite_sheets_pathed: u32,
@@ -1198,6 +1232,13 @@ pub struct FieldFrameFeatures {
     /// The box register's frame style is `1`: the pager draws the rows and
     /// skips the frame's emitter (`beq a1,v0` at `0x801D9960`).
     pub box_unframed: bool,
+    /// A closed box's collapse ramp on the frame its fold draws
+    /// (`_DAT_801F274C`, `0x1000` the last), `0` on any other: the skin
+    /// links fewer side tiles as it folds.
+    pub box_fold_ramp: u32,
+    /// The pager's call returns on the rest behind a closed box
+    /// ([`PagerRest::resting`](legaia_engine_dialog::dialog_window::PagerRest::resting)).
+    pub pager_resting: bool,
     /// The typing row's glyphs the typewriter has not shown yet: the row
     /// printer walks them without linking them.
     pub box_hidden_glyphs: u32,
@@ -1318,6 +1359,28 @@ pub const CLUT_CROSS_FADE_ARM_CYCLES: u32 = 10_664;
 ///
 /// REF: FUN_800243F0, FUN_8001FC00
 pub const BGM_KICK_PASS_CYCLES: u32 = 3_404 - 248;
+/// The BGM slot's stop `FUN_800266E0` over an open source, nearly all of it
+/// `SsSeqStop` (`FUN_80064370`, `3852`): `retail-exec frame-cost
+/// --recompiler-clock --calls` on `vozz`'s Genesis Tree touch, whose record
+/// stops the outgoing score by op `0x35` sub-op 2.
+///
+/// REF: FUN_800266E0, FUN_80064370
+pub const BGM_SLOT_STOP_CYCLES: u32 = 3_942;
+/// The volume set ahead of it on a slot still up: its fixed path and a voice
+/// record of the walk `FUN_80067E9C`.
+///
+/// REF: FUN_8002657C, FUN_80067E9C
+const BGM_SLOT_MUTE_CYCLES: u32 = 1_662;
+const BGM_SLOT_MUTE_VOICE_CYCLES: u32 = 554;
+/// What stage 2's close of the outgoing track adds to its frame's ring
+/// sample. The sample counts from the return of the close's `VSync(0)`
+/// (`0x8002654C`): behind it run `SsSeqStop` and `SsSeqClose`
+/// (`FUN_80064370`, `FUN_80061E94`), `21273` cycles to the routine's return,
+/// and the `10486` from the frame's entry to the poller drop out. Off the
+/// same scene's frame at vsync `1191`.
+///
+/// REF: FUN_800243F0, FUN_80026520, FUN_80064370, FUN_80061E94
+pub const BGM_SLOT_CLOSE_CYCLES: u32 = 21_273 - 10_486;
 /// The same pass for the second slot, which prints its bank's name first
 /// (`FUN_800567A8` at `0x800249B8`): `15134` cycles on `uru` `P2[29]`'s
 /// request of `2055`.
@@ -1376,11 +1439,17 @@ impl World {
                 .audio
                 .poller_read
                 .is_some_and(|(n, age)| (12..12 + i32::from(n) * 2 / 5).contains(&age));
-        self.field_drive_seeks() && (self.audio.bgm_swap.reading() || side_band)
+        // A departure's chunk: the read's last stretch, behind the seek.
+        let chunk = self.scene_transition_hold.as_ref().is_some_and(|h| {
+            h.chunk_read()
+                .is_some_and(|(n, age)| age > 0 && h.stream_left() <= u32::from(n) * 2 / 5)
+        });
+        self.field_drive_seeks() && (self.audio.bgm_swap.reading() || side_band || chunk)
     }
 
-    /// The swap poller's payload read as the frame in flight met it, either
-    /// slot's: its sectors and the vsyncs since the frame that kicked it,
+    /// The drive's read as the frame in flight met it, the swap poller's
+    /// payload for either slot or a departure's scene chunk
+    /// ([`SceneTransitionHold::chunk_read`]): its sectors and the vsyncs since the frame that kicked it,
     /// which is this one when the pass ahead is stage `2`'s. `reprice` asks a
     /// vsync on. `None` with no read or on a drive that seeks.
     ///
@@ -1391,7 +1460,9 @@ impl World {
     /// the kick, a sector `0.83` vsyncs on, the others from `12.83` vsyncs
     /// every `0.4`, and the pause's answers at `54.05`.
     ///
-    /// REF: FUN_800243F0, FUN_8001FC00, FUN_8005DAB0
+    /// [`SceneTransitionHold::chunk_read`]: legaia_engine_field::scene_transition_actor::SceneTransitionHold::chunk_read
+    ///
+    /// REF: FUN_800243F0, FUN_8001FC00, FUN_8005DAB0, FUN_80021934
     fn field_poller_read(&self, reprice: bool) -> Option<(u16, i32)> {
         if self.field_drive_seeks() {
             return None;
@@ -1404,7 +1475,13 @@ impl World {
                 return Some((self.side_band_read_sectors(), 0));
             }
         }
-        let (sectors, age) = self.audio.poller_read?;
+        // A departure's chunk read owns the drive: its state `1` waits out
+        // any other.
+        let (sectors, age) = self
+            .scene_transition_hold
+            .as_ref()
+            .and_then(|h| h.chunk_read())
+            .or(self.audio.poller_read)?;
         let age = age - i32::from(reprice);
         (age <= i32::from(super::battle_prestage::prestage_read_vsyncs(sectors)))
             .then_some((sectors, age))
@@ -1422,6 +1499,10 @@ impl World {
         if bgm.in_flight() {
             if bgm.kicks_next() {
                 cycles += BGM_KICK_PASS_CYCLES;
+                if std::mem::take(&mut self.audio.bgm_slot_close_due) {
+                    cycles += BGM_SLOT_CLOSE_CYCLES;
+                    self.field_cost_vsync_wait = true;
+                }
             } else if bgm.settles_next() {
                 cycles += BGM_STAGE4_PASS_CYCLES;
             } else if bgm.installs_next() {
@@ -1444,7 +1525,9 @@ impl World {
     /// `son_arrival_from_doman`).
     pub fn install_field_cost_table(&mut self, table: Option<FieldCostTable>) {
         self.field_cost_live_models.get_mut().clear();
-        self.field_cost_scratch.get_mut().sweep = None;
+        let scratch = self.field_cost_scratch.get_mut();
+        scratch.sweep = None;
+        scratch.ground = None;
         self.field_cost_offset = 0;
         self.field_drawn_table_cost = None;
         self.field_table_built = 0;
@@ -1590,6 +1673,33 @@ impl World {
             .saturating_add(bgm_reattach_cycles(u32::from(self.score_voices)));
     }
 
+    /// The slot's open source was stopped on this frame's tick, by op `0x35`
+    /// sub-op `2` or a timed release's expiry ([`BGM_SLOT_STOP_CYCLES`]).
+    ///
+    /// The first stop since the slot was attached also takes its volume down
+    /// (`FUN_8002657C`, which returns at once on a slot already at `0`): that
+    /// walks the score's voice records, and the next vblank's calc writes
+    /// each of them to the SPU, as it does a keyed voice. `korb3` `P2[2]`'s
+    /// expiry on the frame of vsync `3879` runs `17238` cycles over `21`
+    /// records and the vblank behind it `28227` against `7167`.
+    ///
+    /// REF: FUN_800266E0, FUN_800267FC, FUN_8002657C, FUN_80065BAC
+    pub(in crate::world) fn note_field_bgm_stopped(&mut self) {
+        if !self.toggles.field_frame_cost || !self.toggles.field_cost_exact_paths {
+            return;
+        }
+        let mut cycles = BGM_SLOT_STOP_CYCLES;
+        let attach = self.audio.bgm_attach_count();
+        if self.audio.bgm_muted_attach.replace(attach) != Some(attach) {
+            let voices = u32::from(self.score_voices);
+            cycles += BGM_SLOT_MUTE_CYCLES + voices * BGM_SLOT_MUTE_VOICE_CYCLES;
+            if self.toggles.field_cost_score_flush_voices {
+                self.score_vsync_layers = self.score_vsync_layers.saturating_add(self.score_voices);
+            }
+        }
+        self.field_cost_event_cycles = self.field_cost_event_cycles.saturating_add(cycles);
+    }
+
     /// A part's op `0x25` seated a child on this frame's tick: the spawn and
     /// the child's first run happen inside the op
     /// ([`super::field_frame_units::part_child_spawn_cycles`]), so they go
@@ -1611,21 +1721,23 @@ impl World {
     /// A spawned record's slice reached the op at `code`: its dispatch goes
     /// into the price of the frame in flight.
     ///
-    /// The runner's loop and the dispatcher's own path cost about the same
-    /// whatever the op; the slice's `first` op is in the record actor's own
-    /// tick, priced as a script context's. An op
-    /// addressed to another actor (`0x80` up), the first one too, walks the
-    /// script-actor list from its head for the target's id (`FUN_8003C83C`,
-    /// `18` cycles an actor passed, [`Self::actors_ahead_of`]). `kor5`
-    /// `P2[5]`'s raise runs sixteen such ops on one frame, `16547` cycles
-    /// over the frame before it, `9952` of them in the walk, which carries
-    /// the frame past the `0x2D0` rung; `town01`'s attack record runs seven
-    /// at targets near the list's tail, `88` actors a walk.
+    /// The runner's loop is the same around every op and the dispatcher's
+    /// path goes by the opcode
+    /// ([`record_op_cycles`](super::field_frame_units::record_op_cycles));
+    /// the slice's `first` op is in the record actor's own tick, priced as a
+    /// script context's. An op addressed to another actor (`0x80` up), the
+    /// first one too, walks the script-actor list from its head for the
+    /// target's id (`FUN_8003C83C`, `18` cycles an actor passed,
+    /// [`Self::actors_ahead_of`]). `town01`'s attack record runs seven at
+    /// targets near the list's tail, `88` actors a walk. Op `0x23` samples
+    /// the floor under the actor it places (`0x801DEC60`), which on a stair
+    /// tile scans the elevation table: `uru` `P2[32]` places eight in one
+    /// frame, `1154..3651` cycles a sample.
     ///
     /// `channels` is the scene's channel set, which the runner holds out of
     /// the world while a slice runs.
     ///
-    // REF: FUN_801DE840, FUN_80039B7C, FUN_8003C83C
+    // REF: FUN_801DE840, FUN_80039B7C, FUN_8003C83C, FUN_80019278
     pub(in crate::world) fn note_record_op(
         &mut self,
         channels: &[legaia_engine_field::field_channels::FieldChannel],
@@ -1639,7 +1751,23 @@ impl World {
         let Some(&op) = code.first() else {
             return;
         };
-        let mut cycles = if first { 0 } else { u::RECORD_OP_CYCLES };
+        let mut cycles = if first {
+            0
+        } else {
+            u::RECORD_OP_LOOP_CYCLES + u::record_op_cycles(code)
+        };
+        if op == 0xA3
+            && let &[_, target, x, z, ..] = code
+            && let Some(c) = channels
+                .iter()
+                .find(|c| c.ctx.script_id == u16::from(target))
+            && c.ctx.flags & 0x2000_0000 == 0
+            && (c.ctx.flags & 0x0002_0200 != 0 || self.party.scene_save_allowed)
+        {
+            // `grid_to_world`'s seat, which the arm stores ahead of the call.
+            let seat = |b: u8| i16::from(b & 0x7F) * 128 + 64 + i16::from(b >> 7) * 64;
+            cycles += self.floor_sample_cycles(seat(x), seat(z), c.ctx.flags);
+        }
         if op & 0x80 != 0
             && let Some(&target) = code.get(1)
             && target < 0xF8
@@ -1807,6 +1935,67 @@ impl World {
         (labels.len() as u32, glyphs)
     }
 
+    /// Cycles the ramp pool's ticker `FUN_80036D80` spends on its live slots
+    /// this frame
+    /// ([`RampKind::walk_cycles`](legaia_engine_motion_vm::ambient_motion::RampKind::walk_cycles)).
+    /// Retail runs every script tween through the one pool `0x801C66A0`; the
+    /// port keeps each family's beside the state it moves. `taiku` `P2[13]`'s
+    /// `21` slots cost `2692` cycles, over an hblank.
+    ///
+    /// REF: FUN_80036D80, FUN_8003C5F0
+    fn field_ramp_walk_cycles(&self) -> u32 {
+        use legaia_engine_field::object_tint::ObjectRampSlot;
+        use legaia_engine_motion_vm::ambient_motion::RampKind;
+        let speed = self.clock.frame_step;
+        let last = |remaining: i32| remaining <= i32::from(speed);
+        let objects: u32 = self
+            .field_vm
+            .object_slot_ramps
+            .iter()
+            .map(|r| {
+                let kind = match r.slot {
+                    ObjectRampSlot::TintColour => RampKind::Rgb,
+                    _ => RampKind::U16,
+                };
+                kind.walk_cycles(last(r.remaining))
+            })
+            .sum();
+        let tints: u32 = self
+            .field_vm
+            .actor_tints
+            .values()
+            .map(|t| {
+                let lane = |r: Option<legaia_engine_field::object_tint::TintRamp>,
+                            kind: RampKind| {
+                    r.map_or(0, |r| kind.walk_cycles(last(r.remaining)))
+                };
+                lane(t.colour_ramp, RampKind::Rgb) + lane(t.blend_ramp, RampKind::U16)
+            })
+            .sum();
+        let streams: u32 = self
+            .npcs
+            .ambient
+            .values()
+            .map(|a| a.vm.ramps.walk_cycles(speed))
+            .sum();
+        let pools = [
+            &self.camera.offset_ramps,
+            &self.terrain.floor_ladder_ramps,
+            &self.npcs.heading_ramps,
+            &self.npcs.slot_ramps,
+            &self.npcs.face_ramps,
+            &self.locomotion.player_scale_ramps,
+            &self.locomotion.player_slot_ramps,
+        ];
+        objects
+            + tints
+            + streams
+            + pools.iter().map(|p| p.walk_cycles(speed)).sum::<u32>()
+            + self.npcs.looks.walk_cycles(speed)
+            + self.rumble.ramp_walk_cycles(speed)
+            + self.field_ripple.ramp_walk_cycles(speed)
+    }
+
     /// The dialogue box the pager draws this frame, for
     /// [`FieldFrameFeatures::box_drawn`]: the box both hosts draw (a title
     /// card's pager first, then the script panel, a card's held rows and the
@@ -1882,6 +2071,11 @@ impl World {
         if !reprice {
             self.field_cost_open_cyclers = self.field_cost_cycler_uploads();
             self.field_cost_open_xa_left = self.audio.field_xa_busy_frames;
+            self.field_cost_open_ramp_walk = if self.toggles.field_cost_counted_paths {
+                self.field_ramp_walk_cycles()
+            } else {
+                0
+            };
         }
         self.field_cost_repricing = reprice;
         let features = self.field_frame_features();
@@ -1895,6 +2089,7 @@ impl World {
             f.cycler_grey_texels,
             f.cycler_cycles,
         ) = self.field_cost_open_cyclers;
+        f.ramp_walk_cycles = self.field_cost_open_ramp_walk;
         self.field_cost_last_priced = Some(f);
         let x100 = self.field_price_x100(&f) + i64::from(self.field_cost_offset) * 100;
         self.field_cost_exact_x100 = x100;
@@ -2283,7 +2478,7 @@ impl World {
     /// so the frame's work starts
     /// [`VSYNC_RETURN_OFFSET_X100`](super::field_frame_units::VSYNC_RETURN_OFFSET_X100)
     /// into its first vsync and reaches the vblank that ends its step that
-    /// much sooner than its time says. A frame priced `515..525` at step `2`
+    /// much sooner than its time says. A frame priced `514..525` at step `2`
     /// is past that vblank and runs three vsyncs, the band retail's ring
     /// never reads (`514`, then nothing before `526`).
     ///
@@ -2331,12 +2526,32 @@ impl World {
     }
 
     /// Where the frame in flight ends, in hblanks from the vblank it opened
-    /// on: its price, its start's hold and the `VSync` return.
+    /// on: its price, its start's hold, the `VSync` return and what the pacer
+    /// runs behind its cost read ([`Self::field_pacer_tail_x100`]).
     fn field_frame_end(&self, cost: i32) -> i32 {
         let end = self.field_cost_x100(cost)
             + self.field_cost_open_delay_x100
-            + self.field_wall_return_offset_x100();
+            + self.field_wall_return_offset_x100()
+            + self.field_pacer_tail_x100();
         (end / 100) as i32
+    }
+
+    /// The pacer's time behind its cost read
+    /// ([`super::field_frame_units::PACER_TAIL_CYCLES`]), stretched by a
+    /// clip's polls as the rest of the frame is. `0` where a frame's length
+    /// does not count from the `VSync` return.
+    fn field_pacer_tail_x100(&self) -> i64 {
+        if !self.toggles.field_cost_wall_from_return || !self.toggles.field_cost_vsync_return {
+            return 0;
+        }
+        let tail = super::field_frame_units::pacer_tail_x100(self.field_cost_clock());
+        if self.field_cost_xa_loaded && !self.toggles.field_console_clock() {
+            let share = legaia_engine_battle_loop::grounded_cost::clip_poll_share_milli(
+                self.toggles.field_cost_recompiler_core,
+            );
+            return tail * 1000 / (1000 - share as i64);
+        }
+        tail
     }
 
     /// Hold the game frame just opened for the score's note-ons of the
@@ -2417,7 +2632,8 @@ impl World {
         self.field_cost_xa_loaded = true;
         let loaded = self.field_xa_polled_cost(self.field_cost_work);
         let step = self.clock.frame_step;
-        let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, loaded);
+        let tail = (self.field_pacer_tail_x100() / 100) as i32;
+        let wall = legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, loaded + tail);
         self.clock.pass_wait = Some(self.clock.pass_wait.unwrap_or(step).max(wall));
         // The pacer reads the frame's own time into its ring at the frame's
         // end, so the step after it is the loaded frame's.
@@ -2436,7 +2652,9 @@ impl World {
     /// interrupt for the whole read, so the frame's work runs in what the
     /// polls leave of the CPU. PCSX-Redux's polls take about seven tenths
     /// ([`field_xa_loaded_frame_cost`]), a console's
-    /// `.065` (`console_poll_cost`). `garmel` `P2[12]`'s voice line on
+    /// `.065` (`console_poll_cost`), Mednafen's `.22` (`mednafen_poll_cost`:
+    /// `garmel_zeto_threshold`'s frames step from `377` hblanks to `492` as the
+    /// clip starts to read). `garmel` `P2[12]`'s voice line on
     /// PCSX-Redux: frames of `6` to `7` vsyncs at step `4` over a work of
     /// about `440` hblanks, from the clip's start to the drive word's clear.
     ///
@@ -2496,8 +2714,11 @@ impl World {
             CdTiming::PcsxRedux => {
                 field_xa_loaded_frame_cost(work, self.toggles.field_cost_recompiler_core)
             }
-            CdTiming::Console | CdTiming::Mednafen => {
+            CdTiming::Console => {
                 legaia_engine_cast::cast_module_frame_step::console_poll_cost(work)
+            }
+            CdTiming::Mednafen => {
+                legaia_engine_cast::cast_module_frame_step::mednafen_poll_cost(work)
             }
         };
         // A read that ends inside the frame loads only its first vsyncs: the
@@ -2727,6 +2948,7 @@ impl World {
         view: &PlacedOutcomeView<'_>,
         geom: &super::field_deco_outcomes::DecoGeom,
         scratch: &mut Vec<(i32, i32, i64)>,
+        prices: &mut super::field_deco_outcomes::PriceMemo,
     ) {
         let word = view
             .live
@@ -2832,9 +3054,10 @@ impl World {
                     scratch,
                 )
             }
-            None => super::field_deco_outcomes::price_decoration(
+            None if morphed.is_some() => super::field_deco_outcomes::price_decoration(
                 geom, &t, cued, offtest, exact_far, scratch,
             ),
+            None => prices.decoration(geom, &t, cued, offtest, exact_far, scratch),
         };
         f.placed_outcome_cycles_x10 += f.take_path(&price);
         // The bank the counts went in under (`FieldFrameFeatures::add_placed`).
@@ -3073,6 +3296,13 @@ impl World {
             box_typing: dialog_box.is_some_and(|b| b.2),
             box_mark: dialog_box.is_some_and(|b| b.3),
             box_unframed: dialog_box.is_some() && self.dialog.box_register.frame_skin().is_none(),
+            box_fold_ramp: dialog_box
+                .filter(|b| b.0 == 0 && self.field_cost_live_panel().is_none())
+                .and_then(|_| self.dialog.pager_rest.box_ramp())
+                .map_or(0, |r| r as u32),
+            pager_resting: self.toggles.field_cost_box
+                && dialog_box.is_none()
+                && self.dialog.pager_rest.resting(),
             box_hidden_glyphs: dialog_box.map_or(0, |b| b.4),
             box_spaces: dialog_box.map_or(0, |b| b.5),
             box_walked: self.toggles.field_cost_counted_paths.then(|| {
@@ -3137,16 +3367,27 @@ impl World {
         // by the curvature table its scene load (or the map display) built.
         let bend = (table.overworld && self.toggles.field_cost_overworld_paths)
             .then_some(self.world_map.curve_bias);
+        let angles = (self.npcs.cull_camera.as_ref()).map_or([0; 3], |c| c.angles());
         let sweep_view = outcome_gte.as_ref().map(|g| SweepView {
             gte: *g,
+            angles,
             cells,
             bend,
             exact_paths: self.toggles.field_cost_exact_paths,
+            counted_paths: self.toggles.field_cost_counted_paths,
+            console: f.console,
             lut: self.terrain.floor_height_lut,
+            baked: self.terrain.floor_height_lut_header,
         });
-        let (mut ground_row, last_sweep) = {
+        let (mut ground_row, last_sweep, mut held_ground, mut ground_corners, mut prices) = {
             let mut s = self.field_cost_scratch.borrow_mut();
-            (std::mem::take(&mut s.ground_row), s.sweep.take())
+            (
+                std::mem::take(&mut s.ground_row),
+                s.sweep.take(),
+                s.ground.take(),
+                std::mem::take(&mut s.ground_corners),
+                std::mem::take(&mut s.prices),
+            )
         };
         let held_sweep = last_sweep.filter(|s| Some(&s.view) == sweep_view.as_ref());
         if let Some(s) = &held_sweep {
@@ -3154,6 +3395,7 @@ impl World {
             f.decoration_outcome_kinds = s.outcome_kinds;
             f.console_path_delta_x10 = s.console_delta_x10;
             f.gpu_units = s.gpu_units;
+            f.take_sweep_counts(&s.counts);
         }
         // The camera a facing cell's matrix is rebuilt off, and that matrix by
         // the turns the cell leaves out.
@@ -3163,22 +3405,39 @@ impl World {
             .as_ref()
             .filter(|_| self.toggles.field_cost_counted_paths && bend.is_none());
         let mut facing_turns = [None; 8];
-        for d in &table.decorations {
+        // The pass takes each cell's height off the live ladder
+        // (`0x801F7668..0x801F76E0`), and a door's record can install another
+        // one (op `4C 9E`): `retona`'s far rooms stand on `-64` a rung.
+        let wave = (self.toggles.field_cost_counted_paths && !table.overworld)
+            .then(|| {
+                legaia_engine_scene::field_env::FloorWave::from_scene_and_world(
+                    Some(self.terrain.floor_height_lut_header.map(i16::wrapping_neg)),
+                    &self.terrain.floor_height_lut,
+                )
+            })
+            .flatten();
+        let decorations = match held_sweep {
+            Some(_) => &[][..],
+            None => &table.decorations[..],
+        };
+        for d in decorations {
             if cells.decoration_visible(i32::from(d.col), i32::from(d.row), d.radius) {
                 if let (Some(g), Some(geom)) = (
-                    outcome_gte.as_ref().filter(|_| {
-                        held_sweep.is_none() && (d.view_skip == 0 || facing_cells.is_some())
-                    }),
+                    outcome_gte
+                        .as_ref()
+                        .filter(|_| d.view_skip == 0 || facing_cells.is_some()),
                     table.decoration_geoms.get(d.geom as usize).map(|g| &**g),
                 ) {
                     use super::field_deco_outcomes::DecoTransform;
+                    let [x, y, z] = d.pos;
+                    let pos = [x, y + wave.map_or(0, |w| w.offset(&d.floor)), z];
                     let t = match facing_cells.filter(|_| d.view_skip != 0) {
                         Some(camera) => {
                             let turned = facing_turns[usize::from(d.view_skip >> 7 & 7)]
                                 .get_or_insert_with(|| facing_cell_turn(camera, d.view_skip));
-                            DecoTransform::facing_cell(g, turned, d.pos, d.angles)
+                            DecoTransform::facing_cell(g, turned, pos, d.angles)
                         }
-                        None => DecoTransform::new(g, d.pos, d.angles),
+                        None => DecoTransform::new(g, pos, d.angles),
                     }
                     .bent(bend)
                     .timed(f.console);
@@ -3317,59 +3576,31 @@ impl World {
                 ground_cycles: f.overworld_ground_cycles,
                 console_delta_x10: f.console_path_delta_x10,
                 gpu_units: f.gpu_units,
+                counts: f.sweep_counts(),
             })
         });
         if !table.ground.is_empty() {
             let cols = (i32::from(cells.window[2]) - i32::from(cells.window[0])).max(1);
             let rows = (i32::from(cells.window[3]) - i32::from(cells.window[1])).max(1);
-            let c0 = cells.first[0];
-            let r0 = (cells.first[1] - 1) & 0x7F;
             f.ground_rows = rows as u32;
             f.ground_window_cells = (cols * rows) as u32;
-            // The emitter's near test (`0x801F6F60..0x801F6F6C`): after the
-            // `RTPT` of the cell's corners, a third corner (`(col, row + 1)`)
-            // nearer than `SZ 0x40` drops the cell before its quad; the
-            // depth-sorted bit then picks the far corner's sort
-            // (`0x801F6F94..`).
-            let gte = self.npcs.cull_camera.as_ref().map(placed_cull_gte);
-            let lut = &self.terrain.floor_height_lut;
-            for j in 0..rows {
-                for i in 0..cols {
-                    let (col, row) = (c0 + i, (r0 + j) & 0x7F);
-                    if !table.ground_at(col, row) {
-                        continue;
-                    }
-                    f.ground_cells += 1;
-                    let Some(g) = gte.as_ref() else {
-                        continue;
-                    };
-                    let corner = |dc: i32, dr: i32| {
-                        let at = |v: i32| (v * 128).clamp(-0x8000, 0x7FFF) as i16;
-                        let y = table.ground_height(col + dc, row + dr, lut);
-                        g.rtps([at(col + dc), y, at(r0 + j + dr)])
-                    };
-                    let depth = |dc: i32, dr: i32| corner(dc, dr).sz;
-                    let third = depth(0, 1);
-                    if f.console && third >= 0x40 {
-                        f.gpu_units += ground_quad_units([
-                            corner(0, 0).sxy,
-                            corner(1, 0).sxy,
-                            corner(0, 1).sxy,
-                            corner(1, 1).sxy,
-                        ]);
-                    }
-                    if third < 0x40 {
-                        f.ground_far_cells += 1;
-                    } else if table.ground_sorted_at(col, row) {
-                        f.ground_sorted_cells += 1;
-                        if self.toggles.field_cost_counted_paths {
-                            let (second, fourth) = (depth(1, 0), depth(1, 1));
-                            f.ground_sort_moves +=
-                                u32::from(second > third) + u32::from(fourth > second.max(third));
-                        }
-                    }
-                }
-            }
+            let view = GroundView {
+                gte: self.npcs.cull_camera.as_ref().map(placed_cull_gte),
+                cells,
+                lut: self.terrain.floor_height_lut,
+                timed: f.console,
+                sort_moves: self.toggles.field_cost_counted_paths,
+            };
+            let ground = match held_ground.filter(|g| g.view == view) {
+                Some(g) => g,
+                None => table.ground_cost(view, &mut ground_corners),
+            };
+            f.ground_cells += ground.cells;
+            f.ground_far_cells += ground.far_cells;
+            f.ground_sorted_cells += ground.sorted_cells;
+            f.ground_sort_moves += ground.sort_moves;
+            f.gpu_units += ground.gpu_units;
+            held_ground = Some(ground);
         }
         let gte = self.npcs.cull_camera.as_ref().map(placed_cull_gte);
         scaled.clear();
@@ -3491,6 +3722,11 @@ impl World {
                 f.placed_unlisted_draws += 1;
                 f.placed_unlisted_prims += u32::from(p.prims);
                 f.placed_parked_draws += u32::from(is_parked);
+            } else if p.posed && p.object.is_some_and(|k| zero_scale.contains(&k)) {
+                // The animated walk returns at its scale test, before its
+                // matrix and its meshes (`0x8001B998..0x8001B9A0`): `balden2`
+                // keeps four such props in view at `209` cycles each.
+                f.actor_extra_cycles += super::field_frame_units::POSED_ZERO_SCALE_CYCLES;
             } else if !(!p.posed && p.object.is_some_and(|k| zero_scale.contains(&k)))
                 && gte.as_ref().is_some_and(|g| placed_near_rejected(&at, g))
             {
@@ -3511,7 +3747,7 @@ impl World {
                         .and_then(|i| table.decoration_geoms.get(i as usize))
                         .map(|g| &**g)
                 })) {
-                    self.price_placed_outcomes(&mut f, p, g, geom, &mut scratch);
+                    self.price_placed_outcomes(&mut f, p, g, geom, &mut scratch, &mut prices);
                 }
                 if let Some(r) = p.bind {
                     f.add_morph(self.field_morph_work(MorphOwner::Object(r), &p.mesh));
@@ -3862,22 +4098,22 @@ impl World {
                 // top byte the dispatcher stored at `0x800433D8`; `andi
                 // v1,v1,0x40` at `0x800456EC`); the other cued leaves test
                 // every kept primitive.
-                let price = geom.price(
-                    cued,
-                    colour & 0x4000_0000 != 0,
-                    (self.toggles.field_cost_exact_paths || bend.is_some())
-                        .then_some(colour & 0x1000_0000 != 0),
-                    self.npcs.clip_bones.get(&slot).copied(),
-                    &bones,
-                    |o, n| {
-                        lanes
-                            .as_ref()
-                            .map(|l| self.morph_deltas_for(l, o as u32, n))
-                    },
-                    &t,
-                    &mut posed_verts,
-                    &mut scratch,
-                );
+                let offtest = colour & 0x4000_0000 != 0;
+                let far = (self.toggles.field_cost_exact_paths || bend.is_some())
+                    .then_some(colour & 0x1000_0000 != 0);
+                let objects = self.npcs.clip_bones.get(&slot).copied();
+                let (verts, corners) = (&mut posed_verts, &mut scratch);
+                let price = match lanes.as_ref() {
+                    Some(l) => {
+                        let morph = |o, n| Some(self.morph_deltas_for(l, o as u32, n));
+                        geom.price(
+                            cued, offtest, far, objects, &bones, morph, &t, verts, corners,
+                        )
+                    }
+                    None => prices.posed(
+                        geom, cued, offtest, far, objects, &bones, &t, verts, corners,
+                    ),
+                };
                 f.npc_outcome_cycles_x10 += f.take_path(&price);
                 let priced = if cued {
                     &mut f.npc_cued_outcome_kinds
@@ -4000,7 +4236,8 @@ impl World {
                     )
                     .bent(bend)
                     .timed(f.console);
-                    let price = geom.price(
+                    let price = prices.posed(
+                        geom,
                         cued,
                         false,
                         self.toggles.field_cost_exact_paths.then_some(false),
@@ -4011,7 +4248,6 @@ impl World {
                             _ => None,
                         },
                         &pose.bones,
-                        |_, _| None,
                         &t,
                         &mut posed_verts,
                         &mut scratch,
@@ -4253,13 +4489,13 @@ impl World {
             .bent(bend)
             .looking(self.actor_look(LookKey::Player))
             .timed(f.console);
-            let price = geom.price(
+            let price = prices.posed(
+                geom,
                 f.player_cued,
                 f.player_cued,
                 self.toggles.field_cost_exact_paths.then_some(false),
                 None,
                 &pose.bone_outputs,
-                |_, _| None,
                 &t,
                 &mut posed_verts,
                 &mut scratch,
@@ -4842,6 +5078,9 @@ impl World {
             samples,
             ground_row,
             sweep,
+            ground: held_ground,
+            ground_corners,
+            prices,
         };
         Some(f)
     }
@@ -5096,6 +5335,114 @@ pub struct FieldCostScratch {
     pub ground_row: Vec<(i32, i32, i32)>,
     /// The last sweep's totals under the view they were taken in.
     pub sweep: Option<SweepCost>,
+    /// The ground cells' totals under theirs.
+    pub ground: Option<GroundCost>,
+    /// Two rows of the ground's corners.
+    pub ground_corners: Vec<Option<legaia_render_kernels::gte::Rtps>>,
+    /// The models priced last.
+    pub prices: super::field_deco_outcomes::PriceMemo,
+}
+
+/// What [`GroundCost`] is taken under, beside the scene's table.
+#[derive(Debug, Clone, PartialEq)]
+struct GroundView {
+    gte: Option<legaia_render_kernels::gte::FieldGteView>,
+    cells: ViewCells,
+    lut: [i16; 16],
+    /// Count the quads' GPU time.
+    timed: bool,
+    /// Count the depth-sorted cells' maximum moves.
+    sort_moves: bool,
+}
+
+/// What the ground emitter does with the window's cells, held as
+/// [`SweepCost`] is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GroundCost {
+    view: GroundView,
+    cells: u32,
+    far_cells: u32,
+    sorted_cells: u32,
+    sort_moves: u32,
+    gpu_units: u64,
+}
+
+impl FieldCostTable {
+    /// Walk the ground window's cells under `view`.
+    ///
+    /// The emitter's near test (`0x801F6F60..0x801F6F6C`): after the `RTPT`
+    /// of the cell's corners, a third corner (`(col, row + 1)`) nearer than
+    /// `SZ 0x40` drops the cell before its quad; the depth-sorted bit then
+    /// picks the far corner's sort (`0x801F6F94..`).
+    fn ground_cost(
+        &self,
+        view: GroundView,
+        corners: &mut Vec<Option<legaia_render_kernels::gte::Rtps>>,
+    ) -> GroundCost {
+        let (cells, lut) = (view.cells, view.lut);
+        let cols = (i32::from(cells.window[2]) - i32::from(cells.window[0])).max(1);
+        let rows = (i32::from(cells.window[3]) - i32::from(cells.window[1])).max(1);
+        let c0 = cells.first[0];
+        let r0 = (cells.first[1] - 1) & 0x7F;
+        let mut out = GroundCost {
+            view,
+            cells: 0,
+            far_cells: 0,
+            sorted_cells: 0,
+            sort_moves: 0,
+            gpu_units: 0,
+        };
+        // The corners asked for so far, the row's upper line then its lower:
+        // the lower one is the next row's upper.
+        let width = cols as usize + 1;
+        corners.clear();
+        corners.resize(2 * width, None);
+        for j in 0..rows {
+            if j > 0 {
+                corners.copy_within(width.., 0);
+                corners[width..].fill(None);
+            }
+            for i in 0..cols {
+                let (col, row) = (c0 + i, (r0 + j) & 0x7F);
+                if !self.ground_at(col, row) {
+                    continue;
+                }
+                out.cells += 1;
+                let Some(g) = out.view.gte.as_ref() else {
+                    continue;
+                };
+                let mut corner = |dc: i32, dr: i32| {
+                    *corners[dr as usize * width + (i + dc) as usize].get_or_insert_with(|| {
+                        let at = |v: i32| (v * 128).clamp(-0x8000, 0x7FFF) as i16;
+                        let y = self.ground_height(col + dc, row + dr, &lut);
+                        g.rtps([at(col + dc), y, at(r0 + j + dr)])
+                    })
+                };
+                let third = corner(0, 1);
+                if third.sz < 0x40 {
+                    out.far_cells += 1;
+                    continue;
+                }
+                if out.view.timed {
+                    out.gpu_units += ground_quad_units([
+                        corner(0, 0).sxy,
+                        corner(1, 0).sxy,
+                        third.sxy,
+                        corner(1, 1).sxy,
+                    ]);
+                }
+                if self.ground_sorted_at(col, row) {
+                    out.sorted_cells += 1;
+                    if out.view.sort_moves {
+                        let (second, fourth) = (corner(1, 0).sz, corner(1, 1).sz);
+                        out.sort_moves +=
+                            u32::from(second > third.sz) + u32::from(fourth > second.max(third.sz));
+                    }
+                }
+            }
+        }
+        out
+    }
 }
 
 /// The decorations' leaf outcomes and the overworld ground's cells, with
@@ -5110,6 +5457,7 @@ pub struct SweepCost {
     ground_cycles: u32,
     console_delta_x10: i64,
     gpu_units: u64,
+    counts: SweepCounts,
 }
 
 /// What a ground cell's quad keeps the GPU, in half CPU cycles: a flat
@@ -5144,10 +5492,33 @@ fn field_table_hblanks(units: u64) -> u16 {
 #[derive(Debug, Clone, PartialEq)]
 struct SweepView {
     gte: legaia_render_kernels::gte::FieldGteView,
+    /// The camera's angles, which a camera-facing cell leaves one of out
+    /// ([`facing_cell_turn`]): other angles can make the same matrix.
+    angles: [i32; 3],
     cells: legaia_engine_scene::field_view_window::ViewCells,
     bend: Option<i16>,
     exact_paths: bool,
+    counted_paths: bool,
+    console: bool,
     lut: [i16; 16],
+    /// The ladder the cells were baked on, which [`Self::lut`] is read against.
+    baked: [i16; 16],
+}
+
+/// What the decoration sweep's walk of the scene's cells counts, whatever the
+/// frame: [`FieldFrameFeatures`]' fields of the same names.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct SweepCounts {
+    draws: u32,
+    draw_cycles: u32,
+    prims: u32,
+    verts: u32,
+    quads: u32,
+    lit: u32,
+    groups: u32,
+    group_extra: i32,
+    kinds: [u32; 12],
+    drop_cycles: u32,
 }
 
 /// What a field frame priced at `work` hblanks (interrupts in) costs while
@@ -5157,9 +5528,10 @@ struct SweepView {
 /// off the battle's recordings), so the frame's own work, the interrupts of
 /// the unloaded price taken out
 /// ([`super::field_frame_units::frame_interrupt_in_x100`]), stretches by what
-/// they leave. The kernel masks the CD while a handler runs, so each vblank
-/// the frame reaches adds its handler whole and unstretched, the first a
-/// `VSync` return short of `263` hblanks in.
+/// they leave. Each vblank the frame reaches adds its handler unstretched,
+/// less the pad exchange where it lands inside a poll
+/// ([`legaia_engine_battle_loop::grounded_cost::polled_blank_saving`]), the
+/// first a `VSync` return short of `263` hblanks in.
 ///
 /// Zeto's defeat, `juui1`'s vortex and `rugi`'s flight in hold `266` loaded
 /// frames of `1073` to `2672` hblanks whose measured time it reads within
@@ -5177,10 +5549,13 @@ pub fn field_xa_loaded_frame_cost(work: u16, recompiler: bool) -> u16 {
     let share = legaia_engine_battle_loop::grounded_cost::clip_poll_share_milli(recompiler);
     let total_x100 = i64::from(work) * 100;
     let own_x100 = (total_x100 - units::frame_interrupt_in_x100(total_x100, clock)).max(0);
+    let saving = legaia_engine_battle_loop::grounded_cost::polled_blank_saving(share);
+    let handler = units::vblank_interrupt_x100(clock)
+        - saving as i64 * 10_000 / units::CYCLES_PER_HBLANK_X100;
     let mut c = units::frame_interrupt_in_x100(0, clock) + own_x100 * 1000 / (1000 - share as i64);
     let mut blank = 263 * 100 - clock.vsync_return_offset_x100();
     while c >= blank {
-        c += units::vblank_interrupt_x100(clock);
+        c += handler;
         blank += 263 * 100;
     }
     ((c + 50) / 100).clamp(0, i64::from(u16::MAX)) as u16
@@ -5757,6 +6132,229 @@ mod tests {
         assert!(!w.field_cost_hud_drawn, "leaving the priced modes drops it");
     }
 
+    /// The ground's hold follows what moves its cells: the ladder, the camera
+    /// and the window. A line past the map's last row wraps to its first.
+    #[test]
+    fn held_ground_cells_are_the_cells_of_their_view() {
+        let mut w = World::new();
+        w.install_field_cost_table(Some(FieldCostTable {
+            ground: vec![0x5FFF_FFFF_FFFF_FFFF_FFFF_FFF7_FFFF_FFFF; 128],
+            ground_sorted: vec![0x3333 << 24; 128],
+            ground_tiers: (0..128 * 128).map(|i| (i % 7) as u8).collect(),
+            ..FieldCostTable::default()
+        }));
+        w.toggles.field_cost_counted_paths = true;
+        w.toggles.field_console_frame_cost = true;
+        w.toggles.field_cd_timing = crate::world::CdTiming::Mednafen;
+        w.npcs.cull_view = Some(town01_view());
+        w.npcs.cull_camera = Some(vahn_camera());
+        let count = |w: &World| {
+            let f = w.field_frame_features().unwrap();
+            let sorts = (f.ground_sorted_cells, f.ground_sort_moves);
+            (f.ground_cells, f.ground_far_cells, sorts, f.gpu_units)
+        };
+        let same_as_fresh = |w: &World| {
+            let held = count(w);
+            assert_eq!(count(w), held);
+            w.field_cost_scratch.borrow_mut().ground = None;
+            assert_eq!(count(w), held);
+            held
+        };
+        let first = same_as_fresh(&w);
+        assert!(first.0 > 0);
+        w.field_cost_scratch
+            .borrow_mut()
+            .ground
+            .as_mut()
+            .unwrap()
+            .cells = 1;
+        assert_eq!(count(&w).0, 1);
+        w.terrain.floor_height_lut = std::array::from_fn(|i| i as i16 * -90);
+        assert_eq!(same_as_fresh(&w).0, first.0);
+        w.npcs.cull_camera.as_mut().unwrap().0[5] += 2600;
+        same_as_fresh(&w);
+        w.npcs.cull_view.as_mut().unwrap().focus_stored = [-4160, -200];
+        same_as_fresh(&w);
+    }
+
+    /// A decoration cell is priced where the live ladder stands it: a door's
+    /// record that lifts its rung prices as the cell baked that much higher.
+    #[test]
+    fn a_moved_ladder_carries_the_decorations() {
+        use super::super::field_deco_outcomes::{DecoGeom, DecoPrim};
+        let world = |y: i32| {
+            let mut w = World::new();
+            w.toggles.field_frame_cost = true;
+            let mut geom = DecoGeom {
+                verts: vec![[-40, 0, 0], [40, 0, 0], [0, -80, 0]],
+                ..DecoGeom::default()
+            };
+            geom.prims.push(DecoPrim {
+                v: [0, 2, 1, 0],
+                quad: false,
+                kind: 18,
+                uv: [[0; 2]; 4],
+                page: 0,
+            });
+            w.install_field_cost_table(Some(FieldCostTable {
+                decoration_geoms: vec![std::sync::Arc::new(geom)],
+                decorations: vec![CostCell {
+                    col: 32,
+                    row: 92,
+                    floor: legaia_engine_scene::field_env::FloorAnchor {
+                        corners: Some([3; 4]),
+                        nibble: None,
+                    },
+                    pos: [32 * 128 + 64, y, 92 * 128 + 64],
+                    cued: true,
+                    offtest: true,
+                    ..CostCell::default()
+                }],
+                ..FieldCostTable::default()
+            }));
+            w.npcs.cull_view = Some(town01_view());
+            w.npcs.cull_camera = Some(vahn_camera());
+            w
+        };
+        let price = |w: &World| {
+            let f = w.field_frame_features().unwrap();
+            assert_eq!(f.decoration_draws, 1);
+            f.decoration_outcome_cycles_x10
+        };
+        let mut w = world(0);
+        let at_rest = price(&w);
+        w.terrain.floor_height_lut[3] = -4000;
+        let lifted = price(&w);
+        assert_ne!(lifted, at_rest, "off the top of the screen");
+        assert_eq!(lifted, price(&world(-4000)));
+    }
+
+    /// Two sets of angles make one matrix, but a camera-facing cell that
+    /// leaves the pitch out is turned differently by each: the sweep of one is
+    /// not held for the other.
+    #[test]
+    fn a_held_sweep_is_not_another_camera_of_the_same_matrix() {
+        let geom = super::super::field_deco_outcomes::DecoGeom {
+            verts: vec![[-90, 0, 0], [90, 0, 0], [-90, -200, 0], [90, -200, 0]],
+            prims: vec![super::super::field_deco_outcomes::DecoPrim {
+                v: [0, 1, 2, 3],
+                quad: true,
+                kind: 17,
+                uv: [[0, 0], [31, 0], [0, 31], [31, 31]],
+                page: 0,
+            }],
+            ..Default::default()
+        };
+        let cell = |i: u8| CostCell {
+            col: 22 + i % 20,
+            row: 80 + i / 20,
+            pos: [
+                (22 + i32::from(i % 20)) * 128,
+                0,
+                (80 + i32::from(i / 20)) * 128,
+            ],
+            prims: 1,
+            verts: 4,
+            quads: 1,
+            view_skip: 0x80,
+            ..CostCell::default()
+        };
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_cost_counted_paths = true;
+        w.install_field_cost_table(Some(FieldCostTable {
+            decorations: (0..200).map(cell).collect(),
+            decoration_geoms: vec![std::sync::Arc::new(geom)],
+            ..FieldCostTable::default()
+        }));
+        w.npcs.cull_view = Some(town01_view());
+        let one = vahn_camera();
+        let mut other = one;
+        let [p, y, r] = one.angles();
+        other.0[..3].copy_from_slice(&[p + 0x800, 0x800 - y, r + 0x800]);
+        assert_eq!(placed_cull_gte(&one), placed_cull_gte(&other));
+        w.npcs.cull_camera = Some(other);
+        let fresh = w.field_frame_features().unwrap();
+        w.field_cost_scratch.borrow_mut().sweep = None;
+        w.npcs.cull_camera = Some(one);
+        assert_ne!(w.field_frame_features().unwrap(), fresh);
+        w.npcs.cull_camera = Some(other);
+        assert_eq!(w.field_frame_features().unwrap(), fresh);
+    }
+
+    /// Every figure of a frame whose sweep is held is the one a fresh sweep
+    /// gives, under a view, a camera and a path count that each move.
+    #[test]
+    fn a_held_sweep_counts_what_a_fresh_one_does() {
+        let geom = super::super::field_deco_outcomes::DecoGeom {
+            verts: vec![[-90, 0, 0], [90, 0, 0], [-90, -200, 0], [90, -200, 0]],
+            prims: [(17, true), (16, false), (19, true)]
+                .map(|(kind, quad)| super::super::field_deco_outcomes::DecoPrim {
+                    v: [0, 1, 2, 3],
+                    quad,
+                    kind,
+                    uv: [[0, 0], [31, 0], [0, 31], [31, 31]],
+                    page: 0,
+                })
+                .to_vec(),
+            ..Default::default()
+        };
+        let cell = |i: u8| CostCell {
+            col: 22 + i % 20,
+            row: 80 + i / 20,
+            radius: i % 3,
+            pos: [
+                (22 + i32::from(i % 20)) * 128,
+                0,
+                (80 + i32::from(i / 20)) * 128,
+            ],
+            prims: 3,
+            verts: 4,
+            quads: 2,
+            lit: u16::from(i.is_multiple_of(5)),
+            view_skip: if i.is_multiple_of(7) { 0x80 } else { 0 },
+            ..CostCell::default()
+        };
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.install_field_cost_table(Some(FieldCostTable {
+            decorations: (0..200).map(cell).collect(),
+            decoration_geoms: vec![std::sync::Arc::new(geom)],
+            ..FieldCostTable::default()
+        }));
+        w.npcs.cull_view = Some(town01_view());
+        w.npcs.cull_camera = Some(vahn_camera());
+        let mut seen = Vec::new();
+        for step in 0..6 {
+            match step {
+                1 => w.npcs.cull_camera.as_mut().unwrap().0[5] += 900,
+                2 => w.npcs.cull_view.as_mut().unwrap().focus_stored = [-3600, -11600],
+                3 => w.toggles.field_cost_counted_paths ^= true,
+                4 => w.toggles.field_console_frame_cost ^= true,
+                5 => w.toggles.field_cost_exact_paths ^= true,
+                _ => {}
+            }
+            let first = w.field_frame_features().unwrap();
+            assert!(w.field_cost_scratch.borrow().sweep.is_some());
+            assert_eq!(
+                w.field_frame_features().unwrap(),
+                first,
+                "step {step}, held"
+            );
+            w.field_cost_scratch.borrow_mut().sweep = None;
+            assert_eq!(
+                w.field_frame_features().unwrap(),
+                first,
+                "step {step}, fresh"
+            );
+            assert!(first.decoration_draws > 0 && first.decoration_prims > 0);
+            seen.push(first);
+        }
+        assert!(seen.windows(2).filter(|p| p[0] != p[1]).count() >= 3);
+    }
+
     /// A frame priced again through the same view takes the last sweep's
     /// totals; a moved camera, or another floor table, prices it afresh.
     #[test]
@@ -5944,7 +6542,7 @@ mod tests {
 
     /// A frame's length counts from the `VSync` return: a price inside the
     /// return's offset of the vblank that ends its step runs a vsync longer
-    /// (`515..525` at step `2`, the band retail's ring never reads).
+    /// (`514..525` at step `2`, the band retail's ring never reads).
     #[test]
     fn a_frame_past_the_vblank_from_the_return_runs_a_vsync_longer() {
         let mut w = World::new();
@@ -5952,17 +6550,72 @@ mod tests {
         let wall = |w: &World, step: u8, cost: i32| {
             legaia_engine_vm::frame_clock::frame_wall_vsyncs(step, w.field_frame_end(cost))
         };
-        assert_eq!(wall(&w, 2, 514), 2);
-        assert_eq!(wall(&w, 2, 515), 3);
+        assert_eq!(wall(&w, 2, 513), 2);
+        assert_eq!(wall(&w, 2, 514), 3, "the vblank lands in the pacer's tail");
         assert_eq!(wall(&w, 2, 523), 3);
-        assert_eq!(wall(&w, 3, 777), 3);
-        assert_eq!(wall(&w, 3, 778), 4);
+        assert_eq!(wall(&w, 3, 776), 3);
+        assert_eq!(wall(&w, 3, 777), 4);
         assert_eq!(wall(&w, 2, 250), 2, "the step is the floor");
         w.toggles.field_cost_wall_from_return = false;
         assert_eq!(wall(&w, 2, 523), 2);
         w.toggles.field_cost_wall_from_return = true;
         w.toggles.field_cost_vsync_return = false;
         assert_eq!(wall(&w, 2, 523), 2, "only under the return's offset");
+    }
+
+    /// The first stop of an attached track takes its volume down too, and the
+    /// next vblank's calc writes every record that walked; a second stop over
+    /// the same attach is the stop alone.
+    #[test]
+    fn a_stop_walks_the_slots_volume_once_an_attach() {
+        let mut w = World::new();
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_cost_exact_paths = true;
+        w.toggles.field_cost_score_flush_voices = true;
+        w.score_voices = 21;
+        w.note_field_bgm_stopped();
+        assert_eq!(
+            w.field_cost_event_cycles, 17_238,
+            "`korb3` `P2[2]`'s expiry over 21 records"
+        );
+        assert_eq!(w.score_vsync_layers, 21);
+        w.field_cost_event_cycles = 0;
+        w.note_field_bgm_stopped();
+        assert_eq!(w.field_cost_event_cycles, BGM_SLOT_STOP_CYCLES);
+        assert_eq!(w.score_vsync_layers, 21);
+        w.field_cost_event_cycles = 0;
+        w.audio.bgm_replays += 1;
+        w.note_field_bgm_stopped();
+        assert!(w.field_cost_event_cycles > BGM_SLOT_STOP_CYCLES);
+    }
+
+    /// The poller's stage 2 closes the outgoing track, whose `VSync(0)` holds
+    /// the frame a vblank, once.
+    #[test]
+    fn the_stage_two_close_holds_its_frame_a_vblank() {
+        let run = |due: bool| {
+            let mut w = World::new();
+            w.toggles.field_frame_cost = true;
+            w.toggles.field_cost_exact_paths = true;
+            w.audio.bgm_slot_close_due = due;
+            w.audio.bgm_swap.start(8);
+            let mut cycles = 0;
+            for _ in 0..6 {
+                if w.audio.bgm_swap.kicks_next() {
+                    w.field_cost_event_cycles = 0;
+                    w.price_poller_pass();
+                    cycles = w.field_cost_event_cycles;
+                    break;
+                }
+                w.audio.bgm_swap.drive_pass(false);
+            }
+            assert!(!w.audio.bgm_slot_close_due);
+            (cycles, w.field_cost_vsync_wait)
+        };
+        let ((quiet, held), (closing, waits)) = (run(false), run(true));
+        assert!(quiet >= BGM_KICK_PASS_CYCLES);
+        assert_eq!(closing - quiet, BGM_SLOT_CLOSE_CYCLES);
+        assert_eq!((held, waits), (false, true));
     }
 
     /// A cross-fade pays its stepper's set-up call on the frame the op
@@ -6192,6 +6845,31 @@ mod tests {
         let install = costs.iter().position(|&c| c > 25).unwrap();
         assert_eq!(costs[install], 32, "{costs:?}");
         assert!(costs[install + 1..].iter().all(|&c| c == 0), "{costs:?}");
+    }
+
+    /// A field init runs a read in flight to its end: the next scene's frames
+    /// carry none of its sectors.
+    #[test]
+    fn a_field_init_ends_the_read_it_lands() {
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Field;
+        w.toggles.field_frame_cost = true;
+        w.toggles.field_battle_prestage = false;
+        w.install_field_cost_table(Some(FieldCostTable::default()));
+        w.npcs.cull_view = Some(town01_view());
+        w.price_field_frame();
+        let quiet = w.clock.frame_cost;
+        for init in [
+            World::release_field_init_voices,
+            World::open_battle_return_field_init,
+        ] {
+            w.audio.poller_read = Some((World::BGM_SWAP_READ_SECTORS, 20));
+            w.price_field_frame();
+            assert!(w.clock.frame_cost > quiet, "the sectors");
+            init(&mut w);
+            w.price_field_frame();
+            assert_eq!(w.clock.frame_cost, quiet);
+        }
     }
 
     /// The derived per-unit table prices the frame under its toggle (the

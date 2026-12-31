@@ -69,6 +69,71 @@ pub enum FieldAudioLevel {
     Rest,
 }
 
+/// The live audio level `_DAT_8007B910`. Field scripts (op `4C 4D`), the battle's
+/// ducks and the MAN loader all store in this one cell, and nothing between a
+/// script and a fight's first action does: a fight started from a scene that
+/// turned the music down plays its theme at the scene's level until the first
+/// `0x51` band raises it to the configured one.
+///
+/// The audio director steps its own copy of the cell for the sound. This one
+/// is what the world prices its frames by, with or without a sound device.
+#[derive(Debug, Clone, Default)]
+pub struct LiveAudioLevel {
+    /// The stored level, `None` while it rests on the configured one.
+    stored: Option<i32>,
+    /// A timed `4C 4D`'s job in the shared ramp pool.
+    ramp: legaia_engine_motion_vm::ambient_motion::RampScheduler,
+    /// The job was installed this tick, whose own step it does not take.
+    fresh: bool,
+}
+
+impl LiveAudioLevel {
+    /// The cell, over the `configured` level `_DAT_8008457C`.
+    pub fn get(&self, configured: i32) -> i32 {
+        self.stored.unwrap_or(configured)
+    }
+
+    pub(crate) fn store(&mut self, level: i32) {
+        self.stored = Some(level);
+    }
+
+    /// The MAN loader's and the `0x51` band's store of the configured level.
+    pub(crate) fn rest(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Op `4C 4D`: `share` of `configured` in `1/0x1000`, outright or over
+    /// `ticks` (`0x801E16F0..0x801E1764`).
+    pub(crate) fn script(&mut self, share: i32, ticks: u16, configured: i32) {
+        use legaia_engine_motion_vm::ambient_motion::{Ramp, RampKind, script_ramp_ticks};
+        let end = share.wrapping_mul(configured) >> 12;
+        self.ramp.reset_pool();
+        if ticks == 0 {
+            self.stored = Some(end);
+            return;
+        }
+        self.ramp.install(Ramp {
+            dest: 0,
+            owner: 0,
+            start: self.get(configured),
+            end,
+            total: script_ramp_ticks(ticks),
+            remaining: script_ramp_ticks(ticks),
+            kind: RampKind::U32,
+        });
+        self.fresh = true;
+    }
+
+    /// One tick of the pool at `speed` ([`crate::world::World::ramp_pool_step`]).
+    pub(crate) fn step(&mut self, speed: u8) {
+        if speed > 0 && !std::mem::take(&mut self.fresh) {
+            for w in self.ramp.tick(speed) {
+                self.stored = Some(w.value);
+            }
+        }
+    }
+}
+
 /// Audio-side state: BGM selection and resume, the SFX cue / delay slots, sound-bank handshakes and the battle SFX / XA / shout cue queues.
 #[derive(Debug)]
 pub struct AudioState {
@@ -459,6 +524,15 @@ pub struct AudioState {
     /// A second-slot bank whose walk began and whose install no host has
     /// priced yet (`World::take_side_band_install_price_owed`).
     pub(crate) side_band_install_price_owed: Option<SideBandBank>,
+    /// The start in flight found its slot's source open and holds it for no
+    /// commit: the poller's stage 2 closes it
+    /// (`FUN_80026520` at `0x80024654`), whose `VSync(0)` holds that frame a
+    /// vblank. The kept-track word `_DAT_8007BAD0` a field init raises, which
+    /// leaves the close to stage 5, is not carried.
+    pub(crate) bgm_slot_close_due: bool,
+    /// The attach ([`Self::bgm_attach_count`]) a stop last took the slot's
+    /// volume down on; `None` since a field init.
+    pub(crate) bgm_muted_attach: Option<u32>,
     /// The swap poller's last payload read, either slot's: its sectors and
     /// the vsyncs since the frame that kicked it.
     pub(crate) poller_read: Option<(u16, i32)>,
@@ -565,6 +639,8 @@ pub struct AudioState {
     /// the session's audio frame
     /// ([`crate::world::World::take_field_audio_levels`]).
     pub(crate) field_levels: Vec<FieldAudioLevel>,
+    /// The live audio level those stores and the battle's ducks move.
+    pub(crate) live_level: LiveAudioLevel,
 }
 
 impl AudioState {
@@ -587,6 +663,12 @@ impl AudioState {
     /// [`crate::world::World::take_bgm_install_due`].
     pub fn bgm_swap_in_flight(&self) -> bool {
         self.bgm_swap.in_flight()
+    }
+
+    /// The times the slot has been attached or replayed outside a field init,
+    /// each of which sets its volume (`FUN_80026478`).
+    pub(crate) fn bgm_attach_count(&self) -> u32 {
+        self.bgm_slot_installs.wrapping_add(self.bgm_replays)
     }
 
     /// How many times the field-BGM slot's occupant has been stopped (sub-op
@@ -710,12 +792,15 @@ impl AudioState {
             bgm_reattach_price_due: false,
             side_band_install_cycles: 0,
             side_band_install_price_owed: None,
+            bgm_slot_close_due: false,
+            bgm_muted_attach: None,
             poller_read: None,
             bgm_install_due: false,
             bgm_swap_held_call: false,
             sound_arm: None,
             levels: legaia_save::card::RetailAudioLevels::COLD_RESET,
             field_levels: Vec::new(),
+            live_level: LiveAudioLevel::default(),
             sfx_cue_delays: legaia_engine_system::scus_leaf_kernels::SfxCueDelays::new(
                 legaia_engine_system::scus_leaf_kernels::SFX_CUE_SLOTS,
             ),
@@ -1139,6 +1224,13 @@ impl World {
         if game_frame && !bgm && self.audio.side_band_load.kicks_next() {
             self.audio.poller_read = Some((self.side_band_read_sectors(), 0));
         }
+        if game_frame
+            && !bgm
+            && let Some(part) = self.audio.side_band_load.read_due()
+        {
+            let read = self.side_band_read_vsyncs(part);
+            self.audio.side_band_load.set_next_read(read);
+        }
         if self
             .audio
             .side_band_load
@@ -1160,6 +1252,34 @@ impl World {
         let slot6 = side_band_bank_for_request(self.audio.sound_stream.requested)
             .is_some_and(|bank| bank.slot == 6);
         if slot6 { 0x4B } else { 0x69 }
+    }
+
+    /// Vsyncs the side-band bank's read `part` runs on the field's drive
+    /// ([`Self::field_read_vsyncs`]). `garmel`'s Zeto scene asks for bank `2018`
+    /// with the head in the party's battle files, `24 700` sectors off:
+    /// Mednafen reads it from the kick to the pass that finds it done in `70`
+    /// vsyncs at step `2`, where PCSX-Redux takes `56`.
+    ///
+    /// REF: FUN_800243F0 (0x800249E4, 0x80024A0C, 0x80024A50..0x80024A68)
+    fn side_band_read_vsyncs(&mut self, part: usize) -> u16 {
+        use legaia_engine_system::sound_state::{
+            SIDE_BAND_READ_VSYNCS, SIDE_BAND_SLOT6_READS_VSYNCS,
+        };
+        /// A slot-3 bank's window and a slot-6 bank's two reads, `0x34800`,
+        /// `0x25800` and `0xF000` bytes.
+        const WHOLE: u16 = 0x69;
+        const PARTS: [u16; 2] = [0x4B, 0x1E];
+        let bank = side_band_bank_for_request(self.audio.sound_stream.requested);
+        let to = bank
+            .and_then(|b| self.sound_entry_lba(b.prot_entry))
+            .unwrap_or(super::battle_prestage::SIDE_BAND_BLOCK_LBA);
+        if bank.is_some_and(|b| b.slot == 6) {
+            let part = part.min(1);
+            let behind = if part == 1 { u32::from(PARTS[0]) } else { 0 };
+            self.field_read_vsyncs(to + behind, PARTS[part], SIDE_BAND_SLOT6_READS_VSYNCS[part])
+        } else {
+            self.field_read_vsyncs(to, WHOLE, SIDE_BAND_READ_VSYNCS)
+        }
     }
 
     /// The side-band slot's request and acknowledge words (`_DAT_8007BABC`,

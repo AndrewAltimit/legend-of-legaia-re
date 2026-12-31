@@ -321,6 +321,10 @@ pub struct LegaiaRuntime {
     /// behind it at a dim
     /// ([`crate::boot_title::LegaiaRuntime::boot_title_backdrop_draws_json`]).
     pub(crate) boot_continue: Option<legaia_engine_session::ContinueScreen>,
+    /// The save number of the last confirmed Load or Save, which the next
+    /// card screen's block cursor opens on
+    /// ([`legaia_engine_menus::save_screen::SaveScreenFlow::save_number`]).
+    pub(crate) last_save_number: u8,
     /// How many attract hand-offs the title has finished unplayed this
     /// session. The countdown fires as it does natively and the movie plays
     /// through the page's FMV lane ([`crate::play_fmv`]); a page without that
@@ -516,17 +520,27 @@ pub struct LegaiaRuntime {
     /// the scene entry once the save has landed, or by the next tick when
     /// the page declined the entry.
     pub(crate) bgm_handoff_pending: bool,
+    /// What the running scene was doing when a start was cancelled over it,
+    /// and when that was ([`LegaiaRuntime::play_keep_playing`]).
+    pub(crate) interrupted_script: Option<(
+        Option<(String, u64)>,
+        legaia_engine_core::world::RunningScript,
+    )>,
     /// The loading window over the page's long loads ([`crate::play_loading`]).
     pub(crate) load_window: legaia_engine_screens::load_window::LoadWindow,
     /// The next entry leaves its render state to a second call
     /// ([`LegaiaRuntime::play_load_split_entry`]).
     pub(crate) load_split_entry: bool,
+    /// The scene's render state is being built ([`Self::step_render_state`]).
+    pub(crate) occluder_build: Option<crate::play::OccluderBuild>,
     /// A new version of the running pack being prepared, and its warnings
     /// ([`LegaiaRuntime::stage_expansion_reload`]).
     pub(crate) staged_reload: Option<(
         legaia_engine_scene_host::expansion_preload::StagedReload,
         Vec<String>,
     )>,
+    /// The last pack read ([`crate::pack_read`]).
+    pub(crate) pack_read: crate::pack_read::PackRead,
     /// The native launch switches the page throws at runtime
     /// ([`crate::play_toggles`]), re-asserted on every scene entry.
     pub(crate) page_toggles: crate::play_toggles::PageToggles,
@@ -650,6 +664,7 @@ impl LegaiaRuntime {
             play_menu: None,
             boot_front_end: None,
             boot_continue: None,
+            last_save_number: 0,
             boot_title_attract_skips: 0,
             title_atlas: None,
             boot_logos_atlas: None,
@@ -698,7 +713,10 @@ impl LegaiaRuntime {
             page_output_on: true,
             bgm_handoff_pending: false,
             load_window: Default::default(),
+            interrupted_script: None,
             load_split_entry: false,
+            occluder_build: None,
+            pack_read: Default::default(),
             staged_reload: None,
             page_toggles: Default::default(),
             screen_gate: Default::default(),

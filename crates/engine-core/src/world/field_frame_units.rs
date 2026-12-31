@@ -773,6 +773,10 @@ pub const PROBE_MODEL_ENTRY_CYCLES: i32 = 18;
 const LIST_DROPPED_CYCLES: i64 = 61;
 const LIST_SYSTEM_CYCLES: i64 = 50;
 const LIST_SYSTEM_ENTRIES: i64 = 5;
+/// What an animated actor (draw kind `1`) at render scale `0` adds to a
+/// dropped entry: `FUN_8001B964` entered and left at its `+0x72` test
+/// (`209` cycles the entry, `retail-exec actor-units` on `balden2`).
+pub(super) const POSED_ZERO_SCALE_CYCLES: i32 = 209 - LIST_DROPPED_CYCLES as i32;
 /// A CLUT-walk actor's list entry (`FUN_8001ADA4` case `0xB`): `103` cycles
 /// while its accumulator is under the frame's hold, `1541..1544` on the
 /// frame it copies its cell (`retail-exec actor-draws` on `map01`'s and
@@ -1329,11 +1333,45 @@ const BOX_TYPING_CYCLES: i64 = 300;
 const BOX_TYPING_BYTE_CYCLES: i64 = 52;
 const BOX_MARK_CYCLES: i64 = 290;
 
+/// A side tile of the box's border, one a side for each started `16` lines of
+/// the centre rect, and the two quads of its fill, which a rect folded to no
+/// height drops: the skin emitter `FUN_8002C69C` costs `6197` cycles on the
+/// recompiler's clock at three rows (`42` lines), `5825` folded to `21`,
+/// `5453` at `5` and `4570` at none (`retail-exec frame-cost --calls --funcs
+/// 8002C69C,801D84D0` over the fold behind `uru` `P2[32]`'s box at vsync
+/// `1377`).
+const BOX_SIDE_TILE_CYCLES: i64 = 186;
+const BOX_FILL_CYCLES: i64 = 511;
+/// The pager around a folding box's emitter, over its idle call.
+const BOX_FOLD_PAGER_CYCLES: i64 = -38;
+/// What the pager's call on the rest behind a box spares of its idle call:
+/// it returns ahead of its dispatch (`457` cycles against `937`).
+const PAGER_REST_SAVED_CYCLES: i64 = 480;
+
+/// What a closed box's fold adds to the pager's tick at collapse `ramp`: the
+/// skin alone, on a centre rect three rows tall less the ramp's share.
+fn box_fold_cycles(ramp: i64) -> i64 {
+    use legaia_engine_dialog::dialog_window::WINDOW_ROWS;
+    let full = WINDOW_ROWS as i64 * 0xF - 3;
+    let height = (full * (0x1000 - ramp)) >> 12;
+    let tiles = |h: i64| h.div_euclid(16) + i64::from(h % 16 != 0);
+    BOX_SKIN_CYCLES + BOX_FOLD_PAGER_CYCLES
+        - 2 * (tiles(full) - tiles(height)) * BOX_SIDE_TILE_CYCLES
+        - if height == 0 { BOX_FILL_CYCLES } else { 0 }
+}
+
 /// What the dialogue box adds to the pager's tick.
 fn box_cycles(f: &FieldFrameFeatures) -> i64 {
     let n = i64::from;
     if f.box_drawn == 0 {
-        return 0;
+        return if f.pager_resting {
+            -PAGER_REST_SAVED_CYCLES
+        } else {
+            0
+        };
+    }
+    if f.box_fold_ramp > 0 && !f.box_unframed {
+        return box_fold_cycles(n(f.box_fold_ramp));
     }
     let first = f.box_typing && f.box_glyphs <= 1;
     let (glyphs, hidden) = if first {
@@ -1527,17 +1565,14 @@ impl CostClock {
     }
 }
 
-/// The interrupts a field frame's time takes on PCSX-Redux, in hblanks x
-/// 100, by the vblanks the time spans: none, one, two. A vblank lands in
-/// the frame's time whole or not at all, so the time steps by the
+/// The interrupts a field frame's time takes on PCSX-Redux's interpreter, in
+/// hblanks x 100, by the vblanks the time spans: none, one, two. A vblank
+/// lands in the frame's time whole or not at all, so the time steps by the
 /// interrupt's cost as it crosses each `263` hblanks, rather than growing a
-/// share of one per hblank of work. Read off the PCSX-Redux walk films of
-/// the frame-cost set (`12,740` frames under the `0x2D0` rung): each
-/// frame's measured time against the interpreter's work for the same frame
-/// with no interrupt taken (`retail-exec frame-cost`), `2.2` hblanks a
-/// frame inside one vblank (DMA and CD-ROM completions), `13.8` across one,
-/// `22.6` across two. A third adds a vblank's handler (`11` hblanks).
-const FRAME_INTERRUPT_X100: [i64; 3] = [215, 1376, 2262];
+/// share of one per hblank of work. Read as [`RECOMPILER_INTERRUPT_X100`] is:
+/// over the same states each figure stands `0.3..0.5` hblanks above the
+/// recompiler's. A third vblank adds its handler (`11` hblanks).
+const FRAME_INTERRUPT_X100: [i64; 3] = [290, 1445, 2625];
 const VBLANK_HANDLER_X100: i64 = 1100;
 /// [`FRAME_INTERRUPT_X100`] on the recompiler's clock
 /// ([`recompiler_saved_cycles`]): the ring sample `retail-exec frame-cost
@@ -1630,7 +1665,12 @@ fn recompiler_saved_cycles(f: &FieldFrameFeatures) -> i64 {
             })
         + if f.emitter_up { 180 } else { 0 }
         + 31
-        + if f.box_drawn > 0 { 336 } else { 34 }
+        + match (f.box_drawn, f.box_fold_ramp) {
+            (0, _) => 34,
+            (_, 0) => 336,
+            // The emitter's `51` beside the idle call's.
+            _ => 34 + 51,
+        }
         + n(f.parts) * 5
         + n(f.cycler_parts) * 90
         + n(f.part_image_moves) * 75
@@ -1746,8 +1786,9 @@ pub struct ScoreEvents {
     /// Voice records a start or replay of the score re-levelled ahead of
     /// this calc ([`SCORE_REATTACH_FLUSH_CYCLES`]).
     pub reattached: u32,
-    /// Busy voices the note-ons' allocation scans passed.
-    pub scanned: u32,
+    /// The cycles the note-ons' allocation scans spent on busy voices
+    /// (`Sequencer::vsync_walks`).
+    pub scan_cycles: u32,
     /// Voices the volume and pan changes re-mixed.
     pub remixed: u32,
     /// Voices the note-offs released.
@@ -1762,8 +1803,8 @@ pub struct ScoreEvents {
 /// - `NOTE`: a one-tone note-on outside its voice scan (`2544`) and the scan
 ///   `FUN_80066B00` returning the first voice (`994`).
 /// - `LAYER`: a further tone (`2084`) and its scan.
-/// - `SCANNED`: each busy voice a scan passes (`62..124`, by which of its
-///   comparisons the record takes).
+/// - The busy voices a scan passes are counted by path as it runs
+///   ([`ScoreEvents::scan_cycles`]).
 /// - `FLUSH`: a keyed voice in the next calc's flush `FUN_80065BAC`.
 /// - `MIX`, `REMIXED`: a volume or pan change that matches no record, and
 ///   each record it re-mixes in `FUN_8006861C`.
@@ -1774,7 +1815,6 @@ pub struct ScoreEvents {
 mod recompiler_score {
     pub const NOTE: i64 = 2_544 + 994 + 11;
     pub const LAYER: i64 = 2_084 + 994;
-    pub const SCANNED: i64 = 96;
     pub const FLUSH: i64 = 995;
     pub const MIX: i64 = 1_950 + 11;
     pub const REMIXED: i64 = 450;
@@ -1813,7 +1853,7 @@ pub fn score_event_cycles_on(ev: ScoreEvents, clock: CostClock) -> u32 {
         + n(ev.programs) * r::PROGRAM
         + n(ev.controls) * r::CONTROL
         + n(ev.extra_layers) * r::LAYER
-        + n(ev.scanned) * r::SCANNED
+        + n(ev.scan_cycles)
         + n(ev.reattached) * SCORE_REATTACH_FLUSH_CYCLES)
         .clamp(0, i64::from(u32::MAX)) as u32
 }
@@ -1984,6 +2024,27 @@ pub fn score_vblank_cycles(keyed: u32, flushed: u32, events: ScoreEvents) -> u32
 /// line reads the same offset (`11.6..12.6`) for the vblank's entry
 /// through the exception vector.
 pub const VSYNC_RETURN_OFFSET_X100: i64 = VBLANK_HANDLER_X100;
+
+/// What the pacer still runs behind its cost read, in cycles on PCSX-Redux's
+/// interpreter, its recompiler and a console: from the counter `VSync(1)`
+/// reads (`0x8005FBB4`), through the ring's update and the step
+/// (`0x80017044..0x800171C0`), to the vblank count `VSync(step)` holds its
+/// wait against (`0x8005FC34`). A vblank that lands inside it is counted
+/// already when the wait starts, so the frame runs on to the next one.
+/// `retail-exec marks` reads `2957..2966`, `2913..2922` and `3018..3025`.
+///
+/// REF: FUN_800173BC, FUN_80016B6C, FUN_8005FB84
+pub const PACER_TAIL_CYCLES: [i64; 3] = [2960, 2916, 3020];
+
+/// [`PACER_TAIL_CYCLES`] on `clock`, in hblanks x 100.
+pub fn pacer_tail_x100(clock: CostClock) -> i64 {
+    let cycles = match clock {
+        CostClock::Interpreter => PACER_TAIL_CYCLES[0],
+        CostClock::Recompiler => PACER_TAIL_CYCLES[1],
+        CostClock::Console => PACER_TAIL_CYCLES[2],
+    };
+    cycles * 10_000 / CYCLES_PER_HBLANK_X100
+}
 
 /// The interrupt time, in hblanks x 100, of a frame whose work is
 /// `work_x100`: the count of vblanks its time `work + interrupts` spans,
@@ -2165,11 +2226,120 @@ pub const FLOOR_SCAN_MISS_CYCLES: u32 = 17;
 pub const FLOOR_SCAN_COLUMN_CYCLES: u32 = 26;
 pub const FLOOR_SCAN_HIT_CYCLES: u32 = 22;
 
-/// One more field-VM op in a record's slice: the runner's loop
-/// (`FUN_80039B7C`, `214` cycles) and the dispatcher's path less its actor
-/// find (`FUN_801DE840`, `170..413`, mean `245`), on `kor5` `P2[5]`'s
-/// sixteen-op raise.
-pub const RECORD_OP_CYCLES: u32 = 214 + 245;
+/// The runner's own loop around one more op of a slice (`FUN_80039B7C`,
+/// `0x80039C84..0x80039D64` and back): the gap between one dispatcher call's
+/// return and the next one's entry on the recompiler clock.
+pub const RECORD_OP_LOOP_CYCLES: u32 = 43;
+/// Op `0x23`'s arm (`0x801DEBBC..0x801DECE4`) less the floor sample it takes
+/// for an actor: the seat, the tile bytes and the relink `FUN_801D81E0`.
+pub const PLACE_ACTOR_OP_CYCLES: u32 = 571;
+
+/// One call of the field VM's dispatcher `FUN_801DE840` on the op at `code`,
+/// less its actor find and less what an arm hands to a routine priced on its
+/// own (op `0x23`'s floor sample, op `0x35`'s replay, a re-centre).
+///
+/// Read call by call off film and save states with `retail-exec frame-cost
+/// --recompiler-clock --calls --funcs 801DE840,8003C83C`, over `4,500` ops of
+/// town, dungeon and cutscene scripts. The cost follows the opcode: the flag
+/// families, the jumps, the waits and the tests each read one value whatever
+/// the scene. Where an arm has several paths the entry is the common one
+/// (`0x22` reads `393..702`, `4C 51` `813..1141`, `4C 70` `230..1468`).
+/// An op not sampled takes `245`, the mean of a plain arm.
+///
+/// REF: FUN_801DE840
+pub fn record_op_cycles(code: &[u8]) -> u32 {
+    let Some(&op) = code.first() else {
+        return 0;
+    };
+    let operand = |i: usize| {
+        code.get(1 + usize::from(op & 0x80 != 0) + i)
+            .copied()
+            .unwrap_or(0)
+    };
+    match op & 0x7F {
+        0x21 => 123,
+        0x22 => 410,
+        0x23 => PLACE_ACTOR_OP_CYCLES,
+        0x26 => 135,
+        0x2B..=0x2D => 188,
+        0x2E | 0x2F => 141,
+        0x31 | 0x32 | 0x38 => 200,
+        0x33 => 154,
+        // The spawn by the operand's class.
+        0x34 => match operand(0) >> 4 {
+            0 => 2069,
+            1 => 2363,
+            3 => 6148,
+            _ => 245,
+        },
+        // Sub-op 1 prints the track's name (`FUN_800567A8` at `0x801E0128`),
+        // sub-op 2 is priced less the stop it calls (`BGM_SLOT_STOP_CYCLES`).
+        0x35 if operand(2) == 1 => 10_361,
+        0x35 if operand(2) == 2 => 165,
+        0x35 => 190,
+        0x36 => 240,
+        0x40 => 128,
+        0x42 => 145,
+        0x43 if operand(0) == 0x0A => 2348,
+        0x43 if operand(0) == 0x17 => 11_470,
+        0x44 => 2821,
+        // A camera snap or a glide of the masked fields; a mask with the
+        // `0x80` bit writes one pair more on the snap's path.
+        0x45 => match (
+            u16::from_le_bytes([operand(2), operand(3)]),
+            operand(1) & 0x80,
+        ) {
+            (0, 0) => 1291,
+            (0, _) => 1732,
+            (_, 0) => 2370,
+            (_, _) => 2483,
+        },
+        0x46 => 172,
+        0x47 => 215,
+        0x49 => 131,
+        0x4A => 159,
+        0x4B => 448,
+        0x4C => match operand(0) {
+            0x13 => 237,
+            0x14 => 1612,
+            0x20 => 161,
+            0x25 | 0x26 => 174,
+            0x30 | 0x31 => 180,
+            0x38 => 2081,
+            0x40 | 0x49 => 271,
+            0x42 => 287,
+            0x45 => 526,
+            0x48 => 388,
+            0x50 => 599,
+            0x51 => 1029,
+            0x53 => 265,
+            0x60 => 1606,
+            0x61 => 967,
+            0x70 => 330,
+            0x71 => 253,
+            0x72 => 245,
+            0x73 => 520,
+            // A light write of no colour returns early.
+            0x81 if code.get(3..6).is_some_and(|c| c == [0, 0, 0]) => 299,
+            0x81 => 593,
+            0x83 => 438,
+            0x85 => 268,
+            0xC0 => 501,
+            0xC2 => 228,
+            0xC6 => 235,
+            0xCB => 219,
+            0xCD => 418,
+            0xCF => 206,
+            _ => 245,
+        },
+        0x4D => 237,
+        0x4E => 252,
+        0x50..=0x5F => 161,
+        0x60..=0x6F => 167,
+        0x70..=0x7F => 172,
+        _ => 245,
+    }
+}
 /// The actor find `FUN_8003C83C`: its fixed path and an actor it passes.
 pub const ACTOR_FIND_CYCLES: u32 = 37;
 pub const ACTOR_FIND_STEP_CYCLES: u32 = 18;
@@ -2252,7 +2422,7 @@ pub(super) fn part_halting_tick_cycles(sprite: bool, ops: u16) -> u32 {
 /// while the record is parked on its text (`retail-exec actor-ticks` over
 /// `1200` film states' frames: every one of the `156` at `259` with a box up,
 /// the box-less ones at `508` and a multiple of an op more). The ops past the
-/// first are [`RECORD_OP_CYCLES`]'s.
+/// first are [`record_op_cycles`]'s.
 const RECORD_CONTEXT_CYCLES: i64 = 508;
 const RECORD_CONTEXT_TEXT_CYCLES: i64 = 259;
 
@@ -2918,7 +3088,7 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
     // The frame's mid-scene camera re-centres, whose sweep the field VM runs
     // inside the tick pass.
     let tick = tick + k(n(f.event_cycles), fc::EVENT);
-    let tick = tick + k(n(f.floor_scan_cycles), 1000);
+    let tick = tick + k(n(f.floor_scan_cycles) + n(f.ramp_walk_cycles), 1000);
     let tick = tick
         + if f.mask_widget && f.counted_paths {
             k(TICK_MASK_WIDGET_CYCLES, 1000)
@@ -3089,6 +3259,41 @@ fn derived_field_frame_split(f: &FieldFrameFeatures) -> ([i32; 6], i64, [i64; 6]
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A record op is charged by its opcode, past an extended op's target
+    /// byte, and never by one figure for all.
+    #[test]
+    fn a_record_op_costs_what_its_arm_does() {
+        assert_eq!(record_op_cycles(&[]), 0);
+        assert_eq!(record_op_cycles(&[0x26, 0, 0]), 135);
+        assert_eq!(record_op_cycles(&[0x23, 1, 2, 3, 4]), PLACE_ACTOR_OP_CYCLES);
+        assert_eq!(
+            record_op_cycles(&[0x4C, 0x51, 0]),
+            record_op_cycles(&[0xCC, 0xF8, 0x51, 0])
+        );
+        assert_eq!(record_op_cycles(&[0x4C, 0x81, 0, 0, 0, 0]), 299);
+        assert_eq!(record_op_cycles(&[0x4C, 0x81, 0, 8, 8, 8]), 593);
+    }
+
+    /// A folding box costs the skin emitter's walk of the rect left: a tile a
+    /// side less as each `16` lines go, and no fill at no height. The totals
+    /// are `FUN_8002C69C`'s over `uru` `P2[32]`'s fold.
+    #[test]
+    fn a_folding_box_costs_the_rect_it_has_left() {
+        let open = box_fold_cycles(1);
+        assert_eq!(open - box_fold_cycles(0x800), 6197 - 5825);
+        assert_eq!(open - box_fold_cycles(0xE00), 6197 - 5453);
+        assert_eq!(open - box_fold_cycles(0x1000), 6197 - 4570);
+        let f = |fold: u16, rest| FieldFrameFeatures {
+            box_drawn: u32::from(fold > 0),
+            box_fold_ramp: fold.into(),
+            pager_resting: rest,
+            ..Default::default()
+        };
+        assert_eq!(box_cycles(&f(0x800, false)), box_fold_cycles(0x800));
+        assert_eq!(box_cycles(&f(0, true)), -PAGER_REST_SAVED_CYCLES);
+        assert_eq!(box_cycles(&f(0, false)), 0);
+    }
 
     /// The fade lengths the cutscene films' retail sides read off the
     /// libsnd play flags (`0x21` from the arm to the floor): `korb3` `P2[2]`'s
@@ -3912,52 +4117,52 @@ mod tests {
     fn a_frames_interrupts_step_by_the_vblanks_it_spans() {
         assert_eq!(
             frame_interrupt_x100(200 * 100, false, CostClock::Interpreter),
-            215
+            290
         );
-        // `260 + 2.2` stays inside the first vblank; `261 + 2.2` crosses it.
+        // `260 + 2.9` stays inside the first vblank; `261 + 2.9` crosses it.
         assert_eq!(
             frame_interrupt_x100(260 * 100, false, CostClock::Interpreter),
-            215
+            290
         );
         assert_eq!(
             frame_interrupt_x100(261 * 100, false, CostClock::Interpreter),
-            1376
+            1445
         );
         assert_eq!(
             frame_interrupt_x100(480 * 100, false, CostClock::Interpreter),
-            1376
+            1445
         );
         assert_eq!(
             frame_interrupt_x100(662 * 100, false, CostClock::Interpreter),
-            2262
+            2625
         );
         assert_eq!(
             frame_interrupt_x100(780 * 100, false, CostClock::Interpreter),
-            2262 + 1100
+            2625 + 1100
         );
         // From the `VSync` return the first vblank lands `11` hblanks
-        // sooner: `249 + 2.2` stays inside it, `250 + 2.2` crosses, and so
+        // sooner: `249 + 2.9` stays inside it, `250 + 2.9` crosses, and so
         // on past each rung (`nilboa` `P2[11]`'s box frames, about `257` of
         // work, run `269..286` on retail).
         assert_eq!(
             frame_interrupt_x100(249 * 100, true, CostClock::Interpreter),
-            215
+            290
         );
         assert_eq!(
             frame_interrupt_x100(250 * 100, true, CostClock::Interpreter),
-            1376
+            1445
         );
         assert_eq!(
             frame_interrupt_x100(257 * 100, true, CostClock::Interpreter),
-            1376
+            1445
         );
         assert_eq!(
             frame_interrupt_x100(500 * 100, true, CostClock::Interpreter),
-            1376
+            1445
         );
         assert_eq!(
             frame_interrupt_x100(504 * 100, true, CostClock::Interpreter),
-            2262
+            2625
         );
     }
 

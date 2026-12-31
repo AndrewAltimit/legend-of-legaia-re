@@ -26,6 +26,7 @@ use psx_ram_image::ScenarioManifest;
 
 use crate::audio_sweep::{RetailAudio, TrackBank};
 use crate::audio_trace_oracle::TraceBgmDirector;
+use crate::pcm_lag::{Energy, contenders};
 use crate::retail_compare::enumerate_corpus;
 
 /// libsnd's per-slot record pointer table (`_DAT_801CD2C0[16]`).
@@ -202,7 +203,61 @@ pub fn retail_position(ram: &[u8], bank: &TrackBank, entry: &[u8]) -> Result<Ret
     })
 }
 
-/// Run `track` vsync by vsync until the sequencer reaches `pos`, then render
+/// The director playing `entry` from its top, at `pos`'s volume and output mode.
+fn director_at_top(entry: &[u8], pos: &RetailSeqPosition) -> TraceBgmDirector {
+    let mut d = TraceBgmDirector::new();
+    d.master_vol = pos.seq_vol;
+    d.start_owned_vab(pos.track, entry);
+    d.spu_mut().mono = pos.mono;
+    d
+}
+
+/// The vsyncs the score takes from its top to `pos`, on the pass of it `pass`
+/// names (`0`: the first whose wait is the state's own). The sequencer alone
+/// says it, so nothing is mixed on the way: a pass the score never comes to is
+/// half an hour of it.
+pub fn vsyncs_to_position(
+    entry: &[u8],
+    pos: &RetailSeqPosition,
+    pass: u32,
+    emitter: EmitterStaging,
+) -> Result<usize> {
+    let mut d = director_at_top(entry, pos);
+    let exact = pass == 0;
+    let mut left = if exact { EXACT_PASS_SEARCH } else { pass };
+    let mut prev_next = 0;
+    let budget = if exact { 60 * 3600 } else { 60 * 1800 };
+    for stepped in 0..budget {
+        let (next, wait) = d
+            .sequencer()
+            .map_or((0, None), |s| (s.next_event(), s.pump_wait()));
+        if exact && next == pos.event && wait == Some(pos.wait) {
+            return Ok(stepped);
+        }
+        // One vsync can fire past the event outright, and a later pass waits
+        // it out with its own carry, so the wait need not recur exactly.
+        if prev_next < pos.event && next >= pos.event {
+            left = left.saturating_sub(1);
+            if exact && left == 0 {
+                break;
+            }
+        }
+        if !exact && left == 0 && (next != pos.event || wait.is_some_and(|w| w <= pos.wait)) {
+            return Ok(stepped);
+        }
+        prev_next = next;
+        let spu: *mut Spu = d.spu_mut();
+        if let Some(s) = d.sequencer_mut() {
+            s.stage_external_voices(emitter.mask_on(stepped as u64));
+            // SAFETY: the director's SPU and sequencer are disjoint fields.
+            s.step_vsync(unsafe { &mut *spu });
+        }
+    }
+    let seq = d.sequencer().map(|s| (s.next_event(), s.loop_count()));
+    bail!("the sequencer never reached {pos:?}; it stands at {seq:?}");
+}
+
+/// Run `track` the `stepped` vsyncs to `pos` ([`vsyncs_to_position`]), then render
 /// `samples` stereo samples, one vsync every `vsync_samples`. `seq_vols`, when
 /// given, is the sequence volume of each rendered vsync ([`duck_schedule`]).
 #[allow(clippy::too_many_arguments)]
@@ -211,7 +266,7 @@ pub fn render_aligned(
     pos: &RetailSeqPosition,
     samples: usize,
     vsync_samples: f64,
-    pass: u32,
+    stepped: usize,
     verbose: bool,
     stems: Option<&Path>,
     seq_vols: Option<&[u8]>,
@@ -220,14 +275,6 @@ pub fn render_aligned(
     state: Option<&psx_mednafen::SaveState>,
     lost_calc: Option<usize>,
 ) -> Result<Vec<i16>> {
-    let fresh = || {
-        let mut d = TraceBgmDirector::new();
-        d.master_vol = pos.seq_vol;
-        d.start_owned_vab(pos.track, entry);
-        d.spu_mut().mono = pos.mono;
-        d
-    };
-    let mut d = fresh();
     // The score's calcs since its top, for the emitter's frame phase.
     let calcs = std::cell::Cell::new(0u64);
     let step = |d: &mut TraceBgmDirector, carry: &mut f64, out: Option<&mut Vec<i16>>| {
@@ -247,50 +294,14 @@ pub fn render_aligned(
             o.extend_from_slice(&buf);
         }
     };
-    let mut carry = 0.0;
-    let mut found = false;
-    let exact = pass == 0;
-    let mut left = if exact { EXACT_PASS_SEARCH } else { pass };
-    let mut prev_next = 0;
-    let budget = if exact { 60 * 3600 } else { 60 * 1800 };
-    let mut stepped = 0usize;
-    for _ in 0..budget {
-        let (next, wait) = d
-            .sequencer()
-            .map_or((0, None), |s| (s.next_event(), s.pump_wait()));
-        if exact && next == pos.event && wait == Some(pos.wait) {
-            found = true;
-            break;
-        }
-        // One vsync can fire past the event outright, and a later pass waits
-        // it out with its own carry, so the wait need not recur exactly.
-        if prev_next < pos.event && next >= pos.event {
-            left = left.saturating_sub(1);
-            if exact && left == 0 {
-                break;
-            }
-        }
-        if !exact && left == 0 && (next != pos.event || wait.is_some_and(|w| w <= pos.wait)) {
-            found = true;
-            break;
-        }
-        prev_next = next;
-        step(&mut d, &mut carry, None);
-        stepped += 1;
-    }
-    if !found {
-        let seq = d.sequencer().map(|s| (s.next_event(), s.loop_count()));
-        bail!("the sequencer never reached {pos:?}; it stands at {seq:?}");
-    }
-    // The run is deterministic, so it is run again from a silent history
-    // phased to arrive where the state's stands: which flush a silent voice
-    // is let go on, and so which voice a later note takes, depends on it.
-    d = fresh();
-    calcs.set(0);
+    // Run from a silent history phased to arrive where the state's stands:
+    // which flush a silent voice is let go on, and so which voice a later note
+    // takes, depends on it.
+    let mut d = director_at_top(entry, pos);
     if let Some(s) = d.sequencer_mut() {
         s.set_silent_ring_phase(usize::from(pos.silent_phase) + 16 - stepped % 16);
     }
-    carry = 0.0;
+    let mut carry = 0.0;
     // The vsync each voice was last keyed on, for the verbose ages.
     let mut keyed = [(0u32, 0usize); psx_mednafen::spu::NUM_VOICES];
     for at in 0..stepped {
@@ -1006,9 +1017,13 @@ pub fn fit_cast_offset(
         dot / ee.max(1.0).sqrt()
     };
     let reach = (f64::from(reach_vsyncs.max(1)) * RETAIL_VSYNC_SAMPLES) as i64;
-    (center - reach..=center + reach)
-        .max_by(|a, b| fit(*a).total_cmp(&fit(*b)))
-        .unwrap_or(0)
+    let energy = Energy::new(&c);
+    let ee = |d: i64| Some(energy.over(-d, n as i64 - d).max(1.0).sqrt());
+    contenders(&c, &left, (center - reach, center + reach), 1, ee)
+        .into_iter()
+        .map(|d| (d, fit(d)))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(0, |(d, _)| d)
 }
 
 /// The tick of the engine's cast recording that stands where the state does,
@@ -1084,12 +1099,6 @@ pub fn fit_cast_offset_after_wait(
     if span == 0 {
         return (offset, window);
     }
-    let best = |from: i64, to: i64, step: usize| {
-        (from..=to)
-            .step_by(step)
-            .max_by(|a, b| fit(*a).total_cmp(&fit(*b)))
-            .unwrap_or(offset)
-    };
     // The coarse pass reads the two sides' loudness, not their waveforms: a
     // voice's waveform correlation repeats at its pitch period, so a 64-sample
     // grid over it lands on whichever side lobe the grid happens to sample,
@@ -1122,17 +1131,35 @@ pub fn fit_cast_offset_after_wait(
         }
         d / (ea * eb).sqrt().max(1e-9)
     };
-    let coarse = (offset + window.0..=offset + window.1)
-        .step_by(ENVELOPE_BLOCK / 4)
-        .max_by(|&a, &b| {
-            let ea = env(&left, split as i64 + a, blocks);
-            let eb = env(&left, split as i64 + b, blocks);
-            ncc(&cast_env, &ea).total_cmp(&ncc(&cast_env, &eb))
+    // The shifts lie a quarter block apart, so a block's level is one of a
+    // grid's, and each serves every shift that reads it.
+    let quarter = ENVELOPE_BLOCK / 4;
+    let (from, to) = (offset + window.0, offset + window.1);
+    let shifts = (from..=to).step_by(quarter).count();
+    let grid: Vec<f64> = (0..shifts + blocks * 4)
+        .map(|i| env(&left, split as i64 + from + (i * quarter) as i64, 1)[0])
+        .collect();
+    let coarse = (0..shifts)
+        .map(|i| {
+            let e: Vec<f64> = (0..blocks).map(|b| grid[i + b * 4]).collect();
+            (from + (i * quarter) as i64, ncc(&cast_env, &e))
         })
-        .unwrap_or(offset);
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(offset, |(d, _)| d);
     // Every sample of the block either side: a coarser step can straddle the
     // narrow true peak and settle on a side lobe a period off.
-    (best(coarse - block, coarse + block, 1), window)
+    let voice: Vec<f64> = (split..split + span)
+        .map(|k| mono(cast, k as i64, 1.0))
+        .collect();
+    let opens = split as i64 + coarse - block;
+    let around: Vec<f64> = (opens..opens + span as i64 + 2 * block).map(left).collect();
+    let fine = contenders(&voice, &around, (0, 2 * block), 1, |_| Some(1.0))
+        .into_iter()
+        .map(|i| coarse - block + i)
+        .map(|d| (d, fit(d)))
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(offset, |(d, _)| d);
+    (fine, window)
 }
 
 /// `add` into `pcm`, shifted the way [`score_window`] reads a lag: retail's
@@ -1222,6 +1249,7 @@ pub fn piece_cast_score(
         }
         Some(dot / (ll * cc + 1e-9).sqrt())
     };
+    let energy = Energy::new(&c);
     let (mut best, mut at, mut lags) = (Vec::new(), Vec::new(), Vec::new());
     for t0 in (WINDOW..n.saturating_sub(WINDOW)).step_by(WINDOW) {
         // Past a CD-seek wait the voice stands on its own offset, as the mix
@@ -1248,10 +1276,20 @@ pub fn piece_cast_score(
             continue;
         };
         // Every other sample, then every sample around the winner.
-        let coarse = (offset - reach..=offset + reach)
-            .step_by(2)
-            .filter_map(|d| corr(t0, d).map(|k| (k, d)))
-            .max_by(|a, b| a.0.total_cmp(&b.0));
+        let heard = &left[t0..t0 + WINDOW];
+        let ll: f64 = heard.iter().map(|l| l * l).sum();
+        // The cast sample under the window's first: `t0 - d`.
+        let at0 = |d: i64| t0 as i64 - d;
+        let span = (at0(offset + reach), at0(offset - reach));
+        let coarse = contenders(heard, &c, span, 2, |k| {
+            (k >= 0 && k + WINDOW as i64 <= c.len() as i64)
+                .then(|| (ll * energy.over(k, k + WINDOW as i64) + 1e-9).sqrt())
+        })
+        .into_iter()
+        .rev()
+        .map(at0)
+        .filter_map(|d| corr(t0, d).map(|k| (k, d)))
+        .max_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, d0)) = coarse else { continue };
         let Some((k, d)) = (d0 - 2..=d0 + 2)
             .filter_map(|d| corr(t0, d).map(|k| (k, d)))
@@ -1542,12 +1580,13 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
             .verbose
             .then(|| psx_mednafen::SaveState::from_path(&path))
             .transpose()?;
+        let stepped = vsyncs_to_position(&track_bytes, &pos, args.pass, emitter_staged)?;
         let mut pcm = render_aligned(
             &track_bytes,
             &pos,
             args.samples,
             args.vsync_samples,
-            args.pass,
+            stepped,
             args.verbose,
             args.stems.as_deref(),
             None,
@@ -1588,7 +1627,7 @@ pub fn run(args: PcmRetailArgs) -> Result<()> {
                     &pos,
                     args.samples,
                     args.vsync_samples,
-                    args.pass,
+                    stepped,
                     false,
                     None,
                     (!vols.is_empty()).then_some(vols.as_slice()),
@@ -1811,6 +1850,7 @@ pub fn score_window(retail: &[i16], engine: &[i16]) -> PcmScore {
     };
     let r = side(retail, MEDNAFEN_RECORD_GAIN);
     let e = side(engine, 1.0);
+    let energies = Energy::new(&e);
     let mut corrs = Vec::new();
     let mut residuals = Vec::new();
     let mut lags = Vec::new();
@@ -1833,11 +1873,23 @@ pub fn score_window(retail: &[i16], engine: &[i16]) -> PcmScore {
             let s = start as i64 + lag;
             (s >= 0).then(|| e.get(s as usize..s as usize + WINDOW))?
         };
+        let over = |lag: i64| energies.over(start as i64 + lag, (start + WINDOW) as i64 + lag);
+        let lags_tried: Vec<i64> = if center.is_some() {
+            (mid - reach..=mid + reach).collect()
+        } else {
+            let s = start as i64;
+            contenders(a, &e, (s + mid - reach, s + mid + reach), stride, |k| {
+                at(k - s).map(|_| (energy * over(k - s) + 1e-9).sqrt())
+            })
+            .into_iter()
+            .map(|k| k - s)
+            .collect()
+        };
         let mut best: Option<(f64, i64)> = None;
-        for lag in (mid - reach..=mid + reach).step_by(stride) {
+        for lag in lags_tried {
             let Some(b) = at(lag) else { continue };
             let dot: f64 = a.iter().zip(b).map(|(x, y)| x * y).sum();
-            let eb: f64 = b.iter().map(|y| y * y).sum();
+            let eb = over(lag);
             let c = dot / (energy * eb + 1e-9).sqrt();
             if best.is_none_or(|(k, _)| c > k) {
                 best = Some((c, lag));

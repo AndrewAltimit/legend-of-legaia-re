@@ -28,6 +28,14 @@ impl SceneHost {
         self.entry_vram = Some(vram);
     }
 
+    /// The next scene entry loads over `vram`, as a door's entry loads over the
+    /// image of the scene it leaves (`WorldToggles::field_vram_carry`): a
+    /// harness that enters a scene cold hands over what stood there. It takes
+    /// the place of a title's image staged since.
+    pub fn enter_over_vram(&mut self, vram: psx_tim::Vram) {
+        self.left_vram = Some(vram);
+    }
+
     /// Where a save written now would resume: the loaded scene's CDNAME
     /// label and its banner name (the scene MAN's section 2, the string
     /// retail's `FUN_8003AEB0` installs as the entry banner and copies into
@@ -71,6 +79,7 @@ impl SceneHost {
             assets: None,
             resources: None,
             entry_vram: None,
+            left_vram: None,
             model_bank: legaia_engine_scene::model_bank::SceneModelBank::default(),
             frame_time: legaia_engine_core::FrameTime::new(),
             map_resolver: Box::new(NullMapIdResolver),
@@ -208,6 +217,9 @@ impl SceneHost {
         self.world.abandon_live_battle();
         // The same for a minigame left up.
         self.world.abandon_live_minigame();
+        // And for a window one of the departing scene's scripts opened: a
+        // shop, a prize counter, an inn or coin panel.
+        self.world.abandon_scene_screens();
         // Scene-to-scene teardown sweep over the actor pool. Retail's field
         // initialiser `FUN_801D6704` runs `FUN_801D7518` once per actor list
         // on a **warp** entry (`_DAT_8007B8B8 == 2`) and not on a cold one -

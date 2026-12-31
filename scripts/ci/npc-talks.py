@@ -69,6 +69,22 @@ CACHE_CASTS = REPO / "captures/film-retail/npc-talks-casts"
 # `frame_cost`), where a frame ran past its step and the step alone does not
 # say when the next one opened. These win over the older film.
 CACHE_RING = REPO / "captures/film-retail/npc-talks-ring"
+# The recorder sets a breakpoint, so a talk runs on PCSX-Redux's interpreter,
+# as its folder's `pcsx.log` says. These nine were recorded again with
+# `run_probe.sh --fast` and copied beside another run's log: their frame times
+# are the recompiler's. Each is named with its recording, so that a talk
+# recorded once more goes by its own log.
+ON_RECOMPILER = {
+    "jiji_field_door_hop:14": "7c708ad61d37",
+    "retockin_field_route_walk:36": "620c3a47b151",
+    "retockin_field_route_walk:39": "3319cb1a9dfe",
+    "retona_field_card_boot:22": "379f55fcbf27",
+    "tunnelc_field_route_walk:10": "1750587a54e3",
+    "tunnelc_field_route_walk:11": "1b655a6c1ce6",
+    "tunnelc_field_route_walk:12": "dd61e5271aac",
+    "tunnelc_field_route_walk:18": "3537023631a6",
+    "vozz_field_card_boot:26": "e62c0c0f411a",
+}
 BASELINE = REPO / "scripts/ci/npc-talks-baseline.json"
 MANIFEST = REPO / "scripts/scenarios.toml"
 LIBRARY = REPO / "saves/library"
@@ -255,6 +271,15 @@ SEATS = {"rand": ("RAND",), "step": ("STEP",), "press": ("PRESS",), "rand+step":
 RACE = 4
 
 
+def recording(src, flat):
+    return hashlib.sha1((src / f"{flat}.a.csv").read_bytes()).hexdigest()[:12]
+
+
+def copied_core(src, label, flat):
+    """The core of a talk its folder's log does not speak for, or `None`."""
+    return "recompiler" if ON_RECOMPILER.get(f"{label}:{flat}") == recording(src, flat) else None
+
+
 def film(job, seats=(), early=0):
     label, flat, cache, out, exe = job
     src, dst = cache / label, out / label
@@ -266,7 +291,8 @@ def film(job, seats=(), early=0):
                LEGAIA_RC_WALK_FILM=f"{press}-{press + 4}:CROSS",
                LEGAIA_RC_WALK_POKE=poke,
                LEGAIA_RC_WALK_PAGE=str(PAGE_AFTER), LEGAIA_RC_WALK_TICKS=str(n + 1),
-               LEGAIA_RC_WALK_OUT=str(dst / f"{flat}.csv"))
+               LEGAIA_RC_WALK_OUT=str(dst / f"{flat}.csv"),
+               **lane_guards.frame_price_env(src, "npc-talks", copied_core(src, label, flat)))
     env.update({f"LEGAIA_SEAT_WALK_{k}": str(src / f"{flat}.p.csv") for k in seats if k != "PRESS"})
     library, manifest = LIBRARY, MANIFEST
     if "@" in label:
@@ -384,7 +410,7 @@ def retired(r):
 
 def compare(cache, out, label, flat):
     rp, ra = read(cache / label / f"{flat}.p.csv"), read(cache / label / f"{flat}.a.csv")
-    digest = hashlib.sha1((cache / label / f"{flat}.a.csv").read_bytes()).hexdigest()[:12]
+    digest = recording(cache / label, flat)
     ep, ea = read(out / label / f"{flat}.csv"), read(out / label / f"{flat}.actors.csv")
     rt, et = actor_tracks(ra, "vsync"), actor_tracks(ea, "tick")
     # The placement whose record ran, which need not be the one pressed at.

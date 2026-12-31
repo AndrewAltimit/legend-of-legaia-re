@@ -128,12 +128,13 @@ XA-driven pass grows in the loaded frames.
 The engine takes the interrupts out of the unloaded price (`frame_interrupt_in_x100`) and prices the
 rest by the battle's law (`field_xa_loaded_frame_cost`):
 
-- The stop watch's polls take a fixed share of the time, `.684` on PCSX-Redux's recompiler and
-  `.688` on its interpreter ([how the share is
+- The stop watch's polls take a fixed share of the time, `.690` on PCSX-Redux's recompiler and
+  `.694` on its interpreter ([how the share is
   read](../battle-stage-camera/frame-cost-grounded.md#polls-share-of-the-time)). The work stretches
   by what they leave.
-- Each vblank the frame reaches adds its handler whole and unstretched, because the kernel masks the
-  CD while a handler runs. The first lands about `252` hblanks in, and the others every `263`.
+- Each vblank the frame reaches adds its handler unstretched, because the kernel masks the CD while a
+  handler runs. One that lands inside a poll runs no pad exchange, and the price is the mean of both
+  cases. The first lands about `252` hblanks in, and the others every `263`.
 
 The share comes from battle recordings only. On the field it reads the measured time of `266` loaded
 frames within `2.1` hblanks in the mean on each of three lines (Zeto's defeat, `juui1`'s vortex and

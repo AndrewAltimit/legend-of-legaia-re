@@ -83,6 +83,7 @@ pub fn write_camera_csv(retail: &Side, engine: &Side, out: &Path) -> Result<bool
         .map_or(0, |r| r.t.saturating_sub(crate::cast_sequence::MAX_LAG));
     let r = Side {
         dir: retail.dir.clone(),
+        read: retail.read.clone(),
         rows: retail
             .rows
             .iter()

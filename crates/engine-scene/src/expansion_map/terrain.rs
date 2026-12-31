@@ -162,7 +162,17 @@ pub fn tile_meshes(
     stp: &std::collections::BTreeMap<u16, u16>,
     vram: Option<&psx_tim::Vram>,
 ) -> Result<Vec<TileMesh>> {
-    tile_meshes_in(def, grid, s, foam, stp, vram, 0..grid.width * grid.height)
+    let quads = TileQuads::of(grid, s, foam, vram);
+    tile_meshes_in(
+        def,
+        grid,
+        s,
+        foam,
+        stp,
+        vram,
+        &quads,
+        0..grid.width * grid.height,
+    )
 }
 
 /// One map tile's terrain mesh.
@@ -245,7 +255,46 @@ fn tile_key(
     ContentKey::of_bytes(&b)
 }
 
+/// What every step of a map's tile meshes reads.
+#[derive(Debug, Clone)]
+struct TileQuads {
+    /// Each tile's quads, row-major.
+    buckets: Vec<Vec<(usize, usize)>>,
+    /// [`shared_key`].
+    shared: String,
+    /// The mesher asks the VRAM which cells were written, not what they hold
+    /// (`Vram::prim_has_texture_data`).
+    written: String,
+}
+
+impl TileQuads {
+    fn of(
+        grid: &TileGrid,
+        s: &TerrainSurface,
+        foam: Option<&FoamSheet>,
+        vram: Option<&psx_tim::Vram>,
+    ) -> Self {
+        let f = &s.field;
+        let mut buckets = vec![Vec::new(); grid.width * grid.height];
+        for j in 0..f.rows - 1 {
+            let r = owner(j, f.res, f.skirt, grid.height);
+            for i in 0..f.cols - 1 {
+                let c = owner(i, f.res, f.skirt, grid.width);
+                buckets[r * grid.width + c].push((i, j));
+            }
+        }
+        Self {
+            buckets,
+            shared: shared_key(s, foam),
+            written: vram.map_or(String::new(), |v| {
+                ContentKey::of_bytes(v.written_bytes()).to_hex()
+            }),
+        }
+    }
+}
+
 /// [`tile_meshes`] of the tiles `tiles` counts, row-major.
+#[allow(clippy::too_many_arguments)]
 fn tile_meshes_in(
     def: &MapDef,
     grid: &TileGrid,
@@ -253,35 +302,20 @@ fn tile_meshes_in(
     foam: Option<&FoamSheet>,
     stp: &std::collections::BTreeMap<u16, u16>,
     vram: Option<&psx_tim::Vram>,
+    all: &TileQuads,
     tiles: std::ops::Range<usize>,
 ) -> Result<Vec<TileMesh>> {
-    let f = &s.field;
-    let (res, skirt) = (f.res, f.skirt);
-    let qc = f.cols - 1;
-    let mut buckets: Vec<Vec<(usize, usize)>> = vec![Vec::new(); grid.width * grid.height];
-    for j in 0..f.rows - 1 {
-        let r = owner(j, res, skirt, grid.height);
-        for i in 0..qc {
-            let c = owner(i, res, skirt, grid.width);
-            buckets[r * grid.width + c].push((i, j));
-        }
-    }
-    let shared = shared_key(s, foam);
-    // The mesher asks the VRAM which cells were written, not what they hold
-    // (`Vram::prim_has_texture_data`).
-    let written = vram.map(|v| ContentKey::of_bytes(v.written_bytes()).to_hex());
-    let written = written.as_deref().unwrap_or("").as_bytes();
     if tiles.start == 0 {
         TILES_MEMO.begin_build();
     }
     let mut out = Vec::new();
-    for (k, quads) in buckets.iter().enumerate() {
-        if quads.is_empty() || !tiles.contains(&k) {
+    for (k, quads) in (tiles.clone()).zip(&all.buckets[tiles]) {
+        if quads.is_empty() {
             continue;
         }
         let (c, r) = ((k % grid.width) as u16, (k / grid.width) as u16);
         let (cx, cz) = def.tile_centre(c, r);
-        let key = tile_key(&shared, s, quads, [cx, cz], stp, written);
+        let key = tile_key(&all.shared, s, quads, [cx, cz], stp, all.written.as_bytes());
         let raw = match TILES_MEMO.get(&key) {
             Some(raw) => (*raw).clone(),
             None => {
@@ -302,7 +336,7 @@ fn tile_meshes_in(
 }
 
 /// Terrain tiles meshed a step of [`mesh_library_tiles`].
-const TILES_A_STEP: usize = 768;
+const TILES_A_STEP: usize = 96;
 
 /// Mesh the next [`TILES_A_STEP`] tiles of the map's terrain into `lib`, for
 /// [`super::build_field_image`] to take. `true` while tiles are left; `false`
@@ -317,18 +351,23 @@ pub fn mesh_library_tiles(
         return Ok(false);
     };
     let count = grid.width * grid.height;
+    let vram = lib.terrain_vram.as_ref().map(|v| &*v.0);
+    let foam = lib.foam_sheet.as_ref();
     let mut made = lib.terrain_tiles.take().unwrap_or_default();
+    let quads = (made.quads.take()).unwrap_or_else(|| TileQuads::of(grid, &s, foam, vram));
     let end = (made.next + TILES_A_STEP).min(count);
     made.meshes.extend(tile_meshes_in(
         def,
         grid,
         &s,
-        lib.foam_sheet.as_ref(),
+        foam,
         &lib.stp_cluts,
-        lib.terrain_vram.as_ref().map(|v| &*v.0),
+        vram,
+        &quads,
         made.next..end,
     )?);
     made.next = end;
+    made.quads = (end < count).then_some(quads);
     lib.terrain_tiles = Some(made);
     Ok(end < count)
 }
@@ -338,6 +377,8 @@ pub fn mesh_library_tiles(
 pub struct LibraryTiles {
     next: usize,
     meshes: Vec<TileMesh>,
+    /// Kept until the last step.
+    quads: Option<TileQuads>,
 }
 
 impl LibraryTiles {
@@ -382,7 +423,7 @@ fn tile_mesh(
     let res = f.res;
     let qc = f.cols - 1;
     let mut vertices: Vec<[i16; 3]> = Vec::new();
-    let mut index: std::collections::HashMap<[i16; 3], u16> = Default::default();
+    let mut index: legaia_tmd::mesh::FastMap<[i16; 3], u16> = Default::default();
     let mut vert = |p: [i16; 3]| -> u16 {
         *index.entry(p).or_insert_with(|| {
             vertices.push(p);

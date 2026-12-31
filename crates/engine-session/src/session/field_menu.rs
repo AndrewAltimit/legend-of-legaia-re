@@ -225,6 +225,13 @@ impl<S: AudioSink> BootSession<S> {
             self.field_menu_sub = None;
             self.save_flow.reset();
             let world = &mut self.host.world;
+            // The menu actor's last state hands the field's mode back and
+            // restarts the battle pre-stage's loader from its first file
+            // (`DAT_8007B648 = 0` at `0x800243D0`). A `kor` Door of Light
+            // finds the third member's head on the drive when it warps, and
+            // the departure waits that read out.
+            // REF: FUN_80024190
+            world.restart_battle_prestage_loader();
             if reload {
                 world.menu.suspended_mode = Some(self.field_menu_resume);
             } else {

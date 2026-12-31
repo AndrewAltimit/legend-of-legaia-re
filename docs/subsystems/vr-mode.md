@@ -33,6 +33,7 @@ page's `play-app.js` / `play-view-*.js`.
 - [The world -> XR transform](#the-world---xr-transform) · [why the world is mirrored](#why-the-world-is-mirrored)
 - [World scale](#world-scale)
 - [Viewing modes: first-person](#viewing-modes-first-person)
+- [Fights on the play page](#fights-on-the-play-page)
 - [Spawn placement](#spawn-placement)
 - [Controls](#controls)
 - [Availability + diagnostics](#availability--diagnostics)
@@ -42,9 +43,9 @@ page's `play-app.js` / `play-view-*.js`.
 ## Differences in the render path
 
 The flat renderer stays the single source of geometry. `TmdRenderer`
-(`webgl-tmd.js`) is untouched: VR uploads no mesh, compiles no shader and
-reorders no draw. Exactly two things fork, and both fork *around*
-`renderAssembled` rather than inside it.
+(`webgl-tmd.js`) is shared: VR uploads no mesh, compiles no shader and
+reorders no draw, and sets one flag on it (`trueTexels`, below). Two things
+fork, both *around* `renderAssembled` rather than inside it.
 
 **The framebuffer + viewport.** The XR frame loop binds the
 `XRWebGLLayer`'s framebuffer, then draws the scene once per `XRView`.
@@ -83,14 +84,27 @@ an eye is drawing and delegates to the original otherwise. The shadow is
 installed on the first `Enter VR` press and is inert whenever no session is
 running.
 
-Per eye:
+Per eye, with `u` world units per metre:
 
 ```
-vp = view.projectionMatrix · view.transform.inverse.matrix · W
+vp = u · view.projectionMatrix · view.transform.inverse.matrix · W
 ```
 
 where `W` is the world -> XR transform below. The renderer multiplies that
 by each draw's model matrix exactly as it always has.
+
+The factor `u` does not change the picture. It puts the clip `w` in world units, which the
+depth cue, the fog and the log-of-w depth read.
+
+Three rules of the game's own screen are off while an eye draws, because a head is not the
+game's camera:
+
+- the overworld's bend, the per-primitive near reject and the GTE's register limits
+  (`_stageFrameState`). The near reject drops a whole primitive that comes close to the eye,
+  which removed the ground and the bodies around the viewer;
+- screen-linear texturing (`u_true_texels`). Texels follow the surface instead, or the ground
+  under the viewer slides and tears as the head moves;
+- the battle draw's own culls: a body behind the battle camera still draws (`set_vr_view`).
 
 ## The world -> XR transform
 
@@ -199,6 +213,50 @@ terrain under the framing centre, and the right stick's altitude axis is
 disabled - locomotion walks the surface, up hills and down to the coast.
 Off-terrain samples fall back to the sea plane (`y = 0`).
 
+## Fights on the play page
+
+A fight has its own place, in either viewing mode. The headset stands on the stage floor under
+the spot where the battle camera opens, faces the middle of the enemies, and stays there until
+the fight is over: the battle camera's sweeps, orbits and close-ups move the flat picture only.
+`play_battle_vr_stand` computes the place on the fight's first drawn frame, so a headset put on
+later in the fight stands in the same spot. The scale is the field's times the battle world
+scale (`76 * 4` units per metre), which makes a fighter person-sized.
+
+The page holds the place through the VR handle's `takeover` hook: a mode record that stands in
+for the picked mode while the hook returns it. When the fight ends the hook returns null and the
+picked mode places the viewer again, on the player in first-person and behind them in Spectator.
+
+| Mode | Controllers in a fight |
+|---|---|
+| First-person | Left stick = D-pad, trigger or A = Cross, B = Circle, X = Triangle, Y = Start |
+| Spectator | Free flight as in the field; A returns to the opening place. The keyboard drives the menus |
+
+The battle menus and gauges are on the [panel](#the-2d-panel).
+
+## The 2D panel
+
+The play page draws the game's 2D layer (battle menus and gauges, talk windows, the pause menu,
+shops) on an overlay canvas, which a headset does not show. In both viewing modes the same picture
+stands in the headset on a flat panel with a clear background, 2 metres in front of the viewer and
+1.3 metres high. It is drawn over the scene, so no wall or fighter hides it.
+
+The panel is placed in the room and does not follow the head, so it can be read by looking around on
+it, and a snap turn or a walk leaves it in front of the viewer. When the viewer turns more than 50
+degrees away from it or steps more than 0.6 metres, it is placed again in front of them.
+
+`_drawVrPanel` (`site/js/play-view-frame.js`) composes the overlay canvas into a texture, and in a
+fight the damage and heal numerals over it, since those are screen primitives and not on the canvas.
+The VR handle's `panel` hook hands the texture to `PanelPass` in `site/js/vr-mode.js`, which draws it
+into each eye after the scene. A frame whose 2D layer did not change keeps the texture.
+
+In first-person the left stick is the D-pad while a talk window, a menu or a shop is up, and Y opens
+the pause menu. In Spectator the keyboard drives them.
+
+The PlayStation pixel look is off in the headset: its 320 x 240 grid is the flat screen's.
+
+These are not on the panel: the full-screen fades and bars of the field, the transition into a fight,
+the minigames' own screens (their pieces are screen primitives), and movies.
+
 ## Spawn placement
 
 The world overview spawns at the framing centre on the sea plane (`y = 0`),
@@ -243,7 +301,7 @@ Free-fly modes (spectator / diorama / the full-map view):
 
 Play-page first-person swaps the contract: left stick = drive the player
 through the engine (gaze-relative), right stick X = snap turn, trigger or
-A = Cross (talk / confirm), B = Circle (cancel); altitude, rescale and the
+A = Cross (talk / confirm), B = Circle (cancel), X = Triangle, Y = Start; altitude, rescale and the
 home reset are inert (the rig is anchored to the player).
 
 Axes are read `xr-standard`-first (thumbstick on axes 2/3), falling back to
@@ -347,6 +405,10 @@ from inside the frame callback. That pins:
   heading matches the gaze even when wall collision deflects the realized
   path), the rig tracks the player while walking, and the mode toggle
   swaps scales live (read back through `window.__vrDebug()`);
+- a fight on the play page, in both modes: over a whole fight the viewer's place does not change
+  while the battle camera takes hundreds of poses, entering VR during a fight gives the opening
+  place, and the end of the fight returns first-person to the player's feet with the stick
+  walking them again;
 - ground mode on the world overview: the rig's Y equals the terrain
   sampler's height under it at spawn, after locomotion, and under an
   attempted altitude push (no free-fly), at 76 units/m;

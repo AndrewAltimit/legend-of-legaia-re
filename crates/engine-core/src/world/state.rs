@@ -148,6 +148,10 @@ pub struct World {
     /// (`World::reprice_field_frame_in_flight`): the stop watch's `Pause`
     /// falls that far into the frame, whichever vsync prices it.
     pub field_cost_open_xa_left: u16,
+    /// The ramp pool's walk as the field frame in flight opened, in cycles
+    /// (`World::field_ramp_walk_cycles`): a ramp its own scripts install
+    /// takes its first visit on the next frame.
+    pub field_cost_open_ramp_walk: u32,
     /// See [`Self::field_cost_open_xa_left`]; `Some` only inside a re-price.
     pub field_cost_xa_left_open: Option<u16>,
     /// The cycles of the one-off tick work owed to the frame in flight's
@@ -690,6 +694,7 @@ impl World {
             field_cost_open_cyclers: (0, 0, 0, 0, 0, None),
             field_cost_repricing: false,
             field_cost_open_xa_left: 0,
+            field_cost_open_ramp_walk: 0,
             field_cost_xa_left_open: None,
             field_cost_event_cycles: 0,
             field_table_built: 0,
@@ -1012,8 +1017,10 @@ impl World {
     // REF: FUN_800560B4
     // REF: FUN_8004F0E8
     pub fn begin_new_game(&mut self) {
-        // A New Game started over a live battle leaves that battle first.
+        // A New Game started over a live battle leaves that battle first, and
+        // a minigame, whose coins and story flags are the old game's.
         self.abandon_live_battle();
+        self.abandon_live_minigame();
         // The credits latch goes with the executable reload a new game
         // follows.
         self.audio.credits_latch = false;
@@ -1060,7 +1067,10 @@ impl World {
         self.party.party_actor_slots.clear();
         self.party.field_list_emptied = false;
         self.party.picker_party = false;
-        self.minigames.point_card = 0;
+        // The purses and records live in the same zeroed window: coins, points,
+        // the pond's words and the dance's (`FUN_8001DCF8`,
+        // `0x8001DE70..0x8001DE98`).
+        self.minigames.clear_saved_words();
         self.party.inventory.clear();
         self.pending_scene_transition = None;
         self.pending_named_scene_transition = None;
@@ -1086,6 +1096,8 @@ impl World {
             t.reset();
         }
         self.battle.end = None;
+        // The records' ailment words are in that window too.
+        self.battle.status_effects = Default::default();
         self.game_over = false;
         self.game_over_hold = false;
         self.clock.play_time_seconds = 0;

@@ -105,7 +105,7 @@ and a cast's random sequence is its own.
 | `conc3_mist_night_free` | 38 | `P1[4]` tests flag `0x3E5`, which the running `P2[10]` raised after the scene loaded |
 | `garmel_zeto_defeat_pre_line` | 29 | `P2[12]` drops its shadow, ahead of the running `P2[14]` |
 | `koin3_disco_king_points_box_displayed` | 49, 75 | Moved by `P2[5]`, which raises no flag |
-| `kor5_p2_5_pre_raise` | 9 to 13 | Turned by `P2[4]`, ahead of the running `P2[5]` |
+| `kor5_p2_5_pre_raise` | 9 to 13 | Turned to actor `0x18` by `P2[4]` (`4C 85` at `+0x0048`), ahead of the running `P2[5]` |
 | `nilboa_*`, `nivora_cutscene_delilas_intro` | 39, 40, 49, 50 | Several events, one of them on a flag cleared since (`0x00D`) |
 | `conc2_room_116_68`, `urudre2_room_116_68` | 41, 33 | A mirror image (`4C 86`) that holds the pose it had before the recorder moved the player |
 | `credits_edson_*` | 8 | One heading unit, turning to a walker |

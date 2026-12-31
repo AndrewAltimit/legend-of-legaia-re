@@ -688,6 +688,10 @@ impl GridCamera {
 
     /// Pass 1's class of the cell whose probe point is (`x`, `z`).
     fn class(&self, (x, z): (i32, i32)) -> CellVis {
+        if let Some(own) = &self.own {
+            let mac3 = own.depth([x, i32::from(implied_y(x)), z]);
+            return classify_cell(mac3.clamp(-0x8000, 0x7FFF) as i32);
+        }
         let ir3 = self.view(x, z)[2].clamp(-32768.0, 32767.0);
         classify_cell(ir3.floor() as i32)
     }
@@ -936,13 +940,28 @@ pub fn grid_walk(
 ) -> GridWalk {
     let camera = GridCamera::new(pose, world_scale, grid_focus_shift(pose.focus));
     let mut out = GridWalk::open(height);
+    // A cell's outer corners are its neighbours' too: each is projected once,
+    // by the first cell in range that asks for it.
+    let (x0, z0) = grid_origin(width, height);
+    let corner = |col: i32, row: i32| camera.sxy((x0 + col * CELL_PITCH, z0 + row * CELL_PITCH));
+    let mut near = vec![None; usize::from(width.max(0) as u16) + 1];
+    let mut far = near.clone();
     for row in 0..i32::from(height) {
-        for col in 0..i32::from(width) {
+        for (col, k) in (0..i32::from(width)).zip(0usize..) {
             out.cell(camera.class(probe_point(width, height, col, row)), || {
-                let l = cell_lattice(width, height, col, row);
-                [l[0][0], l[0][2], l[2][0], l[2][2]].map(|p| camera.sxy(p))
+                let at = |line: &mut [Option<_>], i: usize, row| {
+                    *line[k + i].get_or_insert_with(|| corner(col + i as i32, row))
+                };
+                [
+                    at(&mut near, 0, row),
+                    at(&mut near, 1, row),
+                    at(&mut far, 0, row + 1),
+                    at(&mut far, 1, row + 1),
+                ]
             });
         }
+        std::mem::swap(&mut near, &mut far);
+        far.fill(None);
     }
     out
 }

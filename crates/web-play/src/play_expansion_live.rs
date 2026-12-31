@@ -331,7 +331,7 @@ impl LegaiaRuntime {
             ExpansionReloadSeat::Field { map, .. } => Some(map.as_str()),
             _ => None,
         };
-        let staged = host.stage_expansion_reload(std::sync::Arc::new(pack), map);
+        let staged = host.stage_expansion_reload(pack, map);
         self.staged_reload = Some((staged, warnings));
         json!({ "ok": true, "staged": true })
     }
@@ -385,7 +385,7 @@ impl LegaiaRuntime {
             return v;
         }
         let mut reentered = false;
-        if let ExpansionReloadSeat::Field { map, seat } = before {
+        if let ExpansionReloadSeat::Field { map, seat, sound } = before {
             let has = self
                 .scene_host
                 .host()
@@ -399,9 +399,12 @@ impl LegaiaRuntime {
                     Ok(_) => {
                         reentered = true;
                         *self.scene_host.camera_mut() = camera;
-                        // A reload is not an arrival: no banner, no fade.
-                        if let Some(h) = self.scene_host.host_mut() {
-                            h.settle_expansion_reload();
+                        // A reload is not an arrival: no banner, no fade, and
+                        // the music plays on.
+                        let plays_on = (self.scene_host.host_mut())
+                            .is_some_and(|h| h.settle_expansion_reload(sound));
+                        if !plays_on && let Some(d) = self.scene_host.director_mut() {
+                            d.last_started = None;
                         }
                     }
                     Err(e) => {
@@ -1281,6 +1284,7 @@ mod tests {
         m.edges.clear();
         m.decals.clear();
         m.emitters.clear();
+        m.ceiling = None;
         m.scatter.truncate(1);
         let decorated = !m.scatter.is_empty();
         if let Some(b) = m.scatter.first_mut() {
@@ -1495,6 +1499,20 @@ mod tests {
                 }
                 let bytes = bundle(&pack.to_files().unwrap());
                 let t = std::time::Instant::now();
+                let mut longest = std::time::Duration::ZERO;
+                let mut time = |step: &mut dyn FnMut() -> bool| {
+                    loop {
+                        let t = std::time::Instant::now();
+                        let more = step();
+                        longest = longest.max(t.elapsed());
+                        if !more {
+                            break;
+                        }
+                    }
+                };
+                // Read, prepared and built in steps, as the page does it.
+                rt.expansion_read_begin(&bytes, false);
+                time(&mut || rt.expansion_read_step(0.0));
                 let v = rt.stage_expansion_reload_core(&bytes, false);
                 if v["ok"] != true {
                     // The edit broke a rule: the page would not send it.
@@ -1502,19 +1520,12 @@ mod tests {
                     continue;
                 }
                 assert_eq!(v["staged"], true, "{v}");
-                let mut longest = std::time::Duration::ZERO;
-                loop {
-                    let t = std::time::Instant::now();
-                    let more = rt.step_expansion_reload_core(0.0);
-                    longest = longest.max(t.elapsed());
-                    if !more {
-                        break;
-                    }
-                }
+                time(&mut || rt.step_expansion_reload_core(0.0));
                 let staged = t.elapsed();
                 let v = rt.commit_expansion_reload_core();
                 assert_eq!(v["reentered"], true, "{v}");
-                assert!(rt.rebuild_render_state().is_ok());
+                time(&mut || rt.play_load_step_render_state(0.0).is_ok_and(|more| more));
+                assert!(rt.field.is_some());
                 eprintln!(
                     "{map} {done}: {:?}, staged in {staged:?}, longest step {longest:?}",
                     t.elapsed()

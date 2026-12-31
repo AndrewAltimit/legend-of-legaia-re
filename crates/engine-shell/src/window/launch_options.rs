@@ -40,6 +40,9 @@ pub struct LaunchFidelity {
     pub pacing: legaia_engine_session::session_switches::Pacing,
     /// The camera-occlusion fade around the player.
     pub occlusion_fade: bool,
+    /// The player walks while a script slides them (`--no-script-walk` keeps
+    /// the standing pose for the session).
+    pub script_walk: bool,
     /// `--pal-50hz`: on a PAL disc, run the sim and the music sequencer on
     /// the PAL console's 50 Hz vsync (`frame_step::VsyncRate::Pal`), five
     /// sixths of the NA pace, as the PAL game plays: pins
@@ -214,6 +217,7 @@ impl LaunchFidelity {
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::default(),
             pacing: legaia_engine_session::session_switches::Pacing::default(),
             occlusion_fade: true,
+            script_walk: true,
             pal_clock: false,
             volumetric_fog: true,
             ssao: true,
@@ -236,6 +240,7 @@ impl LaunchFidelity {
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::retail(),
             pacing: legaia_engine_session::session_switches::Pacing::retail(),
             occlusion_fade: false,
+            script_walk: false,
             pal_clock: false,
             volumetric_fog: false,
             ssao: false,
@@ -292,6 +297,14 @@ pub struct ScreenshotConfig {
     /// call (`PlayWindowApp::set_psx_render`). The panel takes no input in a
     /// scripted run, so this is how a capture switches the look mid-scene.
     pub psx_look_at: std::collections::HashMap<u64, bool>,
+    /// `LEGAIA_CAPTURE_LOOKS=clean=<png>;enhanced=<png>`: the captured tick
+    /// drawn again in these looks ([`CaptureLook`]) before a PSX-mode capture
+    /// child ends, so one seated run gives all three frames.
+    pub looks: Vec<(CaptureLook, std::path::PathBuf)>,
+    /// The tick is captured and [`Self::looks`] are to be drawn.
+    pub looks_due: std::cell::Cell<bool>,
+    /// Where the look being drawn goes.
+    pub look_path: std::cell::RefCell<Option<std::path::PathBuf>>,
     /// `LEGAIA_HUD_COUNTDOWN=<n>`: the field party HUD's idle countdown
     /// (retail's `_DAT_801F348C`) the capture must land on, so a stationary
     /// seat shows the readout exactly when the retail frame does
@@ -849,6 +862,12 @@ pub struct ScreenshotConfig {
     /// `LEGAIA_SEAT_VIEW_WINDOW=<x0:z0:x1:z1>`: a retail state's visible-tile
     /// window (`Camera::seat_unset_view_window`).
     pub seat_view_window: Option<[i8; 4]>,
+    /// `LEGAIA_DIAG_RETURN_VIEW_WINDOW`: the same words off a battle state,
+    /// seated on the first field frame after the return; taken once.
+    pub seat_return_view_window: std::cell::Cell<Option<[i8; 4]>>,
+    /// `LEGAIA_DIAG_RETURN_REGION_BOX`: the walk-region box off a battle
+    /// state, for the field the replay returns to.
+    pub seat_return_region_box: std::cell::Cell<Option<[u8; 4]>>,
     /// `LEGAIA_SEAT_REGION_BOX=<x0:z0:x1:z1>`: a retail state's latched
     /// walk-region box (`World::seat_region_box`).
     pub seat_region_box: Option<[u8; 4]>,
@@ -996,6 +1015,14 @@ pub struct ScreenshotConfig {
     /// return (`World::seat_ambient_part_vm`); taken once.
     pub seat_return_part_vm:
         std::cell::Cell<Option<Vec<legaia_engine_core::world::ambient::AmbientVmSeed>>>,
+    /// `LEGAIA_DIAG_RETURN_PARTS` / `_PART_KEYFRAMES`: the same field's live
+    /// sheets and posed parts whole (`retail_stashed_whole_parts`), seated
+    /// with [`Self::seat_return_part_vm`]: a sheet whose spawner waits longer
+    /// than the replay's field ran has no part to take the program words.
+    pub seat_return_whole_parts:
+        std::cell::Cell<Vec<legaia_engine_core::world::ambient::AmbientPartSeed>>,
+    pub seat_return_part_keyframes:
+        std::cell::Cell<Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed>>,
     /// `LEGAIA_DIAG_RETURN_STREAMS`: the same field's placements, their seats
     /// and motion streams (`retail_stashed_streams`), seated on the same
     /// frame (`World::seed_ambient_stream`); taken once.
@@ -1019,6 +1046,10 @@ pub struct ScreenshotConfig {
     /// counter `_DAT_8007B5FC` out of its RAM, seated on the replay's first
     /// battle frame. A harness seat.
     pub seat_return_step_counter: std::cell::Cell<Option<i32>>,
+    /// `LEGAIA_DIAG_RETURN_TITLE_ROW=<0|1>`: a battle state's title row
+    /// counter (`_DAT_8007B820`), which a party wipe's title opens on. Set by
+    /// the retail-compare image channel.
+    pub seat_return_title_row: std::cell::Cell<Option<u8>>,
     /// `LEGAIA_SEAT_RETURN_FOG_LIVE=n`: a battle state's live fog sheet count
     /// `_DAT_8007BCA8` out of its RAM, seated beside the step counter. The
     /// first pass back in the field compares the count the last field pass
@@ -1732,6 +1763,32 @@ impl SweepLook {
     }
 }
 
+/// A look a PSX-mode capture child draws its captured tick in again
+/// ([`ScreenshotConfig::looks`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CaptureLook {
+    /// `--retail` without `--psx-render`.
+    Clean,
+    /// `--retail --dynamic-lighting`.
+    Enhanced,
+}
+
+impl CaptureLook {
+    fn parse_list(v: &str) -> Vec<(Self, std::path::PathBuf)> {
+        v.split(';')
+            .filter_map(|e| {
+                let (look, path) = e.split_once('=')?;
+                let look = match look {
+                    "clean" => Self::Clean,
+                    "enhanced" => Self::Enhanced,
+                    _ => return None,
+                };
+                Some((look, path.into()))
+            })
+            .collect()
+    }
+}
+
 /// One further draw of a captured tick ([`ScreenshotSweep::aspects`],
 /// [`ScreenshotSweep::looks`]).
 #[derive(Debug, Clone, Copy)]
@@ -1914,6 +1971,11 @@ impl ScreenshotConfig {
                         .collect()
                 })
                 .unwrap_or_default(),
+            looks: std::env::var("LEGAIA_CAPTURE_LOOKS")
+                .map(|v| CaptureLook::parse_list(&v))
+                .unwrap_or_default(),
+            looks_due: Default::default(),
+            look_path: Default::default(),
             prize_at: std::env::var("LEGAIA_SEAT_PRIZE").ok().and_then(|v| {
                 let (t, b) = v.split_once(':')?;
                 Some((t.parse().ok()?, b.parse().ok()?))
@@ -2366,6 +2428,16 @@ impl ScreenshotConfig {
                     .ok()
                     .map(|v| legaia_engine_capture::field_seeds::part_vm_from_env(&v)),
             ),
+            seat_return_whole_parts: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_PARTS")
+                    .map(|v| legaia_engine_capture::field_seeds::whole_parts_from_env(&v))
+                    .unwrap_or_default(),
+            ),
+            seat_return_part_keyframes: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_PART_KEYFRAMES")
+                    .map(|v| legaia_engine_capture::field_seeds::part_keyframes_from_env(&v))
+                    .unwrap_or_default(),
+            ),
             seat_return_streams: std::cell::Cell::new(
                 std::env::var("LEGAIA_DIAG_RETURN_STREAMS")
                     .ok()
@@ -2393,6 +2465,11 @@ impl ScreenshotConfig {
             seat_return_part_vm_armed: std::cell::Cell::new(false),
             seat_return_fog_live: std::cell::Cell::new(
                 std::env::var("LEGAIA_SEAT_RETURN_FOG_LIVE")
+                    .ok()
+                    .and_then(|v| v.trim().parse().ok()),
+            ),
+            seat_return_title_row: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_TITLE_ROW")
                     .ok()
                     .and_then(|v| v.trim().parse().ok()),
             ),
@@ -2481,6 +2558,16 @@ impl ScreenshotConfig {
             seat_view_window: std::env::var("LEGAIA_SEAT_VIEW_WINDOW")
                 .ok()
                 .and_then(|v| legaia_engine_capture::field_seeds::view_window_from_env(&v)),
+            seat_return_region_box: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_REGION_BOX")
+                    .ok()
+                    .and_then(|v| legaia_engine_capture::field_seeds::region_box_from_env(&v)),
+            ),
+            seat_return_view_window: std::cell::Cell::new(
+                std::env::var("LEGAIA_DIAG_RETURN_VIEW_WINDOW")
+                    .ok()
+                    .and_then(|v| legaia_engine_capture::field_seeds::view_window_from_env(&v)),
+            ),
             seat_region_box: std::env::var("LEGAIA_SEAT_REGION_BOX")
                 .ok()
                 .and_then(|v| legaia_engine_capture::field_seeds::region_box_from_env(&v)),
@@ -3270,5 +3357,21 @@ impl ReturnFieldSeat {
             || seat.heading.is_some()
             || seat.player_clip.is_some())
         .then_some(seat)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CaptureLook;
+
+    #[test]
+    fn capture_looks_read_mode_and_path() {
+        assert_eq!(
+            CaptureLook::parse_list("clean=/a/b=c.png;enhanced=/d.png;other=/e.png;"),
+            [
+                (CaptureLook::Clean, "/a/b=c.png".into()),
+                (CaptureLook::Enhanced, "/d.png".into()),
+            ]
+        );
     }
 }

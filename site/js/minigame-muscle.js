@@ -1322,14 +1322,27 @@ window.MgMuscle = (function () {
       drawApGaugePlate(state.spirit ? state.spirit[0] : 100, 100);
     }
 
-    /* The Triangle caption: the green Triangle button circle (its own gap
-     * TIM at PROT.DAT 0x7B00) + the white battle-font line. Open-list seat
+    /* The Triangle button, in the buttons of the pad in use
+     * (`legaiaPadButtonPicture`, the engine's "Controller buttons" rule).
+     * The disc's four circles and four shoulder labels stand side by side in
+     * its own gap TIM at PROT.DAT 0x7B00, 16 px apart, in cell order. */
+    function drawTriButton(x, y) {
+      const p = window.legaiaPadButtonPicture && window.legaiaPadButtonPicture('Triangle');
+      if (p && p.image) {
+        g.drawImage(p.image, x * 2, y * 2, 32, 32);
+        return;
+      }
+      const [sx, sy, w, h] = ai().tri_button.r;
+      blit(6, 0, p ? p.cell * 16 : sx, sy, w, h, x, y);
+    }
+
+    /* The Triangle caption: the button + the white battle-font line. Open-list seat
      * (162,154)/(178,156); closed (12,170)/(28,172) - both packet-read. */
     function drawTriCaption(open) {
       const a = ai();
       if (!a || !artsList().length) return;
       const x = open ? 162 : 12, y = open ? 154 : 170;
-      blit(6, 0, ...a.tri_button.r, x, y);
+      drawTriButton(x, y);
       hudText(open ? 'Button: View Next page' : 'Button: View Hyper Arts list',
         x + 16, y + 2);
     }

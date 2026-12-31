@@ -3549,8 +3549,17 @@ fn cell_levels(ram: &[u8], n: u32) -> Option<legaia_engine_core::world::ambient:
 /// and a VRAM scroller also stand on what they captured, which these words do
 /// not hold, and a posed part on its block ([`retail_part_keyframes`]).
 pub fn retail_whole_parts(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient::AmbientPartSeed> {
+    let mut parts = whole_parts_at(ram, game_anchors::u32_at(ram, STAGER_BUNDLE_PTR));
+    parts.retain(|p| p.record_off < 0x10_0000);
+    parts
+}
+
+/// [`retail_whole_parts`] with each record's offset taken from `base`.
+fn whole_parts_at(
+    ram: &[u8],
+    base: u32,
+) -> Vec<legaia_engine_core::world::ambient::AmbientPartSeed> {
     const RECORD_BYTES: u32 = 0xD8;
-    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
         .filter(|&n| {
@@ -3560,7 +3569,6 @@ pub fn retail_whole_parts(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient:
         })
         .filter_map(|n| {
             let record_off = game_anchors::u32_at(ram, n + 0x48).checked_sub(base)?;
-            (record_off < 0x10_0000).then_some(())?;
             Some(legaia_engine_core::world::ambient::AmbientPartSeed {
                 record_off,
                 words: (0..RECORD_BYTES)
@@ -3579,7 +3587,16 @@ pub fn retail_whole_parts(ram: &[u8]) -> Vec<legaia_engine_core::world::ambient:
 pub fn retail_part_keyframes(
     ram: &[u8],
 ) -> Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed> {
-    let base = game_anchors::u32_at(ram, STAGER_BUNDLE_PTR);
+    let mut parts = part_keyframes_at(ram, game_anchors::u32_at(ram, STAGER_BUNDLE_PTR));
+    parts.retain(|p| p.record_off < 0x10_0000);
+    parts
+}
+
+/// [`retail_part_keyframes`] with each record's offset taken from `base`.
+fn part_keyframes_at(
+    ram: &[u8],
+    base: u32,
+) -> Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed> {
     crate::retail_compare_script::actor_nodes(ram)
         .into_iter()
         .filter(|&n| {
@@ -3591,7 +3608,7 @@ pub fn retail_part_keyframes(
             let record_off = game_anchors::u32_at(ram, n + 0x48).checked_sub(base)?;
             let block = game_anchors::u32_at(ram, n + 0x4C);
             let count = game_anchors::u32_at(ram, game_anchors::u32_at(ram, n + 0x44));
-            (record_off < 0x10_0000 && block != 0 && (1..=64).contains(&count)).then_some(())?;
+            (block != 0 && (1..=64).contains(&count)).then_some(())?;
             let records = block + 8 + 8 * count;
             Some(legaia_engine_core::world::ambient::AmbientKeyframeSeed {
                 record_off,
@@ -3700,6 +3717,22 @@ pub fn retail_stashed_part_vm(
             scroll_countdown: scroll_countdown(ram, n),
         })
         .collect()
+}
+
+/// [`retail_whole_parts`] and [`retail_part_keyframes`] of the field a battle
+/// state will return to, out of the same parked pool. Each `record_off` is
+/// the record's absolute address, as [`retail_stashed_part_vm`]'s. `kor`'s
+/// mist sheets and `map01`'s cloud sheets stand on these through a fight.
+pub fn retail_stashed_whole_parts(
+    ram: &[u8],
+    vram: &[u8],
+) -> (
+    Vec<legaia_engine_core::world::ambient::AmbientPartSeed>,
+    Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed>,
+) {
+    stashed_field_ram(ram, vram).map_or_else(Default::default, |ram| {
+        (whole_parts_at(&ram, 0), part_keyframes_at(&ram, 0))
+    })
 }
 
 /// [`retail_ambient_streams`] of the field a battle state will return to,

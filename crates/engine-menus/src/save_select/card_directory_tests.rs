@@ -30,7 +30,7 @@ fn prefixes_are_the_retail_literals() {
     assert_eq!(CARD_SAVE_PREFIXES[0], b"BASCUS-94254PRO-");
     assert_eq!(CARD_SAVE_PREFIXES[1], b"BISCPS-10059PRO-");
     for p in CARD_SAVE_PREFIXES {
-        assert_eq!(p.len(), CARD_PREFIX_LEN, "retail strncmp length");
+        assert_eq!(p.len(), 16, "retail strncmp length");
     }
 }
 

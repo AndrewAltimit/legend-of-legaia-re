@@ -70,6 +70,7 @@ from pathlib import Path
 
 import film_situations
 import film_variety
+import never_played
 
 REPO = Path(__file__).resolve().parents[2]
 BASELINE = REPO / "scripts" / "ci" / "retail-compare-baseline.json"
@@ -78,7 +79,7 @@ FILM_SETS = REPO / "scripts" / "ci" / "film-sets"
 # The sets whose films play a battle action start to end (`gate` repeats lines
 # of the others; `field-*` hold no battle action).
 ACTION_FILM_SETS = ("seru", "enemy", "strike", "arts", "item", "reaction",
-                    "enemy-gaps", "enemy-seats", "seru-level", "summon-whole", "monster-reaction", "monster-death", "battle-end", "situations")
+                    "enemy-gaps", "enemy-seats", "seru-level", "summon-whole", "monster-reaction", "monster-death", "battle-end", "situations", "enemy-clips")
 PROFILE = "release-test"
 
 # Scene categories a state can stand in (the rest are cutscene, system,
@@ -212,6 +213,7 @@ class Coverage:
         self.film_covers = False  # a film takes an item off the worklist
         self.rank: dict = {}  # key -> sort weight (higher = more valuable)
         self.hint: dict = {}  # key -> where to capture it
+        self.never: dict = {}  # key -> why the game never plays it (`never_played`)
 
     def add(self, key, label, rank=0, hint=""):
         self.items[key] = label
@@ -229,7 +231,7 @@ class Coverage:
             self.scored[key].append(state_label)
 
     def unfilmed(self):
-        keys = [k for k in self.items if not self.filmed[k]]
+        keys = [k for k in self.items if not self.filmed[k] and k not in self.never]
         return sorted(keys, key=lambda k: (-self.rank[k], list(self.items).index(k)))
 
     def counts(self):
@@ -238,8 +240,14 @@ class Coverage:
         scored = sum(1 for k in self.items if self.scored[k])
         return n, held, scored
 
+    def film_counts(self):
+        """`(filmed, items the game plays)`."""
+        played = [k for k in self.items if k not in self.never]
+        return sum(1 for k in played if self.filmed[k]), len(played)
+
     def uncovered(self):
-        keys = [k for k in self.items if not self.held[k] and not (self.film_covers and self.filmed[k])]
+        keys = [k for k in self.items if not self.held[k] and k not in self.never
+                and not (self.film_covers and self.filmed[k])]
         return sorted(keys, key=lambda k: (-self.rank[k], list(self.items).index(k)))
 
 
@@ -464,6 +472,10 @@ def build(census: dict, baseline: dict) -> dict:
         es.add(sid, f"0x{sid:02X} {spell_name.get(sid)}", rank=len(users[sid]),
                hint="cast by " + ", ".join(str(u) for u in users[sid][:6]))
 
+    for mid, sid in ea.items:
+        if why := never_played.attack(mid, None if sid == PHYSICAL else sid):
+            ea.never[mid, sid] = why
+
     pc = dims["player_casts"] = Coverage("player summon-band casts")
     for sid in PLAYER_CASTS:
         if spell_name.get(sid):
@@ -542,6 +554,8 @@ def build(census: dict, baseline: dict) -> dict:
         label = ", ".join(f'{m["id"]} {m["name"]} entry {c["entry"]}' for m, c in who[:4])
         dim = esw if key[0] == "swing" else ec
         dim.add(key, f"{key[0]}: {label}", rank=rows, hint=where(who[0][0]["id"]))
+        if why := never_played.clip([(m["id"], c["entry"]) for m, c in who]):
+            dim.never[key] = why
     pw = dims["party_swings"] = Coverage("party swings (distinct data)")
     swing_data = {}
     for w in disc.get("swings", []):
@@ -726,8 +740,8 @@ def render(result: dict, worklist_rows: int) -> str:
     out += ["", "| Dimension | Items | Held | Scored | Filmed |", "|---|---|---|---|---|"]
     for d in dims.values():
         n, h, s = d.counts()
-        f = n - len(d.unfilmed())
-        film = f"{f} ({f / n:.0%})" if n and d.has_films else "-"
+        f, played = d.film_counts()
+        film = f"{f} of {played} ({f / played:.0%})" if played and d.has_films else "-"
         out.append(f"| {d.name} | {n} | {h} ({h / n:.0%}) | {s} ({s / n:.0%}) | {film} |" if n
                    else f"| {d.name} | 0 | - | - | - |")
     if result["unread_films"]:
@@ -751,6 +765,9 @@ def render(result: dict, worklist_rows: int) -> str:
         un = d.unfilmed()
         out += ["", f"## No film: {d.name} ({len(un)})", ""]
         out += [f"- {d.items[k]}" + ("" if d.held[k] else " [no still either]") for k in un] or ["none"]
+    out += ["", "## Never played by the game", ""]
+    for d in dims.values():
+        out += [f"- {d.items[k]}: {why}" + (" **[a film shows it]**" if d.filmed[k] else "") for k, why in d.never.items()]
     out += result["variety"].render()
     out += ["", "## Scene parts", "",
             "`Variants` is how many settings of the spawn sections' story flags the corpus holds.", "",
@@ -781,7 +798,7 @@ def summary_json(result: dict) -> dict:
     for k, d in result["dims"].items():
         out[k] = dict(zip(("items", "held", "scored"), d.counts()))
         if d.has_films:
-            out[k]["filmed"] = len(d.items) - len(d.unfilmed())
+            out[k]["filmed"], out[k]["played"] = d.film_counts()
     return out
 
 
@@ -807,7 +824,7 @@ def main() -> int:
         n = v["items"] or 1
         print(f'{k:<14} {v["items"]:4} items  held {v["held"]:4} ({v["held"] / n:5.1%})  '
               f'scored {v["scored"]:4} ({v["scored"] / n:5.1%})'
-              + (f'  filmed {v["filmed"]:4} ({v["filmed"] / n:5.1%})' if "filmed" in v else ""))
+              + (f'  filmed {v["filmed"]:4} of {v["played"]:4} ({v["filmed"] / (v["played"] or 1):5.1%})' if "filmed" in v else ""))
     if not a.summary:
         print(f"report -> {a.out / 'report.md'}")
     return 0

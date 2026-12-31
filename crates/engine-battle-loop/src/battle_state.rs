@@ -829,6 +829,10 @@ pub struct BattleState {
     /// (`ActionSteer::approach_idle`), so the seat lands once. `false` on
     /// every ordinary fight.
     pub approach_idle_seated: bool,
+    /// HARNESS: whether a film's `1`-HP party stands on its maximum ahead of
+    /// the driven action (`battle_drive::BattleDrive::steer`): `None` until
+    /// one is found, `Some(false)` once it is back on `1`.
+    pub fatal_hp_held: Option<bool>,
     /// Party melee hits that reached the damage body this battle - each one
     /// a push of retail's damage-number ring (`ctx[+0x273]`, the push at
     /// `0x801EDDE4`), which a blocked hit skips (`bne s7,zero,0x801EE6D4` at
@@ -1244,6 +1248,11 @@ pub struct BattleState {
     pub part_work: legaia_engine_effects::part_cost::PartWork,
     /// See [`Self::part_work`].
     pub part_work_priced: legaia_engine_effects::part_cost::PartWork,
+    /// The actors whose node colour (`+0x74`) is zero as the last priced pass
+    /// left it, a bit an actor slot. Only a draw tick the dispatcher calls
+    /// writes the word (`FUN_8004A908` from `FUN_800480D8`), so a body hidden
+    /// while the camera drops it keeps the colour it was last drawn with.
+    pub dark_nodes: u16,
     /// Halted parts whose nodes the walk still holds: those that halted on
     /// the last priced pass, and on the one before it.
     pub parts_dying: [u32; 2],
@@ -1280,10 +1289,8 @@ pub struct BattleState {
     /// Cycles the commands of a clip cued this pass block it for
     /// (`grounded_cost::CLIP_SEEK_ISSUE_CYCLES`), until the push takes them.
     pub clip_issue_cycles: u64,
-    /// The live audio level `_DAT_8007B910` as this fight's arms have moved
-    /// it, `None` at rest on the configured one, and the halved level the
-    /// frame-begin pass last applied (`grounded_cost::LEVEL_CHANGE_CYCLES`).
-    pub audio_level_live: Option<i32>,
+    /// The live audio level, halved, as the frame-begin pass last applied it
+    /// (`grounded_cost::LEVEL_CHANGE_CYCLES`).
     pub audio_level_applied: Option<i32>,
     /// The voices the score owned where the pass in progress opened on a
     /// changed level.
@@ -1356,12 +1363,12 @@ pub struct BattleState {
     /// The action state the last ring push was made in and the passes made
     /// in it before that one (`measured_frame_cost_at`).
     pub frame_cost_state: Option<(u8, u8)>,
-    /// The battle end's drive reads under the regrounded price
-    /// (`frame_clock::battle_end_read_starts`): the last stage seen, the
-    /// vsyncs since it opened and the stage's reads already started.
-    pub end_read_track: crate::frame_clock::EndReadTrack,
+    /// The battle end's latest data read, whose sectors the passes under it
+    /// are priced with (`frame_clock::EndRead`).
+    pub end_read: Option<crate::frame_clock::EndRead>,
     /// The pass being priced starts one of the battle end's data reads
-    /// ([`Self::end_read_track`]): the grounded table charges its commands.
+    /// ([`Self::end_read`], or the Done band's side-band read on its first
+    /// pass): the grounded table charges its commands.
     pub end_read_issue: bool,
     /// The work the last ring push priced the frame at, before a clip's polls
     /// or an arm table's step (the state's measured base plus its draw load):
@@ -1689,6 +1696,10 @@ pub struct BattleState {
     /// that stores the word after its own framing call frames on this one
     /// (the Spirit / Item band's exit, `battle_cam_inputs::framing_depth`).
     pub sm_ran_frame_height: Option<i16>,
+    /// The framing variant `ctx[+0xD]` as that pass began, which its own
+    /// framing call reads: the approach's in-range exit narrows the byte
+    /// after it (`0x801E305C` ahead of `0x801E321C..0x801E322C`).
+    pub sm_ran_camera_variant: Option<u8>,
     /// The acting seat `ctx[+0x13]` that pass ran on. A pass that ends an
     /// actor's turn (the Done band, the gate `0x5A`) frames that actor, and
     /// the host may arm the next one before the camera steps on the pass.
@@ -2587,6 +2598,7 @@ impl BattleState {
             forced_melee_own_clip: None,
             approach_hold: None,
             approach_idle_seated: false,
+            fatal_hp_held: None,
             party_melee_pushes: 0,
             forced_absorb: false,
             forced_victory_seat: None,
@@ -2662,7 +2674,7 @@ impl BattleState {
             waited_table_words: 0,
             frame_cpu_cost: 0,
             frame_cost_state: None,
-            end_read_track: Default::default(),
+            end_read: None,
             end_read_issue: false,
             frame_work: 0,
             drawn_polys: None,
@@ -2675,7 +2687,6 @@ impl BattleState {
             uncounted_transfers: 0,
             selector_seek_cycles: 0,
             clip_issue_cycles: 0,
-            audio_level_live: None,
             audio_level_applied: None,
             level_change_voices: None,
             pass_open_level_cycles: 0,
@@ -2698,6 +2709,7 @@ impl BattleState {
             reach_snap_polls: 0,
             part_work: Default::default(),
             part_work_priced: Default::default(),
+            dark_nodes: 0,
             parts_dying: [0; 2],
             numerals_drawn: 0,
             pass_opened_on: None,
@@ -2771,6 +2783,7 @@ impl BattleState {
             sm_ran_state: None,
             turn_gate_seat: None,
             sm_ran_frame_height: None,
+            sm_ran_camera_variant: None,
             sm_ran_target_clip: None,
             sm_ran_actor: None,
             seeded_seat: None,

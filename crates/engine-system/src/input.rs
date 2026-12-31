@@ -901,8 +901,10 @@ impl Mapping {
     /// What a prompt names for pad button `button` (`"Cross"`): the key
     /// [`Self::key_label_for_button`] gives, or - while a controller was the
     /// last thing pressed (`pad`) - the button on it that drives `button`,
-    /// in its maker's labels (`"A"`, `"Cross"`, `"Btn 3"`). `None` when
-    /// nothing is bound to it on that device.
+    /// in the labels it is shown with (`"A"`, `"Cross"`). A pad whose buttons
+    /// arrive in its driver's order says nothing about which is which, so its
+    /// prompt keeps the game's own name for the button (Key Config numbers
+    /// them, `"Btn 3"`). `None` when nothing is bound to it on that device.
     pub fn prompt_label(
         &self,
         button: &str,
@@ -911,8 +913,16 @@ impl Mapping {
         match pad {
             None => self.key_label_for_button(button).map(str::to_string),
             Some(style) => {
-                self.gamepad
-                    .label_for(style.space, PadButton::from_name(button)?, style.glyphs)
+                let want = PadButton::from_name(button)?;
+                match style.space {
+                    crate::gamepad::ButtonSpace::Standard => {
+                        self.gamepad.label_for(style.space, want, style.glyphs)
+                    }
+                    crate::gamepad::ButtonSpace::Raw => {
+                        (!self.gamepad.indices_for(style.space, want).is_empty())
+                            .then(|| button.to_string())
+                    }
+                }
             }
         }
     }
@@ -1044,7 +1054,15 @@ mod tests {
             space: ButtonSpace::Standard,
         };
         assert_eq!(m.prompt_label("Cross", Some(ps)).as_deref(), Some("Cross"));
-        let xbox = PadStyle::default();
+        let xbox = PadStyle {
+            glyphs: GlyphSet::Xbox,
+            ..ps
+        };
+        let raw = PadStyle {
+            space: ButtonSpace::Raw,
+            ..xbox
+        };
+        assert_eq!(m.prompt_label("Cross", Some(raw)).as_deref(), Some("Cross"));
         assert_eq!(m.prompt_label("Circle", Some(xbox)).as_deref(), Some("B"));
         m.gamepad.bind(ButtonSpace::Standard, 3, PadButton::Circle);
         assert_eq!(m.prompt_label("Circle", Some(xbox)).as_deref(), Some("Y"));

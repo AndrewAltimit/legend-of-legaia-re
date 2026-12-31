@@ -11,29 +11,20 @@ pub const CARD_DIR_FRAMES: usize = 15;
 /// Width of the per-slot class array retail clears before each walk.
 pub const CARD_SLOT_CLASSES: usize = 16;
 
-/// Save-filename prefixes retail matches a directory frame against, one
-/// per region. Both are 16 bytes - the exact `strncmp` length retail
-/// passes - and the two digits that follow are the slot number.
+/// The two save-filename prefixes the USA program matches a directory frame
+/// against, 16 bytes each - the exact `strncmp` length retail passes - with
+/// the two digits of the save number after them.
 ///
-/// The separator is a **hyphen**. This constant spelled it `PRO_` for as
-/// long as the walk below was inert, which is the shape the triage page
-/// calls "right about the wiring and wrong about the bytes": nothing had
-/// ever handed the matcher a real card, so a prefix that matches nothing
-/// looked exactly like a prefix that matches everything. The retail
-/// literals live in the menu overlay's data segment at `0x801EF03C` /
-/// `0x801EF054` (PROT entry 0899 file `0x20824` / `0x2083C`) and read
-/// `"BASCUS-94254PRO-"` / `"BISCPS-10059PRO-"`; the directory frames of
-/// real cards agree. The USA entry is taken from
-/// [`legaia_save::card::LEGAIA_SAVE_FILENAME_PREFIX`] rather than
-/// respelled, so the matcher and the writer cannot drift apart again -
-/// they are one literal with one owner.
+/// The separator is a **hyphen**. The literals live in the menu overlay's
+/// data segment at `0x801EF03C` / `0x801EF054` (PROT entry 0899 file
+/// `0x20824` / `0x2083C`), and the directory frames of real cards agree. The
+/// European programs hold their own pair
+/// ([`legaia_save::card::SaveNaming`]); [`card_dir_slot_of`] takes every
+/// release's.
 pub const CARD_SAVE_PREFIXES: [&[u8]; 2] = [
     legaia_save::card::LEGAIA_SAVE_FILENAME_PREFIX.as_bytes(),
-    b"BISCPS-10059PRO-",
+    legaia_save::card::LEGAIA_SAVE_FILENAME_PREFIX_JP.as_bytes(),
 ];
-
-/// Length retail compares a directory filename over.
-pub(super) const CARD_PREFIX_LEN: usize = 16;
 
 /// Classify a memory card's directory into per-slot [`SlotContent`].
 ///
@@ -135,25 +126,12 @@ pub fn classify_card_directory(
 /// back off a card, while a host addressing a **block** has to ask the
 /// card what number that block's file already carries.
 ///
+/// One parse with the card layer's own ([`legaia_save::card::legaia_save_number`]),
+/// which takes every release's prefix where retail takes its own two.
+///
 /// REF: FUN_801E1208 (the filename match + digit parse it inlines).
 pub fn card_dir_slot_of(frame: &[u8]) -> Option<usize> {
-    if frame.len() < CARD_PREFIX_LEN + 2 {
-        return None;
-    }
-    let matched = CARD_SAVE_PREFIXES
-        .iter()
-        .any(|p| &frame[..CARD_PREFIX_LEN] == *p);
-    if !matched {
-        return None;
-    }
-    let hi = frame[CARD_PREFIX_LEN].wrapping_sub(b'0');
-    let lo = frame[CARD_PREFIX_LEN + 1].wrapping_sub(b'0');
-    let slot = if lo < 10 {
-        hi as usize * 10 + lo as usize
-    } else {
-        hi as usize
-    };
-    Some(slot)
+    legaia_save::card::legaia_save_number(frame)
 }
 
 /// Build the session's slot list straight off a card directory.

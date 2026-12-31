@@ -265,6 +265,40 @@ impl<S: AudioSink> BootSession<S> {
         seat: Option<(i16, i16, u16)>,
         opts: &FieldLiveOpts,
     ) -> Result<SceneMode> {
+        self.enter_expansion_map_silent(map_id, spawn, seat, opts)?;
+        self.restage_audio_for_direct_entry();
+        Ok(self.host.world.mode)
+    }
+
+    /// Put the player back on `map_id` after a reload of the pack, at the
+    /// `seat` and with the `sound` of
+    /// [`ExpansionReloadSeat::Field`](legaia_engine_scene_host::scene_host::ExpansionReloadSeat):
+    /// the camera keeps its framing and the music plays on, since a reload is
+    /// not an arrival.
+    pub fn reenter_expansion_map_live(
+        &mut self,
+        map_id: &str,
+        seat: (i16, i16, u16),
+        sound: Option<Box<legaia_engine_core::world::HeldSoundscape>>,
+        opts: &FieldLiveOpts,
+    ) -> Result<()> {
+        let camera = self.camera.clone();
+        self.enter_expansion_map_silent(map_id, "", Some(seat), opts)?;
+        self.camera = camera;
+        if !self.host.settle_expansion_reload(sound) {
+            self.restage_audio_for_direct_entry();
+        }
+        Ok(())
+    }
+
+    /// [`Self::enter_expansion_map_live_seated`], what sounds left alone.
+    fn enter_expansion_map_silent(
+        &mut self,
+        map_id: &str,
+        spawn: &str,
+        seat: Option<(i16, i16, u16)>,
+        opts: &FieldLiveOpts,
+    ) -> Result<()> {
         use legaia_engine_mode::mode::GameMode;
         let _ = self
             .mode_seat
@@ -300,8 +334,7 @@ impl<S: AudioSink> BootSession<S> {
         }) {
             self.camera.distance = distance;
         }
-        self.restage_audio_for_direct_entry();
-        Ok(self.host.world.mode)
+        Ok(())
     }
 
     /// The disc-derived catalogs a live field entry installs on the world

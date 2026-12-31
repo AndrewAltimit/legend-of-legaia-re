@@ -50,7 +50,7 @@ fn the_pal_disc_names_its_build() {
     assert!(version.is_pal(), "{version:?}");
     assert!(vfs.exists(version.executable()));
     assert!(!vfs.exists(USA_EXECUTABLE));
-    assert_eq!(version.support(), Support::Experimental);
+    assert_eq!(version.support(), Support::Playable);
     assert!(BuildMap::for_version(version).is_some());
 }
 

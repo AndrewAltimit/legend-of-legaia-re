@@ -1685,11 +1685,7 @@ pub(super) fn run_minigame(
         ) {
             Ok(ef) => {
                 if let Some(dir) = opts.out_dir {
-                    let _ = crate::retail_compare_image::write_side_by_side(
-                        &dir.join(format!("{}.png", entry.label)),
-                        rf,
-                        &ef,
-                    );
+                    crate::retail_compare_image::write_report_frames(dir, &entry.label, rf, &ef);
                 }
                 let score = crate::retail_compare_image::score(rf, &ef);
                 ch.insert("image".into(), round3(score.within));

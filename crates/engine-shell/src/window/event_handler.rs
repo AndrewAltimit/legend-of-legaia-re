@@ -126,6 +126,7 @@ impl ApplicationHandler for PlayWindowApp {
                 r.set_psx_texel_rule(legaia_engine_render::PsxTexelRule::PcsxRedux);
                 legaia_render_kernels::ui_tint::set_truncated_rows(true);
                 psx_mdec::set_pcsx_arithmetic(true);
+                legaia_engine_field::vram_scroll::set_pcsx_odd_readback(true);
             }
             log::info!("play-window: PSX-faithful render mode enabled (native 320x240)");
         }
@@ -179,6 +180,8 @@ impl ApplicationHandler for PlayWindowApp {
                     || redraw_gpu_cost::battle_prims_diag_path().is_some(),
             );
         }
+        // Meshes of a renderer before this one are not this one's to draw.
+        self.env_mesh_slots = Default::default();
         self.upload_assets();
         self.win.request_redraw();
     }

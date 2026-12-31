@@ -7,7 +7,8 @@
  * XRWebGLLayer, head tracking, and thumbstick locomotion.
  *
  * Design rule: the flat renderer stays the single source of geometry. Nothing
- * here uploads a mesh, compiles a shader or reorders a draw. Only two things
+ * here uploads a mesh or reorders a draw; the one program compiled here draws
+ * the panel with the game's 2D layer on it (`cfg.panel`). Only two things
  * fork for XR, and both fork *around* `renderAssembled` rather than inside it:
  *
  *   1. the framebuffer + viewport (the XRWebGLLayer's fb, one eye rect per
@@ -120,6 +121,97 @@
     const fz = -(1 - 2 * (q.x * q.x + q.y * q.y));
     const l = Math.hypot(fx, fz);
     return l > 1e-4 ? [fx / l, 0, fz / l] : [0, 0, -1];
+  }
+
+  /* ---------- the 2D panel ------------------------------------------------
+   *
+   * The game's 2D layer on a flat rectangle standing in the room, in metres
+   * of XR space: it does not ride the head, so it can be read by looking
+   * around on it, and a snap turn or a walk leaves it in front of the viewer.
+   * Turned or stepped well away from, it comes round again. */
+
+  const PANEL = {
+    distance: 2.0,          /* from the eyes, level */
+    height: 1.3,            /* 36 degrees: a retail text line is about 1.2 */
+    drop: 0.1,              /* its middle under eye height */
+    leave: 50 * Math.PI / 180,
+    leaveMove: 0.6,
+  };
+
+  /* Where the panel goes for a head at `p` looking along `f` (level). */
+  function panelPlace(p, f) {
+    return {
+      head: [p.x, p.y, p.z], f: [f[0], f[2]],
+      at: [p.x + f[0] * PANEL.distance, p.y - PANEL.drop, p.z + f[2] * PANEL.distance],
+    };
+  }
+  /* Whether the head has turned or moved away from the panel. */
+  function panelLeft(pl, p, f) {
+    const dx = pl.at[0] - p.x, dz = pl.at[2] - p.z;
+    const l = Math.hypot(dx, dz);
+    if (Math.hypot(p.x - pl.head[0], p.y - pl.head[1], p.z - pl.head[2]) > PANEL.leaveMove) return true;
+    return l < 1e-3 || (dx * f[0] + dz * f[2]) / l < Math.cos(PANEL.leave);
+  }
+
+  class PanelPass {
+    constructor(gl) {
+      this.gl = gl;
+      const sh = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        gl.attachShader(this.prog, s);
+        gl.deleteShader(s);
+      };
+      this.prog = gl.createProgram();
+      sh(gl.VERTEX_SHADER, `#version 300 es
+uniform mat4 u_vp; uniform vec3 u_at; uniform vec3 u_right; uniform float u_h;
+out vec2 v_uv;
+void main() {
+  v_uv = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  vec2 c = v_uv - 0.5;
+  gl_Position = u_vp * vec4(u_at + u_right * c.x + vec3(0.0, u_h * c.y, 0.0), 1.0);
+}`);
+      sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision mediump float;
+uniform sampler2D u_tex; in vec2 v_uv; out vec4 o_color;
+void main() { o_color = texture(u_tex, v_uv); }`);
+      gl.linkProgram(this.prog);
+      if (!gl.getProgramParameter(this.prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(this.prog));
+      this.loc = {};
+      for (const n of ['u_vp', 'u_at', 'u_right', 'u_h', 'u_tex']) this.loc[n] = gl.getUniformLocation(this.prog, n);
+      this.vao = gl.createVertexArray();
+    }
+    /* `panel` is `{ tex, w, h }` with premultiplied colour, bottom row first. */
+    draw(panel, place, vp) {
+      const gl = this.gl, L = this.loc;
+      const width = PANEL.height * panel.w / panel.h;
+      gl.bindVertexArray(this.vao);
+      gl.useProgram(this.prog);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, panel.tex);
+      gl.uniform1i(L.u_tex, 0);
+      gl.uniformMatrix4fv(L.u_vp, false, vp);
+      gl.uniform3fv(L.u_at, place.at);
+      gl.uniform3f(L.u_right, -place.f[1] * width, 0, place.f[0] * width);
+      gl.uniform1f(L.u_h, PANEL.height);
+      const depthWasOn = gl.isEnabled(gl.DEPTH_TEST);
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.depthMask(false);
+      gl.enable(gl.BLEND);
+      gl.blendEquation(gl.FUNC_ADD);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disable(gl.BLEND);
+      gl.depthMask(true);
+      if (depthWasOn) gl.enable(gl.DEPTH_TEST);
+      gl.bindVertexArray(null);
+    }
+    dispose() {
+      this.gl.deleteProgram(this.prog);
+      this.gl.deleteVertexArray(this.vao);
+    }
   }
 
   /* ---------- gamepad reading (xr-standard) ------------------------------ */
@@ -383,6 +475,10 @@
        * the handle behaves exactly as before modes existed. */
       this.modes = Array.isArray(cfg.modes) && cfg.modes.length ? cfg.modes : null;
       this.modeIdx = 0;
+      /* The mode record the host holds in place of the picked one while
+       * something else owns the picture (`cfg.takeover`, the play page's
+       * fights), or null. */
+      this.held = null;
       this.onEndBound = () => this._teardown();
       this._buildButton();
       this._buildModeButton();
@@ -395,7 +491,20 @@
     }
 
     /* The active mode record ({} when the host configured no modes). */
-    _mode() { return this.modes ? this.modes[this.modeIdx] : {}; }
+    _mode() { return this.held || (this.modes ? this.modes[this.modeIdx] : {}); }
+
+    /* Ask the host for the record it holds this frame, and place the viewer
+     * again when it took over or gave back. The record is compared by
+     * identity: the host keeps one object for as long as the place stands.
+     * Returns whether the viewer was placed. */
+    _syncTakeover() {
+      const next = (this.cfg.takeover && this.cfg.takeover()) || null;
+      if (next === this.held) return false;
+      this.held = next;
+      this._placeStart();
+      this._pushDepthRange();
+      return true;
+    }
 
     /* Select a viewing mode by index or id. Live sessions are re-placed in
      * the scene at the new mode's scale/anchor immediately. */
@@ -411,6 +520,7 @@
       }
       if (this.cfg.onMode) this.cfg.onMode(this.modes[idx].id);
       if (this.session) {
+        if (this._syncTakeover()) return;
         this._placeStart();
         this._pushDepthRange();
       }
@@ -484,7 +594,7 @@
     /* The host swapped the geometry under a live session (the game-world page's
      * town navigator does this): re-place the viewer in the new scene. */
     respawn() {
-      if (!this.session) return;
+      if (!this.session || this._syncTakeover()) return;
       this._placeStart();
       this._pushDepthRange();
     }
@@ -567,6 +677,8 @@
       this.session = session;
       current = this;
       this.gl = gl;
+      this.drawn = renderer;
+      renderer.trueTexels = true;
 
       const Layer = window.XRWebGLLayer;
       const layer = new Layer(session, gl);
@@ -589,6 +701,7 @@
       this.space = space;
       this.floorRelative = floorRelative;
 
+      this.held = (this.cfg.takeover && this.cfg.takeover()) || null;
       this._placeStart();
       this._pushDepthRange();
       this.camBackup = this._snapshotCam();
@@ -598,7 +711,7 @@
       /* Tell the host which viewing mode the session opened in, so its
        * per-mode state (first-person flags, engine input routing) is armed
        * before the first XR frame. */
-      if (this.cfg.onMode && this.modes) this.cfg.onMode(this._mode().id);
+      if (this.cfg.onMode && this.modes) this.cfg.onMode(this.modes[this.modeIdx].id);
       this.lastT = 0;
       session.requestAnimationFrame((t, f) => this._frame(t, f));
       this._sync();
@@ -635,6 +748,7 @@
       if (typeof mode.groundHeight === 'function') py = mode.groundHeight(px, pz);
       const eyeHint = mode.eyeHeightHint != null
         ? mode.eyeHeightHint : this.cfg.eyeHeightHint;
+      this.panelAt = null;
       this.pos = [px, py + (this.floorRelative ? 0 : eyeHint * this.upm), pz];
       this.yaw = yaw;
       this.home = { pos: this.pos.slice(), yaw, upm: this.upm };
@@ -644,7 +758,8 @@
      * so a whole continent stays inside the frustum without wrecking depth
      * precision on a room-scale town. */
     _pushDepthRange() {
-      const ext = this.cfg.extent ? this.cfg.extent() : [16384, 16384];
+      const own = this._mode().extent;
+      const ext = own || (this.cfg.extent ? this.cfg.extent() : [16384, 16384]);
       const spanM = Math.max(ext[0] || 0, ext[1] || 0) / this.upm;
       this.session.updateRenderState({
         depthNear: 0.05,
@@ -665,11 +780,15 @@
     _teardown() {
       const s = this.session;
       this.session = null;
+      this.held = null;
       if (current === this) current = null;
       if (s) s.removeEventListener('end', this.onEndBound);
       vpOverride = null;
       this.layer = null;
       this.space = null;
+      this.panelAt = null;
+      if (this.panelPass) { this.panelPass.dispose(); this.panelPass = null; }
+      if (this.drawn) { this.drawn.trueTexels = false; this.drawn = null; }
       this._restoreCam();
       if (this.cfg.onExit) this.cfg.onExit();
       this._sync();
@@ -690,6 +809,7 @@
 
       this._locomote(session, pose, dt);
       if (this.cfg.update) this.cfg.update(dt);
+      this._syncTakeover();
 
       /* An anchored mode (first-person) pins the rig's floor origin to a live
        * game entity every frame - read AFTER cfg.update so the rig tracks the
@@ -712,6 +832,13 @@
       const layer = (session.renderState && session.renderState.baseLayer) || this.layer;
       const W = worldToXr(this.pos, this.yaw, this.upm);
 
+      const panel = (this.cfg.panel && this.cfg.panel()) || null;
+      if (panel) {
+        const p = pose.transform.position, f = headForward(pose.transform.orientation);
+        if (!this.panelAt || panelLeft(this.panelAt, p, f)) this.panelAt = panelPlace(p, f);
+        if (!this.panelPass) this.panelPass = new PanelPass(gl);
+      }
+
       const realViewport = gl.viewport.bind(gl);
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       gl.enable(gl.SCISSOR_TEST);
@@ -727,7 +854,15 @@
           gl.viewport = () => realViewport(vp.x, vp.y, vp.width, vp.height);
           gl.viewport();
           vpOverride = mul(view.projectionMatrix, mul(view.transform.inverse.matrix, W));
+          /* A view-projection times a constant draws the same picture with its
+           * clip `w` times that constant: world units here instead of metres,
+           * which is what the depth cue, the fog and the log depth read. */
+          for (let i = 0; i < 16; i++) vpOverride[i] *= this.upm;
           this.cfg.draw();
+          if (panel) {
+            this.panelPass.draw(panel, this.panelAt,
+              mul(view.projectionMatrix, view.transform.inverse.matrix));
+          }
         }
       } finally {
         vpOverride = null;
@@ -743,7 +878,7 @@
       if (this.cfg.locomotion === 'none' || dt <= 0) return;
       const mode = this._mode();
       let mx = 0, mz = 0, turn = 0, lift = 0, boost = 1, scale = 0, reset = false;
-      let trig = false, aBtn = false, bBtn = false;
+      let trig = false, aBtn = false, bBtn = false, xBtn = false, yBtn = false;
       for (const src of session.inputSources) {
         const gp = src.gamepad;
         if (!gp) continue;
@@ -758,6 +893,8 @@
           mx += sx;
           mz += -sy;
           if (pressed(gp, 1)) scale -= 1;
+          if (pressed(gp, 4)) xBtn = true;
+          if (pressed(gp, 5)) yBtn = true;
         }
         if (pressed(gp, 0)) { boost = 4; trig = true; }
       }
@@ -785,7 +922,7 @@
         mode.drive({
           x: mx, z: mz, dt,
           forward: [fw[0], fw[2]],
-          buttons: { trigger: trig, a: aBtn, b: bBtn },
+          buttons: { trigger: trig, a: aBtn, b: bBtn, x: xBtn, y: yBtn },
         });
         return;
       }

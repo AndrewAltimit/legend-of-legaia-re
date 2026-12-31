@@ -21,10 +21,10 @@ use anyhow::{Context, Result, bail};
 use legaia_save::card::{
     RETAIL_BLOCK_CHECKSUM_OFFSET, RETAIL_CHAR_RECORD_HEADER_SIZE, RETAIL_CHAR_RECORD_STRIDE,
     RETAIL_COINS_OFFSET, RETAIL_GAME_DATA_OFFSET, RETAIL_GOLD_OFFSET, RETAIL_INVENTORY_OFFSET,
-    RETAIL_PLAY_COUNTER_HZ, RETAIL_SUMMARY_COUNT_OFFSET, RETAIL_SUMMARY_HP_CUR_ROW,
-    RETAIL_SUMMARY_IDS_OFFSET, RETAIL_SUMMARY_LEVELS_OFFSET, RETAIL_SUMMARY_MEMBERS_MAX,
-    RETAIL_SUMMARY_MP_CUR_ROW, read_retail_location_name, read_retail_play_counter,
-    read_retail_present_party, read_retail_scene_label, restamp_sc_block_checksum,
+    RETAIL_SUMMARY_COUNT_OFFSET, RETAIL_SUMMARY_HP_CUR_ROW, RETAIL_SUMMARY_IDS_OFFSET,
+    RETAIL_SUMMARY_LEVELS_OFFSET, RETAIL_SUMMARY_MEMBERS_MAX, RETAIL_SUMMARY_MP_CUR_ROW,
+    legaia_save_number, names_a_legaia_save, read_retail_location_name, read_retail_play_counter,
+    read_retail_present_party, read_retail_scene_label, restamp_sc_block_checksum, save_clock_hz,
     sc_block_checksum_valid,
 };
 use legaia_save::character::{NAME_LEN, NAME_OFFSET};
@@ -36,8 +36,28 @@ use legaia_save::minigame_save::{
 use legaia_save::retail_inventory::{ITEM_SLOTS_TOTAL, STACK_CAP};
 use serde_json::{Value, json};
 
-/// The product code a retail USA Legend of Legaia save is filed under.
-pub const LEGAIA_PRODUCT_CODE: &str = "SCUS-94254";
+/// The releases whose saves the editor opens: product code and the name the
+/// page shows. All five write the same block and hold the values to the same
+/// maxima; the file name and the play clock's rate differ
+/// (`docs/reference/pal-builds.md`).
+pub const RELEASES: [(&str, &str); 5] = [
+    ("SCUS-94254", "USA"),
+    ("SCES-01944", "France"),
+    ("SCES-01945", "Germany"),
+    ("SCES-01946", "Italy"),
+    ("SCES-01947", "Spain"),
+];
+
+/// The release a save filed under `name` comes from.
+fn release_of(name: &str) -> Option<(&'static str, &'static str)> {
+    RELEASES.into_iter().find(|(code, _)| name.contains(code))
+}
+
+/// The boot executable of the release with product code `code`:
+/// `SCES-01944` is `SCES_019.44`.
+fn exe_of(code: &str) -> String {
+    format!("{}_{}.{}", &code[..4], &code[5..8], &code[8..])
+}
 
 /// The party gold's ceiling: the battle spoils routine saturates the purse at
 /// `0x5F5E0FF` (`FUN_8004E568`, `0x8004F0C4..0x8004F0FC`).
@@ -119,20 +139,24 @@ fn record_base(n: usize) -> usize {
     RETAIL_GAME_DATA_OFFSET + RETAIL_CHAR_RECORD_HEADER_SIZE + n * RETAIL_CHAR_RECORD_STRIDE
 }
 
+/// Game text held one `char` a byte, as the letters the font draws: a European
+/// disc's accents are single high bytes. `?` for a byte that is no letter.
+fn shown(raw: &str) -> String {
+    legaia_font::latin::plain_text(raw)
+        .chars()
+        .map(|c| if c.is_control() { '?' } else { c })
+        .collect()
+}
+
 /// Record `n`'s display name; empty for a record nothing populated.
 fn record_name(sc: &[u8], n: usize) -> String {
     let at = record_base(n) + NAME_OFFSET;
-    sc[at..at + NAME_LEN]
+    let raw: String = sc[at..at + NAME_LEN]
         .iter()
         .take_while(|&&c| c != 0)
-        .map(|&c| {
-            if (0x20..=0x7E).contains(&c) {
-                c as char
-            } else {
-                '?'
-            }
-        })
-        .collect()
+        .map(|&c| c as char)
+        .collect();
+    shown(&raw)
 }
 
 /// One party-record field: id suffix, label, record offset, storage, game
@@ -472,13 +496,15 @@ fn warnings(sc: &[u8], fields: &[Field]) -> Vec<Warning> {
     out
 }
 
-/// `true` when save `save` is a retail USA Legend of Legaia save the editor
-/// may edit. A raw save carries no product code, so its `SC` magic is all
+/// Whether `save` is a container's nameless raw save: its `SC` magic is all
 /// there is to go on.
+fn is_nameless(view: &CardView, save: &emu::SaveRef) -> bool {
+    view.format == Format::RawSave && save.product_code.is_empty()
+}
+
+/// `true` when `save` is a Legend of Legaia save the editor may edit.
 fn is_legaia(view: &CardView, save: &emu::SaveRef) -> bool {
-    save.has_sc_magic
-        && (save.product_code.contains(LEGAIA_PRODUCT_CODE)
-            || (view.format == Format::RawSave && save.product_code.is_empty()))
+    save.has_sc_magic && (release_of(&save.product_code).is_some() || is_nameless(view, save))
 }
 
 /// `n` with thousands separators, as the page prints numbers.
@@ -494,8 +520,8 @@ pub(crate) fn grouped(n: i64) -> String {
     if n < 0 { format!("-{out}") } else { out }
 }
 
-fn play_time(frames: u32) -> String {
-    let s = frames / RETAIL_PLAY_COUNTER_HZ;
+fn play_time(frames: u32, hz: u32) -> String {
+    let s = frames / hz;
     format!("{}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60)
 }
 
@@ -519,20 +545,39 @@ fn targets(view: &CardView) -> Vec<Value> {
 }
 
 /// List the container's saves and every Legaia save's fields and warnings.
+/// `raw_name` is the file name of a raw save, whose container has no room for
+/// one (`BESCES-01944PRO-00`): the page takes it from the name of the file it
+/// opened or from the player, and it says whose clock the save was made on.
 ///
-/// `{format, description, signed, card, targets: [...], saves: [{block,
-/// product_code, legaia, location, scene, play_time, party, checksum_valid,
+/// `{format, description, signed, card, nameless, releases: [{code, label}],
+/// targets: [...], saves: [{block, product_code, legaia, other_release,
+/// release, exe, location, scene, play_time, party, checksum_valid,
 /// fields: [{id, group, label, value, min, max, editable, item}], groups:
 /// [{id, label}], warnings: [{field, message, fix}]}]}`.
-pub fn open(bytes: &[u8]) -> Result<Value> {
+pub fn open(bytes: &[u8], raw_name: &str) -> Result<Value> {
     let view = emu::detect_any(bytes)?;
     let mut saves = Vec::new();
+    let mut nameless = false;
     for save in view.saves(bytes)? {
-        let legaia = is_legaia(&view, &save);
+        nameless |= is_nameless(&view, &save);
+        let name = if is_nameless(&view, &save) {
+            raw_name
+        } else {
+            &save.product_code
+        };
+        let release = release_of(name);
+        // A raw save whose file says a release nobody read is no more
+        // editable than the same save on a card.
+        let unread = release.is_none() && !name.is_empty() && names_a_legaia_save(name);
+        let legaia = is_legaia(&view, &save) && !unread;
         let mut entry = json!({
             "block": save.block,
             "product_code": save.product_code,
             "legaia": legaia,
+            // The game, in a release whose saves have not been read.
+            "other_release": unread && save.has_sc_magic,
+            "release": release.map(|(_, label)| label),
+            "exe": release.map(|(code, _)| exe_of(code)),
         });
         if let (true, Some(sc)) = (legaia, view.sc_block(bytes, save.block)) {
             let fields = fields(sc);
@@ -554,11 +599,17 @@ pub fn open(bytes: &[u8]) -> Result<Value> {
                 .map(|&id| record_name(sc, usize::from(id)))
                 .collect();
             let obj = entry.as_object_mut().unwrap();
-            obj.insert("location".into(), json!(read_retail_location_name(sc)));
+            obj.insert(
+                "location".into(),
+                json!(read_retail_location_name(sc).map(|s| shown(&s))),
+            );
             obj.insert("scene".into(), json!(read_retail_scene_label(sc)));
             obj.insert(
                 "play_time".into(),
-                json!(read_retail_play_counter(sc).map(play_time)),
+                json!(
+                    read_retail_play_counter(sc)
+                        .map(|t| play_time(t, save_clock_hz(name.as_bytes())))
+                ),
             );
             obj.insert("party".into(), json!(party));
             obj.insert("checksum_valid".into(), json!(sc_block_checksum_valid(sc)));
@@ -592,6 +643,8 @@ pub fn open(bytes: &[u8]) -> Result<Value> {
         "description": view.format.description(),
         "signed": view.format.is_signed(),
         "card": view.format.is_card(),
+        "nameless": nameless,
+        "releases": RELEASES.map(|(code, label)| json!({"code": code, "label": label})),
         "targets": targets(&view),
         "saves": saves,
     }))
@@ -768,13 +821,19 @@ pub fn diff(before: &[u8], after: &[u8]) -> Result<Value> {
 
 /// Write container `bytes` out as format `target` (a [`Format::label`]).
 /// The same unsigned format as the input returns the bytes unchanged; a
-/// card into a single-save format keeps the save at `block`. A signed
-/// target is refused: the editor cannot produce its signature.
-pub fn export(bytes: &[u8], target: &str, block: u8) -> Result<Vec<u8>> {
+/// card into a single-save format keeps the save at `block`. A raw save is
+/// filed under `raw_name` in a format that names it, the USA release's first
+/// slot when that names no release: a console lists its own release's names
+/// only. A signed target is refused: the editor cannot produce its signature.
+pub fn export(bytes: &[u8], target: &str, block: u8, raw_name: &str) -> Result<Vec<u8>> {
     let target = Format::from_label(target).with_context(|| format!("unknown format {target}"))?;
     let view = emu::detect_any(bytes)?;
     if target == view.format && !target.is_signed() {
         return Ok(bytes.to_vec());
+    }
+    if view.format == Format::RawSave && legaia_save_number(raw_name.as_bytes()).is_some() {
+        let save = convert::extract_save(bytes, &view, block)?.filed_as(raw_name);
+        return convert::wrap_save(&save, target);
     }
     convert::convert(bytes, block, target)
 }

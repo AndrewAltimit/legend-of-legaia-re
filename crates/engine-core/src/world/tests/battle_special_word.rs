@@ -170,6 +170,139 @@ fn battle_exit_clears_ailments_unless_the_arena_bit() {
     assert_eq!(run(0x100), (true, 1), "the arena bit keeps the party's");
 }
 
+/// The exit's cleared word reaches the character record (`0x80048040`), where
+/// the field HUD reads it: a member cured by the exit is not drawn as ailing.
+#[test]
+fn battle_exit_writes_the_status_word_to_the_record() {
+    let run = |word: u32| {
+        let mut world = special_world(1, word);
+        let slot = world.party_roster_slot(0);
+        while world.party.roster.members.len() <= slot {
+            let blank = legaia_save::CharacterRecord::zeroed();
+            world.party.roster.members.push(blank);
+        }
+        world.party.roster.members[slot].raw[0x12E..0x130].copy_from_slice(&[1, 0]);
+        world.battle.status_effects.apply(0, StatusKind::Venom);
+        let held = world.battle.status_effects.display_flags(0);
+        world.battle.end = Some(BattleEndCause::Escaped);
+        world.finish_battle();
+        let raw = &world.party.roster.members[slot].raw;
+        (u16::from_le_bytes([raw[0x12E], raw[0x12F]]), held)
+    };
+    assert_eq!(run(0).0, 0);
+    let (kept, held) = run(0x100);
+    assert_ne!(held, 0);
+    assert_eq!(kept, held, "the arena bit keeps the word");
+}
+
+/// A fight left with the arena bit up keeps the member's ailment into the
+/// field. The cure there writes the record (`sh v0,0x6f6(v1)` at
+/// `0x80041C38`, `sh zero,0x6f6(v0)` at `0x80040EDC`: the applier takes the
+/// record arm whenever the mode word is not the battle's `0x15`), which is
+/// what the field HUD's gold digits read.
+#[test]
+fn a_field_cure_clears_the_record_s_status_word() {
+    use legaia_engine_menus::items::{ItemCatalog, ItemEffect, ItemEntry, ItemOutcome};
+    for effect in [
+        ItemEffect::Cure {
+            kind: StatusKind::Venom,
+        },
+        ItemEffect::CureAll,
+    ] {
+        let mut world = arena_leaver(&[0], StatusKind::Venom);
+        assert_eq!(record_word(&world, 0), 1, "the arena leg left Venom");
+        let mut items = ItemCatalog::default();
+        items.insert(ItemEntry {
+            id: 0x7E,
+            name: "Cure",
+            effect,
+            usable_in_battle: true,
+            usable_in_field: true,
+        });
+        world.tables.item_catalog = items;
+        assert_ne!(world.use_item(0x7E, 0), ItemOutcome::NoEffect);
+        assert_eq!(record_word(&world, 0), 0, "{effect:?}");
+        assert_eq!(world.battle.status_effects.display_flags(0), 0);
+    }
+}
+
+/// The word belongs to the record of whoever fought, so a leg fought by the
+/// third member leaves that member ailing and the first sound, and the next
+/// fight seats it on whichever seat the member takes (`lhu v0,0x6f6(v0)` /
+/// `sh v0,0x16e(v1)` at `0x80051718`).
+#[test]
+fn a_kept_ailment_follows_its_member_not_the_seat() {
+    let mut world = arena_leaver(&[2], StatusKind::Venom);
+    assert_eq!((record_word(&world, 0), record_word(&world, 2)), (0, 1));
+    let words = |w: &World| [0, 1, 2].map(|i| w.battle.status_effects.display_flags(i));
+    assert_eq!(words(&world), [0, 0, 1], "the menus index by record");
+    world.set_active_party(vec![0, 2]);
+    world.enter_battle(2, 1);
+    assert_eq!(words(&world)[..2], [0, 1], "a fight indexes by seat");
+}
+
+/// A member who sits a fight out keeps the ailment, and the enemy that takes
+/// the seat of that member's index does not get it: retail builds a monster's
+/// actor afresh and reads a record for party seats only.
+#[test]
+fn a_resting_member_s_ailment_does_not_reach_an_enemy() {
+    let mut world = arena_leaver(&[1], StatusKind::Venom);
+    let words = |w: &World| [0, 1, 2].map(|i| w.battle.status_effects.display_flags(i));
+    assert_eq!(words(&world), [0, 1, 0]);
+    world.set_active_party(vec![0]);
+    world.enter_battle(1, 1);
+    assert_eq!(words(&world), [0, 0, 0], "seat 1 is the enemy's");
+    world.battle.end = Some(BattleEndCause::Escaped);
+    world.finish_battle();
+    assert_eq!(record_word(&world, 1), 1);
+    assert_eq!(words(&world), [0, 1, 0], "the menus still show it");
+}
+
+/// The words live in the save window a New Game zeroes: the old game's
+/// ailments do not reach the new one's party.
+#[test]
+fn a_new_game_starts_with_no_ailments() {
+    let mut world = arena_leaver(&[0], StatusKind::Venom);
+    world.begin_new_game();
+    assert_eq!(world.battle.status_effects.display_flags(0), 0);
+}
+
+/// A fight dropped by a load or a scene pick takes its ailments with it.
+#[test]
+fn an_abandoned_fight_leaves_no_ailments() {
+    let mut world = special_world(1, 0);
+    world.mode = SceneMode::Battle;
+    world.battle.status_effects.apply(0, StatusKind::Toxic);
+    world.battle.status_effects.apply(1, StatusKind::Venom);
+    world.abandon_live_battle();
+    let left = [0, 1].map(|i| world.battle.status_effects.display_flags(i));
+    assert_eq!(left, [0, 0]);
+}
+
+/// A field world whose `active` party just left an arena leg, the first of
+/// them carrying `kind`.
+fn arena_leaver(active: &[u8], kind: StatusKind) -> World {
+    let mut world = special_world(active.len() as u8, 0x100);
+    while world.party.roster.members.len() < 3 {
+        let mut m = legaia_save::CharacterRecord::zeroed();
+        let mut hms = m.hp_mp_sp();
+        (hms.hp_cur, hms.hp_max) = (100, 100);
+        m.set_hp_mp_sp(hms);
+        world.party.roster.members.push(m);
+    }
+    world.set_active_party(active.to_vec());
+    world.battle.status_effects.apply(0, kind);
+    world.battle.end = Some(BattleEndCause::Escaped);
+    world.finish_battle();
+    assert_ne!(world.mode, SceneMode::Battle);
+    world
+}
+
+fn record_word(world: &World, slot: usize) -> u16 {
+    let raw = &world.party.roster.members[slot].raw;
+    u16::from_le_bytes([raw[0x12E], raw[0x12F]])
+}
+
 /// `0x801E7B40..0x801E7B68`: the success arm adds one to the records'
 /// escape tally unless the word's `0x100` bit forced the flee, which retail
 /// tests first and branches past the store.

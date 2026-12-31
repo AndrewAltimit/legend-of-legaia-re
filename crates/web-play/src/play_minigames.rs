@@ -564,7 +564,7 @@ impl LegaiaRuntime {
         if course as usize >= legaia_engine_minigames::muscle_dome::COURSE_UNLOCK_FLAGS.len() {
             return false;
         }
-        host.world.choose_muscle_course(course as usize);
+        host.world.choose_host_muscle_course(course as usize);
         true
     }
 
@@ -605,6 +605,15 @@ impl LegaiaRuntime {
             }
         }
         true
+    }
+
+    /// Why the page may not start a minigame, a game mode or the card screen
+    /// now (`World::host_launch_refusal`, the native window's own rule), as a
+    /// sentence for the status line; empty when it may.
+    pub fn play_launch_refusal(&self) -> String {
+        let host = self.scene_host.host();
+        let why = host.and_then(|h| h.world.host_launch_refusal());
+        why.unwrap_or_default().to_string()
     }
 
     /// The dance's how-to tutorial (retail's setumei floor, the Disco King

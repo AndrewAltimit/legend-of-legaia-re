@@ -152,6 +152,18 @@ impl PlayWindowApp {
         self.battle_stage_shell = Some((objects, second));
     }
 
+    /// Have the battle's stage shell and ground grid uploaded again as they
+    /// stand: an upload under PCSX-Redux's texel rule packs each primitive's
+    /// corners where the lit looks read a normal.
+    pub(in crate::window) fn rebuild_battle_stage(&mut self) {
+        if let Some((built, _)) = self.battle_stage_shell.as_mut() {
+            built.clear();
+        }
+        self.tick_battle_stage_shell();
+        // The next `sync_battle_ground_ambient` sees another colour.
+        self.battle_ground_rgbc = self.battle_ground_rgbc.map(|c| !c);
+    }
+
     /// Follow the live battle ambient on the ground grid: the pre-cue vertex
     /// colour is the ambient `0x8007B7B0` (base `+ 0x404040`) and the cue's
     /// far colour `0x8007BB48` is derived from the same base, both of which a

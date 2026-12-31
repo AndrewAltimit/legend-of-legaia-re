@@ -508,7 +508,7 @@ pub(super) struct PlayWindowApp {
     pub(super) meshes: Vec<UploadedVramMesh>,
     /// Retained TMD data (struct + raw bytes) parallel to `meshes`, used to
     /// re-pose animated actor meshes each frame via `tmd_to_vram_mesh_posed`.
-    pub(super) scene_tmd_data: Vec<(legaia_tmd::Tmd, Vec<u8>)>,
+    pub(super) scene_tmd_data: Vec<(std::sync::Arc<legaia_tmd::Tmd>, std::sync::Arc<[u8]>)>,
     /// Field static-geometry draws: `(index into `meshes`, world model matrix)`
     /// per placed environment object, resolved at scene load from the field
     /// map's object table (`legaia_scene_formats::field_objects`). Empty for non-field
@@ -534,7 +534,7 @@ pub(super) struct PlayWindowApp {
     /// by `upload_assets`, so the field-FX render path keeps its own clone). Used
     /// to draw op-0x34-sub-3 field effects against the SCENE meshes, not the
     /// battle `global_tmd_pool`.
-    pub(super) field_stager_tmds: Vec<(legaia_tmd::Tmd, Vec<u8>)>,
+    pub(super) field_stager_tmds: Vec<(std::sync::Arc<legaia_tmd::Tmd>, std::sync::Arc<[u8]>)>,
     /// Per env-pack-slot uploaded-mesh index (`meshes`), for the VDF morph
     /// substitution: `field_pack_mesh_idx[pack_slot]` names the static mesh
     /// a live morph rebuild stands in for. `None` for pack TMDs with no
@@ -1129,6 +1129,10 @@ pub(super) struct PlayWindowApp {
     /// (or nothing yet): the prompts that name a button's key name the
     /// controller's button instead while this is set.
     pub(super) last_pad: Option<legaia_engine_system::gamepad::PadStyle>,
+    /// What the controller behind [`Self::last_pad`] was identified as
+    /// (`pad_identity::identify`), before the *Controller buttons* option:
+    /// a change of the option relabels the prompts at the next poll.
+    pub(super) pad_identified: Option<legaia_engine_system::gamepad::GlyphSet>,
     /// The `F12` panel's auto-repeat for a held controller direction, on a
     /// clock from [`Self::started_at`].
     pub(super) panel_pad_repeat: legaia_engine_system::gamepad::NavRepeat,
@@ -1280,6 +1284,9 @@ pub(super) struct PlayWindowApp {
     /// their upload): a mesh of the PlayStation look keeps its coplanar
     /// primitives in place (`legaia_tmd::mesh::set_coplanar_nudge`).
     pub(super) scene_meshes_psx: bool,
+    /// The scene's own meshes in [`Self::meshes`], which the next scene upload
+    /// takes over where they did not change.
+    pub(super) env_mesh_slots: super::assets::EnvMeshSlots,
     /// `--fullscreen` / `--windowed` / `--window-scale`, over the persisted
     /// `OptionsState::fullscreen` / `window_scale` ([`Self::window_setup`]).
     pub(super) window_launch: crate::window::WindowLaunch,
@@ -1292,6 +1299,8 @@ pub(super) struct PlayWindowApp {
     /// chords, so their letters stay free for the pad bindings
     /// ([`Self::chord`]).
     pub(super) ctrl_held: bool,
+    /// The chord being handled is a `--key-script`'s, not a player's.
+    pub(super) scripted_key: bool,
     /// The fullscreen key's leading edge (a held key repeats).
     pub(super) fullscreen_key_held: bool,
     /// The occlusion fade's **visibility gate**: the static scene's
@@ -1606,6 +1615,9 @@ pub(super) struct FieldNpcDraw {
     /// entry draws: a `4C D2` re-seat drops the entry, and the new actor
     /// draws its header model again (`FUN_8003A1E4`).
     pub(super) spawn_model: i16,
+    /// The mirror images past the ends of a backdrop the actor carries
+    /// (`ground_sheet::backdrop_sides`), for a view wider than 4:3.
+    pub(super) backdrop: Option<[legaia_engine_scene::ground_sheet::SheetCopy; 2]>,
 }
 
 /// The field env meshes' light-source row shading (see

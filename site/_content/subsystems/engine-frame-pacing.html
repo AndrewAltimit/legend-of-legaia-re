@@ -16,7 +16,7 @@
 
   <h3 id="battle-pacing">Battle frames</h3>
   <details class="knob">
-    <summary><h4 id="knob-battle-cadence">Original battle speed (battle cadence)</h4><p class="knob-what">Runs the whole battle pass once a battle frame, not once a vsync</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Switch</b> <code>LEGAIA_BATTLE_FRAME_CADENCE=0</code> lowers; play page: "Original battle speed" box</li></ul></summary>
+    <summary><h4 id="knob-battle-cadence">Original battle speed</h4><p class="knob-what">Runs the whole battle pass once a battle frame, not once a vsync</p><ul class="knob-facts"><li><b>Default</b> <strong>on</strong></li><li><b>Switch</b> <code>LEGAIA_BATTLE_FRAME_CADENCE=0</code> lowers; play page: "Original battle speed" box</li></ul></summary>
     <div class="knob-body">
   <p>The whole battle pass runs once a battle frame, retail's cadence, instead of once a vsync: the action state machine, the cast tick, the animation tick after them, the fades and the effect pool, each by the frame step. Off runs the per-vsync state machine (<a href="battle-stage-camera.html#the-frame-step">battle stage and camera</a>).</p>
     <div class="knob-code"><b>In the code</b>
@@ -108,7 +108,7 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-battle-cd-timing">Battle voices: emulator timing (battle CD timing)</h4><p class="knob-what">Which machine's CD response a voiced battle frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "Battle voices: emulator timing" box (<code>set_battle_pcsx_cd_timing</code>)</li></ul></summary>
+    <summary><h4 id="knob-battle-cd-timing">Battle voices: emulator timing</h4><p class="knob-what">Which machine's CD response a voiced battle frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_BATTLE_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "Battle voices: emulator timing" box (<code>set_battle_pcsx_cd_timing</code>)</li></ul></summary>
     <div class="knob-body">
   <p>This selects which machine's CD response time a voiced battle frame uses: a summon arm, an item's or Spirit's line, an arts shout (<a href="battle-stage-camera.html">battle stage and camera: the CD stop watch</a>). Play uses <code>PLAY_BATTLE_CD_TIMING</code>, a console's. The films, parity runs and retail-compare children keep PCSX-Redux's (a Mednafen capture's runs <code>mednafen</code>).</p>
     <div class="knob-code"><b>In the code</b>
@@ -201,7 +201,7 @@
     </div>
   </details>
   <details class="knob">
-    <summary><h4 id="knob-field-cd-timing">Cutscene voices: emulator timing (field CD timing)</h4><p class="knob-what">Which machine's CD response a voiced field frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_FIELD_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "Cutscene voices: emulator timing" box (<code>set_field_pcsx_cd_timing</code>)</li></ul></summary>
+    <summary><h4 id="knob-field-cd-timing">Cutscene voices: emulator timing</h4><p class="knob-what">Which machine's CD response a voiced field frame reads</p><ul class="knob-facts"><li><b>Default</b> console in play; PCSX-Redux in every harness</li><li><b>Switch</b> <code>LEGAIA_FIELD_CD_TIMING=pcsx-redux</code>, or <code>F12</code> Tools; play page: "Cutscene voices: emulator timing" box (<code>set_field_pcsx_cd_timing</code>)</li></ul></summary>
     <div class="knob-body">
   <p>This selects which machine's CD response time a voiced field frame uses under the frame-span rule (<a href="cutscene-internals.html#pacing">cutscenes: record pacing, the 60 Hz sub-clock</a>). Play uses <code>PLAY_FIELD_CD_TIMING</code>, a console's, so a voice line runs at a console's pace. The films, parity runs and retail-compare children keep PCSX-Redux's, which the recordings come from.</p>
     <div class="knob-code"><b>In the code</b>
@@ -243,7 +243,7 @@
       <tr><td><code>battle_sideband_sector_cost</code><br><code>LEGAIA_BATTLE_SIDEBAND_SECTOR_COST=0</code></td><td>Under the grounded battle frame cost, a turn pick's side-band read priced on the pass that issues it and sector by sector where its sectors land (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td></tr>
       <tr><td><code>battle_score_blank_cost</code><br><code>LEGAIA_BATTLE_SCORE_BLANK_COST=0</code></td><td>Under the grounded battle frame cost, each vertical blank a frame spans charged the notes the score keys in it (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td></tr>
       <tr><td><code>battle_score_opening_blank</code><br><code>LEGAIA_BATTLE_SCORE_OPENING_BLANK=0</code></td><td>Under the grounded battle frame cost, the notes keyed in the blank a frame opens on hold its start, which brings its own blanks forward (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td></tr>
-      <tr><td><code>battle_escape_exit_table</code><br><code>LEGAIA_BATTLE_ESCAPE_EXIT_TABLE=0</code></td><td>On PCSX-Redux's timing, a granted flee's exit on the grounded table</td><td>on</td></tr>
+      <tr><td><code>battle_escape_exit_table</code><br><code>LEGAIA_BATTLE_ESCAPE_EXIT_TABLE=0</code></td><td>On PCSX-Redux's timing, a run action and a granted flee's exit on the grounded table</td><td>on</td></tr>
       <tr><td><code>battle_selector_seek_cost</code><br><code>LEGAIA_BATTLE_SELECTOR_SEEK_COST=0</code></td><td>Under the grounded battle frame cost, the voice seek-ahead's three drive commands charged to the pass that sends them (<a href="battle-frame-cost-case-notes.html#the-grounded-table">why</a>)</td><td>on</td></tr>
       <tr><td><code>battle_level_change_cost</code><br><code>LEGAIA_BATTLE_LEVEL_CHANGE_COST=0</code></td><td>Under the grounded battle frame cost and in the cast bands, a changed audio level charged to the frame that applies it</td><td>on</td></tr>
       <tr><td><code>battle_pcsx_cast_drive</code><br><code>LEGAIA_BATTLE_PCSX_CAST_DRIVE=0</code></td><td>On PCSX-Redux's timing, a summon's disc seeks timed on that emulator's own count, one waiting for the other</td><td>on</td></tr>
@@ -270,7 +270,7 @@
       <tr><td><code>field_cost_placed_live</code><br><code>LEGAIA_FIELD_COST_PLACED_LIVE</code></td><td>A placed object at its actor's live render scale and colour word</td><td>on</td></tr>
       <tr><td><code>field_cost_score_flush_voices</code><br><code>LEGAIA_FIELD_COST_SCORE_FLUSH_VOICES</code></td><td>The score's flush charged a voice a keyed tone</td><td>on</td></tr>
       <tr><td><code>field_cost_other_measured</code><br><code>LEGAIA_FIELD_COST_OTHER_MEASURED</code></td><td>The work outside the passes at its measured figure</td><td>on</td></tr>
-      <tr><td><code>field_cost_recompiler_core</code><br><code>LEGAIA_FIELD_COST_RECOMPILER_CORE</code></td><td>The frame on the clock of PCSX-Redux's recompiler, which the films were recorded on</td><td>on</td></tr>
+      <tr><td><code>field_cost_recompiler_core</code><br><code>LEGAIA_FIELD_COST_RECOMPILER_CORE</code></td><td>The frame on the clock of PCSX-Redux's recompiler, which the walk and cutscene films were recorded on; the talks are priced on the interpreter's</td><td>on</td></tr>
       <tr><td><code>field_console_frame_cost</code><br><code>LEGAIA_FIELD_CONSOLE_FRAME_COST</code></td><td>On a console's or Mednafen's timing, a field, cutscene or overworld frame priced on that machine's own CPU clock, waiting for the GPU to finish the frame before it</td><td>on</td></tr>
       <tr><td><code>field_cost_counted_paths</code><br><code>LEGAIA_FIELD_COST_COUNTED_PATHS</code></td><td>Each routine by the path its call takes, counted from the disassembly</td><td>on</td></tr>
       <tr><td><code>field_cost_plain_part_vm</code><br><code>LEGAIA_FIELD_COST_PLAIN_PART_VM</code></td><td>A plain part's tick by its wait or passes, a child charged where it spawns</td><td>on</td></tr>

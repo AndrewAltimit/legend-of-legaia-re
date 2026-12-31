@@ -42,7 +42,7 @@ impl Sequencer {
             ChannelMessage::NoteOn { key, velocity } => {
                 if velocity == 0 {
                     self.vsync_note_offs += 1;
-                    self.vsync_walks.released += self.note_off(spu, ch as u8, key).count_ones();
+                    self.note_off(spu, ch as u8, key);
                 } else {
                     self.vsync_note_ons += 1;
                     self.note_on(spu, ch as u8, key, velocity);
@@ -50,7 +50,7 @@ impl Sequencer {
             }
             ChannelMessage::NoteOff { key, .. } => {
                 self.vsync_note_offs += 1;
-                self.vsync_walks.released += self.note_off(spu, ch as u8, key).count_ones();
+                self.note_off(spu, ch as u8, key);
             }
             ChannelMessage::PitchBend { value } => {
                 self.vsync_bends += 1;

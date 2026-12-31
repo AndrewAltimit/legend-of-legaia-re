@@ -14,6 +14,16 @@ pub type KindBobs = [(i32, i32); 4];
 pub const PAUSE_HAND_MAX_STEP: u32 = 4;
 
 impl World {
+    /// Counts a second of the play counter: a European disc run at its own
+    /// 50 Hz has fifty vsyncs in one, and its save screen divides by that.
+    fn play_counter_hz(&self) -> u8 {
+        if self.toggles.pal_50hz {
+            50
+        } else {
+            PLAY_COUNTER_HZ
+        }
+    }
+
     /// Advance the play-time counter by `delta_seconds` whole seconds. The
     /// sub-second remainder ([`FrameClock::play_tick_phase`]) is untouched.
     ///
@@ -42,7 +52,7 @@ impl World {
     /// REF: FUN_80016B6C
     pub fn count_play_tick(&mut self) {
         let phase = self.clock.play_tick_phase + 1;
-        if phase >= PLAY_COUNTER_HZ {
+        if phase >= self.play_counter_hz() {
             self.clock.play_tick_phase = 0;
             self.advance_play_time(1);
         } else {
@@ -54,7 +64,7 @@ impl World {
     pub fn play_vsync_counter(&self) -> u32 {
         self.clock
             .play_time_seconds
-            .wrapping_mul(u32::from(PLAY_COUNTER_HZ))
+            .wrapping_mul(u32::from(self.play_counter_hz()))
             .wrapping_add(u32::from(self.clock.play_tick_phase))
     }
 
@@ -63,7 +73,7 @@ impl World {
     /// step reads the counter, so it is taken from here on: the seat moves
     /// no timer.
     pub fn seat_play_clock(&mut self, vsyncs: u32) {
-        let hz = u32::from(PLAY_COUNTER_HZ);
+        let hz = u32::from(self.play_counter_hz());
         self.clock.play_time_seconds = vsyncs / hz;
         self.clock.play_tick_phase = (vsyncs % hz) as u8;
         let mut st = self.menu.pause_hands.borrow_mut();
@@ -231,6 +241,20 @@ mod pause_hand_tests {
 
     fn at(row: i16, mode: u8) -> [HandCall; 1] {
         [HandCall { x: 1, y: row, mode }]
+    }
+
+    /// Fifty ticks are a second on the 50 Hz clock.
+    #[test]
+    fn a_second_is_the_clocks_own_vsyncs() {
+        for (pal_50hz, ticks) in [(false, 60), (true, 50)] {
+            let mut w = World::new();
+            w.toggles.pal_50hz = pal_50hz;
+            for _ in 0..ticks * 90 {
+                w.count_play_tick();
+            }
+            assert_eq!(w.clock.play_time_seconds, 90);
+            assert_eq!(w.play_vsync_counter(), ticks * 90);
+        }
     }
 
     /// A mode-`1` hand runs its bob on while it stays, starts over when it

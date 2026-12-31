@@ -1853,7 +1853,7 @@ impl PlayWindowApp {
             &|slot| {
                 self.field_stager_tmds
                     .get(slot)
-                    .map(|(tmd, raw)| (tmd, raw.as_slice()))
+                    .map(|(tmd, raw)| (&**tmd, &raw[..]))
             },
         );
         let field_fx_color_draws = lists
@@ -1899,6 +1899,7 @@ impl PlayWindowApp {
                 }
             })
             .collect();
+        lists.recycle();
         (
             effect_model_draws,
             part_draws,
@@ -1948,7 +1949,8 @@ impl PlayWindowApp {
             if let Some(dt) = sc.seat_fog_dt {
                 self.session.host.world.fog.last_dt = dt;
             }
-            self.session.seat_field_fog(&fog, centre);
+            let shot = self.frame_cutscene_view;
+            self.session.seat_field_fog(&fog, shot, centre);
         }
         let link_entries = self.field_frame_links_entries();
         let view = self.host_view();

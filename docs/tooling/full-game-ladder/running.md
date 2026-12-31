@@ -34,6 +34,7 @@ measured configuration, and one marked "no baseline" does not assert the baselin
 | `LEGAIA_FGL_PIN_RETAIL=1` | Pins every fidelity toggle to retail's value (`WorldToggles::pin_retail`) in each session, so that both parts measure the retail-faithful mode. The only gameplay difference from the defaults is the ledge-hop landing guard, off; the rest is presentation |
 | `LEGAIA_FGL_EDGE_PROBES=0` | Probe. Tests the hand's step at the player's centre alone and not with the three-probe wall footprint that both play hosts walk with ([the hand's wall test](limits.md#the-hands-wall-test)). The centre test can walk a line that no player can |
 | `LEGAIA_FGL_SOLID_NPCS=0` | Probe. Disarms `npcs.solid`, so the pad tier walks through NPC bodies ([solid NPCs](diagnostics.md#solid-npcs)) |
+| `LEGAIA_FGL_EXTRACTED_DIR=<dir>` | Probe. Plays another disc's `legaia-extract` tree, such as a [PAL disc's](../../reference/pal-builds.md#supported-features). The anchors and the tables that the test itself reads stay the USA disc's |
 | `LEGAIA_FGL_SKIP_OPENING=1` | Presses through the opening; the gate takes the intro hand-off on the first Cross, in place of the hosts' held Select ([input conventions](input.md)) |
 | `LEGAIA_FGL_RETAIL_DECODE=1` | Walks retail's quantised direction decode and not the hosts' default precise movement ([shortcuts](shortcuts.md)) |
 | `LEGAIA_FGL_LEAD_IN_HEAL=0` | Leaves out the heal before the walk to a boss door ([arriving at a boss](continuous-run.md#a-milestone-reached-with-a-fight-committed)) |
@@ -120,14 +121,19 @@ cause. Time, threads and heap addresses stay live under a pin.
 
 ## Where the time goes
 
-In part C the largest share is the pad tier's path search. The engine's tick comes second, most of
-it in battles, and LZS decoding of the party's and monsters' battle files third. Four measures
-keep the search cheap, and none of them can change a route:
+In part C most of the time is the engine's tick. Its two largest parts are the count of what a
+battle frame links, which prices the battle's frames, and the price of a field frame. Both keep
+their results while the inputs are unchanged: an object's count is reused while its pose and the
+camera are the same, a model's price likewise, and the ground's totals while the camera and the
+floor heights are the same. The pad tier's path search is about a tenth. Five measures keep it
+cheap, and none of them can change a route:
 
 - A search whose inputs have all been seen is answered from a memo: the walls, the blockers, the
   doors, the pads and their clock phases, the avoid set, the start and the goal hash to a key, and
   the route comes back with the press waypoints that it recorded. Most calls are a walk asking
   again from where it stands.
+- The walls of the last four grids are kept, with the number of steps to rest from each cell. A door
+  or a flag that switches a wall back and forth does not build the table again.
 - The frontier is one small heap per `f` value, popping in exactly `(f, g, x, z)` order.
 - The per-cell table keeps a cell's stamp, parent and cost together, so a probe touches one cache line.
 - A coarse grid answers the actor-box and door probes for a cell with nothing near it, which is almost every cell.

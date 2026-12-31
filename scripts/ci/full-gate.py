@@ -42,9 +42,9 @@ Output lands under --out (default target/full-gate): one log per gate in `logs/`
 `timing.md`, and `state.json` for --resume. Exit 0 only if nothing failed.
 
 Parallelism: the box is shared (it is also the CI runner), so the default budgets
-come from its core count. --max-cpu (three fifths) is what each gate is weighed
-against; the ladder's one-core runs have their own, --ladder-cpu (two fifths), and
-run at nice 10, so they yield to anything else that wants those cores. --jobs is what
+come from its core count. --max-cpu (nine tenths) is what each gate is weighed
+against; the ladder's one-core runs have their own, --ladder-cpu (four fifths), and
+run at nice 10, so they take only what the rest leaves. --jobs is what
 the audio gates and libtest get, and what retail-compare's count is derived from;
 --cargo-jobs is CARGO_BUILD_JOBS. --memory-max caps the
 engine-looping gates through `systemd-run --user --scope`. See
@@ -79,6 +79,12 @@ PROFILE = "release-test"
 LADDER_TESTS = "full_game_ladder::"
 # The two CPU budgets a gate can draw on.
 MAIN, LADDER = "main", "ladder"
+# Where a gate's windows open. OWN: an Xvfb started for that gate alone, so gates that
+# draw pictures run side by side, none opens on the desk's screen, and no window manager
+# shrinks the smoke tier's 960x720 window. REAL: the machine's own display, for the
+# browser steps, whose frames an Xvfb paces several times slower.
+OWN, REAL = "own", "real"
+XVFB_SCREEN = "1920x1440x24"
 
 # A gate here never writes a baseline and never publishes anything.
 FORBIDDEN = re.compile(
@@ -92,19 +98,27 @@ FAILURE_LINE = re.compile(r"\b(?:FAILED|problem\(s\)|error(?:\[|:)|panicked|fail
 ANSI = re.compile(r"\x1b(?:\[[0-9;]*[A-Za-z]|\([A-Z0-9])")
 SKIP_LINE = re.compile(r"^\s*\[skip\]|\bSKIPPED\b|^\[no baseline\]", re.M)
 
-# The order gates are offered to the budget, ahead of plan order. The main budget's wall
-# clock is the chain the display lock serialises, and the ladder's is two rounds of
-# seeds, so the two binaries those wait on are built first. The display chain runs its
-# widest gates first: each hands its share to the next, where a narrow gate ahead of a
-# wide one would let others take the difference and starve it. Then the tests, with the
-# lints among them, because a lint failure is worth hearing about in the first minutes.
+# The order gates are offered to the budget, ahead of plan order. The ladder's runs are the
+# longest part of a run and one of them is its shortest possible wall clock, so their binary
+# is built first. Then the main budget's long gates, longest first: a gate as wide as these
+# has to start while there is room, and the short ones fill what is left at the end. The
+# lints go among them, because a lint failure is worth hearing about in the first minutes.
 START_FIRST = (
-    "preflight", "ladder-bin", "engine-bin",
-    "retail-compare", "smoke-clean", "smoke-enhanced", "film-strict", "film-cues", "battle-end-films",
-    "lint-clippy", "lint-clippy-engine-shell-oracles", "lint-wasm32-type-check",
-    "tests-build", "tests-disc", "wasm-build", "wasm-freshness", "audio-pcm",
-    "pages", "quality-ladder", "cost-ratchet",
+    "preflight", "ladder-bin", "engine-bin", "graphics",
+    "film-strict", "retail-compare", "lint-clippy", "lint-clippy-engine-shell-oracles",
+    "tests-build", "tests-disc", "lint-wasm32-type-check", "wasm-build", "wasm-freshness", "audio-pcm",
+    "played-battle-films", "npc-talks", "motion-films", "battle-end-films",
 )
+
+# What `--only` takes besides gate names and groups.
+PRESETS = {
+    # Is the merged tree sound? Between the pieces of a longer job, not at its end.
+    "checkpoint": (
+        "repo", "lint-*", "data-*", "byte-sweep", "loosening-base",
+        "stills-sample", "smoke-sample-*", "film-cues", "audio-sweep", "npc-idle", "npc-casts",
+        "wasm-build", "wasm-freshness", "site-flows",
+    ),
+}
 
 PASS, FAIL, WARN, SKIP, BLOCKED, UNRUN = "PASS", "FAIL", "WARN", "SKIP", "BLOCKED", "NOT RUN"
 OK_STATUSES = (PASS, WARN, SKIP)
@@ -241,7 +255,15 @@ class Gate:
     # The budget `cpu` is weighed against: MAIN, or LADDER, which also runs niced.
     pool: str = MAIN
     locks: tuple[str, ...] = ()
+    # OWN or REAL; None opens no window.
+    display: str | None = None
+    # Times frames: runs after everything else on the main budget, alone, with the ladder
+    # stopped for as long.
+    quiet: bool = False
     needs: tuple[str, ...] = ()
+    # Waited for like `needs`, but run whatever their verdict: a gate that reads another's
+    # output, which a score below its baseline does not take away.
+    reads: tuple[str, ...] = ()
     scope: bool = False
     default: bool = True
     timeout: int = 4 * 3600
@@ -270,6 +292,8 @@ class Plan:
         self.ci_root = self.out / "ci-target" / "legaia-ci-target"
         self.ci_env: dict[str, str] = {}
         self.gates: dict[str, Gate] = {}
+        # The gates of this run (`run_all`).
+        self.order: list[str] = []
 
     def add(self, gate: Gate) -> None:
         if gate.name in self.gates:
@@ -458,6 +482,19 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     )
     p.add(
         Gate(
+            "graphics",
+            "build",
+            # A cold pipeline cache is a minute of shader compiling, once; the hundreds of
+            # processes below would each do the part they draw with.
+            f'"{p.bin}/legaia-engine" prepare-graphics',
+            cpu=2,
+            needs=("engine-bin",),
+            read_log=tail_detail(r"^prepared \d+ pipelines$"),
+            always=True,
+        )
+    )
+    p.add(
+        Gate(
             "ladder-bin",
             "build",
             build_ladder_cmd(p),
@@ -494,11 +531,16 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env={
                 "LEGAIA_DISC_TEST_LOG": str(disc_log),
                 "RUST_TEST_THREADS": str(a.jobs),
+                # Over all the programs it runs side by side. Twice as many save three
+                # minutes of its own, but a gate that wide waits half the run for room.
+                "LEGAIA_DISC_TEST_JOBS": str(a.jobs),
                 # The retail comparison is one test, so its states need threads of their own.
                 "LEGAIA_RC_JOBS": str(max(1, a.jobs // 2)),
             },
             cpu=a.jobs,
             locks=("cargo-rt",),
+            # Some of the suite opens a window.
+            display=OWN,
             scope=True,
             needs=("tests-build",),
             read_log=lambda _: libtest_detail(disc_log.read_text(errors="replace")) if disc_log.exists() else (None, ""),
@@ -565,34 +607,68 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
     # -- retail --------------------------------------------------------------
     engine_env = {"LEGAIA_ENGINE_BIN": str(p.bin / "legaia-engine")}
     drop = lambda name: p.out / "reports" / name  # noqa: E731
-    p.add(
-        Gate(
-            "retail-compare",
-            "retail",
-            "python3 scripts/ci/retail-compare.py --all --images --check --no-build "
-            f"--jobs {image_jobs(a.jobs)} --out \"{drop('retail-compare')}\"",
-            env=engine_env,
-            cpu=a.jobs,
-            locks=("display",),
-            scope=True,
-            needs=("engine-bin",),
-            read_log=regressions,
-        )
-    )
-    for mode in ("clean", "enhanced"):
+    # The smoke tier's frames are drawn by the accuracy run's own children, so its two
+    # gates only read them. `stills-sample` is the same three over every sixteenth state.
+    for stills, smoke, states, default in (
+        ("retail-compare", "smoke", "--all", True),
+        ("stills-sample", "smoke-sample", "--sample 16", False),
+    ):
         p.add(
             Gate(
-                f"smoke-{mode}",
+                stills,
                 "retail",
-                f"python3 scripts/ci/retail-compare.py --all --smoke {mode} --no-build --jobs {image_jobs(a.jobs)} "
-                f"--smoke-reference \"{drop('retail-compare')}\" --out \"{drop(f'smoke-{mode}')}\"",
+                f"python3 scripts/ci/retail-compare.py {states} --images --check --looks --no-build "
+                f"--jobs {image_jobs(a.jobs)} --out \"{drop(stills)}\"",
                 env=engine_env,
                 cpu=a.jobs,
-                locks=("display",),
+                display=OWN,
                 scope=True,
-                needs=("retail-compare",),
+                needs=("engine-bin", "graphics"),
+                read_log=regressions,
+                default=default,
             )
         )
+        for mode in ("clean", "enhanced"):
+            p.add(
+                Gate(
+                    f"{smoke}-{mode}",
+                    "retail",
+                    f"python3 scripts/ci/retail-compare.py --all --smoke {mode} --drawn --no-build "
+                    f"--smoke-reference \"{drop(stills)}\"",
+                    env=engine_env,
+                    # The check refuses a run that did not finish or that another engine drew.
+                    reads=(stills,),
+                    needs=("engine-bin",),
+                    read_log=tail_detail(r"^smoke tier .* holds"),
+                    default=default,
+                )
+            )
+    # A look has to be the picture a process in that mode draws. A sample of them is drawn
+    # that way and compared file by file. The folder outlives a run, and the comparison takes
+    # every picture in it: an earlier run's go first, or a state the sample has since left
+    # would be judged on another engine's picture.
+    looks_out = drop("looks-agree")
+    p.add(
+        Gate(
+            "looks-agree",
+            "retail",
+            "\n".join(
+                f"mkdir -p \"{looks_out}/{mode}\"\n"
+                f"find \"{looks_out}/{mode}\" -maxdepth 1 -name '*.png' -delete\n"
+                f"python3 scripts/ci/retail-compare.py --sample 40 --smoke {mode} --no-build --jobs {image_jobs(a.jobs)} "
+                f"--smoke-reference \"{drop('retail-compare')}\" --out \"{looks_out}/{mode}\"\n"
+                f"python3 scripts/ci/retail-compare.py --same-pictures \"{looks_out}/{mode}\" \"{drop('retail-compare')}/{mode}\""
+                for mode in ("clean", "enhanced")
+            ),
+            env=engine_env,
+            cpu=a.jobs,
+            display=OWN,
+            scope=True,
+            reads=("retail-compare",),
+            needs=("engine-bin", "graphics"),
+            read_log=tail_detail(r"^\[same-pictures\].*$"),
+        )
+    )
     p.add(
         Gate(
             "audio-sweep",
@@ -624,7 +700,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             audio_pcm_cmd(p),
             env=engine_env,
             cpu=a.jobs,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             scope=True,
             read_log=tail_detail(r"^\[(?:skip|no baseline)\].*$"),
         )
@@ -633,13 +710,13 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "film-cues",
             "retail",
-            f"python3 scripts/ci/film-cues.py --gate scripts/ci/film-sets/gate.txt --out \"{drop('film-cues')}\"",
+            f"python3 scripts/ci/film-cues.py --jobs {film_jobs(a.jobs)} --gate scripts/ci/film-sets/gate.txt --out \"{drop('film-cues')}\"",
             # The runner takes the engine from this variable and opens a window per film.
             env={"LEGAIA_CAST_SEQ_EXE": str(p.bin / "legaia-engine")},
-            cpu=2,
-            locks=("display",),
+            cpu=film_jobs(a.jobs),
+            display=OWN,
             scope=True,
-            needs=("engine-bin",),
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:film-cues|skip)\].*$"),
         )
     )
@@ -650,9 +727,9 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             f"python3 scripts/ci/film-strict.py --gate --jobs {a.jobs} --out \"{drop('film-strict')}\"",
             env={"LEGAIA_CAST_SEQ_EXE": str(p.bin / "legaia-engine")},
             cpu=a.jobs,
-            locks=("display",),
+            display=OWN,
             scope=True,
-            needs=("engine-bin",),
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^(?:\[film-strict\]|\[skip\]|  \[fall\]).*$"),
         )
     )
@@ -663,7 +740,7 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             f"python3 scripts/ci/pixel-reasons.py --check --run \"{drop('retail-compare')}\" "
             + " ".join(f"--films \"{drop('film-strict')}/{s}\"" for s in ("seru", "enemy", "arts", "strike", "item", "reaction")),
             # Reads the two runs' reports and pictures: nothing is drawn again.
-            needs=("retail-compare", "film-strict"),
+            reads=("retail-compare", "film-strict"),
             read_log=tail_detail(r"^(?:\[reasons\]|\[skip\]|  \[(?:fall|resolved)\]).*$"),
         )
     )
@@ -675,7 +752,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:walk-film-rand|skip)\].*$"),
         )
     )
@@ -687,7 +765,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:npc-talks|skip)\].*$"),
         )
     )
@@ -699,7 +778,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:npc-idle|skip)\].*$"),
         )
     )
@@ -711,7 +791,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:npc-casts|skip)\].*$"),
         )
     )
@@ -723,7 +804,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:npc-blocks|skip)\].*$"),
         )
     )
@@ -731,13 +813,13 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "battle-end-films",
             "retail",
-            f"python3 scripts/ci/battle-end-films.py --gate --out \"{drop('battle-end-films')}\"",
+            f"python3 scripts/ci/battle-end-films.py --engine-jobs {film_jobs(a.jobs)} --gate --out \"{drop('battle-end-films')}\"",
             # The runner takes the engine from this variable and opens a window per film.
             env={"LEGAIA_CAST_SEQ_EXE": str(p.bin / "legaia-engine")},
-            cpu=2,
-            locks=("display",),
+            cpu=film_jobs(a.jobs),
+            display=OWN,
             scope=True,
-            needs=("engine-bin",),
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:battle-end-films|skip)\].*$"),
         )
     )
@@ -749,7 +831,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:field-sound-films|skip)\].*$"),
         )
     )
@@ -763,7 +846,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:door-sound-films|skip)\].*$"),
         )
     )
@@ -778,7 +862,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:cutscene-sound-films|skip)\].*$"),
         )
     )
@@ -786,13 +871,13 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "motion-films",
             "retail",
-            f"python3 scripts/ci/motion-films.py --check --no-build --out \"{drop('motion-films')}\"",
+            f"python3 scripts/ci/motion-films.py --jobs {film_jobs(a.jobs)} --check --no-build --out \"{drop('motion-films')}\"",
             env=engine_env,
             # The play window draws each film.
-            cpu=2,
-            locks=("display",),
+            cpu=film_jobs(a.jobs),
+            display=OWN,
             scope=True,
-            needs=("engine-bin",),
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:motion-films|skip)\].*$"),
         )
     )
@@ -800,14 +885,14 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "entrance-films",
             "retail",
-            "python3 scripts/ci/motion-films.py --set scripts/ci/film-sets/entrances.txt "
+            f"python3 scripts/ci/motion-films.py --jobs {film_jobs(a.jobs)} --set scripts/ci/film-sets/entrances.txt "
             "--baseline scripts/ci/entrance-films-baseline.json --retail captures/film-retail/uncompared "
             f"--check --no-build --out \"{drop('entrance-films')}\"",
             env=engine_env,
-            cpu=2,
-            locks=("display",),
+            cpu=film_jobs(a.jobs),
+            display=OWN,
             scope=True,
-            needs=("engine-bin",),
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:motion-films|skip)\].*$"),
         )
     )
@@ -815,14 +900,14 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "title-films",
             "retail",
-            "python3 scripts/ci/motion-films.py --set scripts/ci/film-sets/title.txt "
+            f"python3 scripts/ci/motion-films.py --jobs {film_jobs(a.jobs)} --set scripts/ci/film-sets/title.txt "
             "--baseline scripts/ci/title-films-baseline.json --retail captures/film-retail/situations "
             f"--check --no-build --out \"{drop('title-films')}\"",
             env=engine_env,
-            cpu=2,
-            locks=("display",),
+            cpu=film_jobs(a.jobs),
+            display=OWN,
             scope=True,
-            needs=("engine-bin",),
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:motion-films|skip)\].*$"),
         )
     )
@@ -830,14 +915,14 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         Gate(
             "field-situation-films",
             "retail",
-            "python3 scripts/ci/motion-films.py --set scripts/ci/film-sets/field-situations.txt "
+            f"python3 scripts/ci/motion-films.py --jobs {film_jobs(a.jobs)} --set scripts/ci/film-sets/field-situations.txt "
             "--baseline scripts/ci/field-situations-baseline.json --retail captures/film-retail/field-situations "
             f"--check --no-build --out \"{drop('field-situation-films')}\"",
             env=engine_env,
-            cpu=2,
-            locks=("display",),
+            cpu=film_jobs(a.jobs),
+            display=OWN,
             scope=True,
-            needs=("engine-bin",),
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:motion-films|skip)\].*$"),
         )
     )
@@ -851,7 +936,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:played-sound-films|skip)\].*$"),
         )
     )
@@ -865,7 +951,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:played-sound-films|skip)\].*$"),
         )
     )
@@ -877,7 +964,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=1,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:minigame-sound-films|skip)\].*$"),
         )
     )
@@ -889,7 +977,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:cutscene-films|skip)\].*$"),
         )
     )
@@ -903,7 +992,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             env=engine_env,
             cpu=a.jobs,
             scope=True,
-            needs=("engine-bin",),
+            display=OWN,
+            needs=("engine-bin", "graphics"),
             read_log=tail_detail(r"^\[(?:cutscene-films|skip)\].*$"),
         )
     )
@@ -956,7 +1046,9 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "wasm",
             f'node scripts/ci/check-pages.mjs --out "{drop("pages")}"',
             needs=("wasm-freshness",),
-            locks=("display",),
+            display=REAL,
+            locks=("browser",),
+            quiet=True,
             cpu=2,
             scope=True,
             read_log=tail_detail(r"^\[check-pages\] .*$"),
@@ -968,7 +1060,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "wasm",
             "node scripts/ci/quality-ladder-web.mjs",
             needs=("wasm-freshness",),
-            locks=("display",),
+            display=REAL,
+            locks=("browser",),
             cpu=2,
             scope=True,
             read_log=tail_detail(r"^quality ladder: .*$"),
@@ -980,7 +1073,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "wasm",
             "node scripts/ci/pack-modes-web.mjs",
             needs=("wasm-freshness",),
-            locks=("display",),
+            display=REAL,
+            locks=("browser",),
             cpu=3,
             scope=True,
             read_log=tail_detail(r"^pack modes: .*$"),
@@ -992,7 +1086,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "wasm",
             "node scripts/ci/site-flows-web.mjs",
             needs=("wasm-freshness",),
-            locks=("display",),
+            display=REAL,
+            locks=("browser",),
             cpu=3,
             scope=True,
             read_log=tail_detail(r"^site flows: .*$"),
@@ -1004,7 +1099,8 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "wasm",
             "node scripts/ci/workbench-work-web.mjs",
             needs=("wasm-freshness",),
-            locks=("display",),
+            display=REAL,
+            locks=("browser",),
             cpu=3,
             scope=True,
             read_log=tail_detail(r"^(ok|FAIL) .*$"),
@@ -1017,7 +1113,9 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "python3 scripts/ci/cost-ratchet.py --check",
             needs=("wasm-freshness",),
             # Its native half builds a bench-alloc engine and drives the window.
-            locks=("display", "cargo-rt"),
+            display=REAL,
+            locks=("browser", "cargo-rt"),
+            quiet=True,
             cpu=a.cargo_jobs,
             scope=True,
             read_log=tail_detail(r"^\[cost-ratchet\] .*$"),
@@ -1075,14 +1173,59 @@ def preflight(p: Plan, log) -> int:
     disc = os.environ.get("LEGAIA_DISC_BIN")
     if not disc or not Path(disc).is_file():
         bad.append(f"LEGAIA_DISC_BIN: {disc!r} is not a file")
-    if not os.environ.get("DISPLAY"):
-        bad.append("DISPLAY is unset: retail-compare --images would keep baselined image scores")
+    kinds = {g.display for n, g in p.gates.items() if n in p.order}
+    if OWN in kinds:
+        if shutil.which("Xvfb"):
+            log.write(f"pictures and films: an Xvfb of its own for each gate, {XVFB_SCREEN}\n".encode())
+        else:
+            bad.append("Xvfb is not installed: the gates that draw have no display")
+    if REAL in kinds:
+        real = real_display()
+        if real:
+            log.write(f"browser steps: the display {real}\n".encode())
+        else:
+            bad.append("no real display for the browser steps: DISPLAY is unset or an Xvfb, and :0 does not answer")
     for line in bad:
         log.write((line + "\n").encode())
     if bad:
         log.write(b"A worktree links the gitignored data from the main checkout: ln -s <main>/extracted extracted, and\n")
         log.write(b"likewise saves, captures and ghidra/scripts/funcs.\n")
     return 1 if bad else 0
+
+
+def x_server(display: str) -> str | None:
+    """The program behind a local display (`Xorg`, `Xvfb`, ..), None with no server there."""
+    number = display.partition(":")[2].partition(".")[0]
+    try:
+        pid = int(Path(f"/tmp/.X{number}-lock").read_text())
+        return Path(f"/proc/{pid}/comm").read_text().strip()
+    except (OSError, ValueError):
+        return None
+
+
+def real_display() -> str | None:
+    """The machine's own display: DISPLAY, unless this run was started under an Xvfb."""
+    for d in (os.environ.get("DISPLAY"), ":0"):
+        if d and x_server(d) not in (None, "Xvfb"):
+            return d
+    return None
+
+
+def start_xvfb() -> tuple[subprocess.Popen, str]:
+    """An X server on a number it picks, and the display it serves."""
+    r, w = os.pipe()
+    proc = subprocess.Popen(
+        ["Xvfb", "-displayfd", str(w), "-screen", "0", XVFB_SCREEN, "-nolisten", "tcp", "-noreset"],
+        pass_fds=(w,), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+    os.close(w)
+    with os.fdopen(r) as said:
+        number = said.readline().strip()  # empty when the server died
+    if not number:
+        proc.wait()
+        raise OSError(f"Xvfb exited {proc.returncode} before it had a display")
+    return proc, f":{number}"
 
 
 def build_ladder_cmd(p: Plan) -> str:
@@ -1167,6 +1310,10 @@ def gate_env(p: Plan, g: Gate) -> dict[str, str]:
     if g.cwd == p.clean:
         env.update(p.ci_env)
     env.update(g.env)
+    if g.display == REAL and (real := real_display()):
+        if real != env.get("DISPLAY"):
+            env.pop("XAUTHORITY", None)  # the virtual display's
+        env["DISPLAY"] = real
     # The selector takes the cache root and names the subdirectory; a resumed
     # run's saved choice must not be handed back to it as the root.
     if g.cwd == p.clean and "CARGO_TARGET_DIR" in p.ci_env and "select-ci-target-dir" not in g.cmd:
@@ -1175,10 +1322,22 @@ def gate_env(p: Plan, g: Gate) -> dict[str, str]:
 
 
 class Running:
-    def __init__(self, gate: Gate, proc, log, log_path: Path, gh_env: Path, started: float):
-        self.gate, self.proc, self.log, self.log_path, self.gh_env, self.started = (
-            gate, proc, log, log_path, gh_env, started,
+    def __init__(self, gate: Gate, proc, log, log_path: Path, gh_env: Path, started: float, xvfb=None):
+        self.gate, self.proc, self.log, self.log_path, self.gh_env, self.started, self.xvfb = (
+            gate, proc, log, log_path, gh_env, started, xvfb,
         )
+
+    def signal(self, *signals: int) -> None:
+        for s in signals:
+            try:
+                os.killpg(self.proc.pid, s)
+            except ProcessLookupError:
+                pass
+
+    def close_display(self) -> None:
+        if self.xvfb:
+            self.xvfb.terminate()
+            self.xvfb.wait()
 
 
 def start(p: Plan, g: Gate) -> Running:
@@ -1195,11 +1354,21 @@ def start(p: Plan, g: Gate) -> Running:
     nice = ["nice", "-n", "10"] if g.pool == LADDER else []
     argv = wrap(p, [*nice, "bash", "-e", str(script)], g.scope)
     log.write(f"$ (cd {cwd}) {g.cmd}\n".encode())
+    xvfb = None
+    if g.display == OWN:
+        try:
+            xvfb, env["DISPLAY"] = start_xvfb()
+            env.pop("XAUTHORITY", None)
+            log.write(f"[full-gate] display {env['DISPLAY']}, an Xvfb for this gate\n".encode())
+        except OSError as e:
+            # The gate then says itself that it has no display.
+            env.pop("DISPLAY", None)
+            log.write(f"[full-gate] no display: {e}\n".encode())
     log.flush()
     proc = subprocess.Popen(
         argv, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True
     )
-    return Running(g, proc, log, log_path, gh_env, time.time())
+    return Running(g, proc, log, log_path, gh_env, time.time(), xvfb)
 
 
 def finish(p: Plan, g: Gate, code: int, log_path: Path, wall: float, gh_env: Path | None) -> dict:
@@ -1237,7 +1406,7 @@ def select(p: Plan) -> tuple[list[str], set[str]]:
 
     def hits(patterns: list[str]) -> set[str]:
         out: set[str] = set()
-        for pat in patterns:
+        for pat in [q for pat in patterns for q in PRESETS.get(pat, (pat,))]:
             found = {
                 n for n, g in p.gates.items() if fnmatch.fnmatchcase(n, pat) or g.group == pat
             }
@@ -1251,7 +1420,8 @@ def select(p: Plan) -> tuple[list[str], set[str]]:
     chosen -= skipped
     queue = list(chosen)
     while queue:
-        for need in p.gates[queue.pop()].needs:
+        g = p.gates[queue.pop()]
+        for need in (*g.needs, *g.reads):
             if need not in chosen and need not in skipped:
                 chosen.add(need)
                 queue.append(need)
@@ -1284,8 +1454,16 @@ def start_order(order: list[str]) -> list[str]:
 
 
 def default_budgets(cores: int | None) -> dict[str, int]:
-    ladder = (cores or 1) * 2 // 5
-    return {MAIN: max(1, (cores or 1) - ladder), LADDER: max(1, ladder)}
+    """A gate as wide as `--jobs` keeps little more than half of that busy, so three go
+    side by side on 20 cores; the ladder, at nice 10, has what they leave."""
+    n = cores or 1
+    return {MAIN: max(1, n * 9 // 10), LADDER: max(1, n * 4 // 5)}
+
+
+def film_jobs(jobs: int) -> int:
+    """How many films of a small set go at once. Few: these sets run beside the strict films,
+    and all of them share the graphics card's memory."""
+    return max(1, min(3, jobs))
 
 
 def image_jobs(jobs: int) -> int:
@@ -1302,6 +1480,7 @@ def children_cpu() -> float:
 
 def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
     a = p.a
+    p.order = order
     results: dict[str, dict] = {}
     pending = start_order(order)
     running: list[Running] = []
@@ -1322,10 +1501,8 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
 
     def stop_all(*_):
         for r in running:
-            try:
-                os.killpg(r.proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+            r.signal(signal.SIGTERM, signal.SIGCONT)
+            r.close_display()
         remove_clean_tree(p)
         save()
         raise SystemExit(130)
@@ -1352,9 +1529,29 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
             st = results.get(need)
             if st is None or st["status"] in (FAIL, BLOCKED):
                 return False
+        if any(m in order and m not in results for m in g.reads):
+            return False
+        if g.quiet and (
+            any(r.gate.pool == MAIN for r in running) or any(not later(m) for m in pending if m != n)
+        ):
+            return False
         if n == "tree-unchanged":
             return not running and len(pending) == 1
         return True
+
+    def later(n: str) -> bool:
+        """Whether a quiet gate does not wait for `n`: the ladder is stopped under it, and
+        the rest are quiet themselves or come after one."""
+        g = p.gates[n]
+        return (
+            g.pool == LADDER or g.quiet or n == "tree-unchanged"
+            or any(m in p.gates and later(m) for m in (*g.needs, *g.reads) if m in pending)
+        )
+
+    def pause_ladder() -> None:
+        for r in running:
+            if r.gate.pool == LADDER:
+                r.signal(signal.SIGSTOP if any(q.gate.quiet for q in running) else signal.SIGCONT)
 
     def blocked(n: str) -> str | None:
         for need in p.gates[n].needs:
@@ -1375,6 +1572,8 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
             for n in list(pending):
                 g = p.gates[n]
                 if set(g.locks) & held or not ready(n):
+                    continue
+                if any(r.gate.quiet for r in running):
                     continue
                 # A gate wider than its budget runs once nothing else draws on it.
                 if cpu[g.pool] and cpu[g.pool] + g.cpu > limit[g.pool]:
@@ -1413,6 +1612,8 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
                     continue
                 say(f"start  {n}")
                 running.append(start(p, g))
+                if g.quiet:
+                    pause_ladder()
                 cpu[g.pool] += g.cpu
                 held |= set(g.locks)
             for r in list(running):
@@ -1421,21 +1622,21 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
                 seen_cpu = children_cpu()
                 code = r.proc.poll()
                 if code is None and time.time() - r.started > r.gate.timeout:
-                    try:
-                        os.killpg(r.proc.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
+                    r.signal(signal.SIGKILL)
                     r.log.write(f"\n[full-gate] killed after {r.gate.timeout}s\n".encode())
                     code = r.proc.wait()
                 if code is None:
                     continue
                 r.log.close()
                 running.remove(r)
+                if r.gate.quiet:
+                    pause_ladder()
                 cpu[r.gate.pool] -= r.gate.cpu
                 held -= set(r.gate.locks)
                 results[r.gate.name] = finish(p, r.gate, code, r.log_path, time.time() - r.started, r.gh_env)
                 results[r.gate.name]["start"] = round(r.started - t0, 1)
                 results[r.gate.name]["cpu"] = round(children_cpu() - seen_cpu, 1)
+                r.close_display()
                 if r.gate.omits:
                     results[r.gate.name]["omits"] = list(r.gate.omits)
                 res = results[r.gate.name]
@@ -1444,6 +1645,8 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
             if running or pending:
                 time.sleep(0.2)
     finally:
+        for r in running:
+            r.close_display()
         if not a.keep_clean_tree:
             remove_clean_tree(p)
     results["__wall__"] = {"wall": time.time() - t0}
@@ -1504,7 +1707,9 @@ def list_gates(p: Plan, order: list[str]) -> int:
             if not isinstance(g.cmd, str)
             else "; ".join(x for x in g.cmd.strip().splitlines() if x.strip())[:110]
         )
-        flags = "" if n in order else " [not selected]"
+        flags = f" display={g.display}" if g.display else ""
+        flags += " quiet" if g.quiet else ""
+        flags += "" if n in order else " [not selected]"
         where = "clean" if g.cwd == p.clean else "tree"
         print(f"{n:<44} {g.group:<7} {where:<5} cpu={g.cpu:<2}{flags}  {cmd}")
     return 0
@@ -1597,6 +1802,36 @@ def selftest() -> int:
             if name.startswith("ladder-") or name in ("tests-disc", "retail-compare", "audio-pcm"):
                 check(g.scope, f"{name} loops the engine outside a memory scope")
 
+        # A window goes to a display of its own, a browser to the real one, and only one
+        # browser at a time.
+        for name, g in plan.gates.items():
+            browser = "check-pages" in str(g.cmd) or "-web.mjs" in str(g.cmd) or "cost-ratchet.py" in str(g.cmd)
+            if g.group == "wasm":
+                check((g.display == REAL, "browser" in g.locks) == (browser, browser), f"{name}: display {g.display}")
+            if g.group == "retail" and ("--images" in str(g.cmd) or name == "looks-agree" or "film" in name):
+                check(g.display == OWN, f"{name} draws on display {g.display}")
+            for n in (*g.needs, *g.reads):
+                check(n in plan.gates, f"{name} waits for {n}, which is no gate")
+            check(not g.quiet or g.pool == MAIN, f"{name} is quiet on the ladder's budget")
+        check({n for n, g in plan.gates.items() if g.quiet} == {"pages", "cost-ratchet"}, "the quiet gates")
+        looks = str(plan.gates["looks-agree"].cmd).split("\n")
+        for mode in ("clean", "enhanced"):
+            folder = plan.out / "reports" / "looks-agree" / mode
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "of_an_earlier_run.png").write_bytes(b"")
+            clears = [c for c in looks if c.startswith("find ") and str(folder) in c]
+            subprocess.run(["bash", "-c", "\n".join(clears)], check=True)
+            check(not any(folder.iterdir()), f"looks-agree leaves an earlier run's {mode} pictures")
+        for n in START_FIRST:
+            check(n in plan.gates, f"START_FIRST names {n}, which is no gate")
+        for preset in PRESETS:
+            a.only = [preset]
+            chosen, _ = select(plan)
+            check({"stills-sample", "smoke-sample-clean", "lint-clippy"} <= set(chosen), f"{preset}: {chosen}")
+            check(not any(plan.gates[n].pool == LADDER or plan.gates[n].quiet for n in chosen), f"{preset} runs a long gate")
+            check("retail-compare" not in chosen, f"{preset} runs the whole corpus")
+        a.only = None
+
         # The ladder leaves the suite only for both gates that run it, and those two
         # divide the module between them: one takes what the other skips.
         check(plan.gates["ladder-b"].cmd.split()[1:4] == [LADDER_TESTS, "--skip", f"{LADDER_TESTS}continuous::"], "ladder-b's filter")
@@ -1617,8 +1852,8 @@ def selftest() -> int:
         check("LEGAIA_DISC_TEST_SKIP" not in wf.read_text(), f"{wf.name} leaves tests out of the disc suite")
 
     for cores in (20, 8, 4):
-        check(sum(default_budgets(cores).values()) <= cores, f"the default budgets overcommit {cores} cores")
-    check(default_budgets(20) == {MAIN: 12, LADDER: 8}, "default budgets")
+        check(max(default_budgets(cores).values()) <= cores, f"a default budget is wider than {cores} cores")
+    check(default_budgets(20) == {MAIN: 18, LADDER: 16}, "default budgets")
 
     # Start order: the same gates, the chains first, the seeds and the short part B last.
     names = ["lint-clippy", "ladder-b", "ladder-c", "ladder-seed-3", "other", "retail-compare", "engine-bin"]
@@ -1654,11 +1889,28 @@ def selftest() -> int:
         # The ladder's budget: one at a time here, niced, and beside a full main budget.
         # `wide` holds the whole of that one until a ladder gate has run.
         lad, ran = Path(td) / "lad", Path(td) / "ran"
-        ladder = f'test "$(nice)" = 10; test ! -e {lad}; touch {lad} {ran}; sleep 0.3; rm {lad}'
+        # Ten above this run's own, which may have been started niced.
+        niced = min(19, os.nice(0) + 10)
+        ladder = f'test "$(nice)" = {niced}; test ! -e {lad}; touch {lad} {ran}; sleep 0.3; rm {lad}'
         p.add(Gate("wide", "g", f"for i in $(seq 100); do test -e {ran} && exit 0; sleep 0.1; done; exit 1", cpu=2))
         p.add(Gate("rung-a", "g", ladder, pool=LADDER))
         p.add(Gate("rung-b", "g", ladder, pool=LADDER))
         p.add(Gate("reused", "g", "exit 9", reuse=lambda: (PASS, "already")))
+        p.add(Gate("reads-bad", "g", "echo ran", reads=("bad-one",)))
+        # A quiet gate comes after the rest of the main budget, and a ladder run is stopped
+        # under it: `ticking` writes a line every 50 ms, and none lands while it runs.
+        tick, done = Path(td) / "tick", Path(td) / "done"
+        p.add(Gate("ticking", "g", f"until test -e {done}; do echo x >> {tick}; sleep 0.05; done", pool=LADDER, cpu=0, timeout=60))
+        p.add(Gate(
+            "calm", "g",
+            f"sleep 0.4; a=$(wc -c < {tick}); sleep 0.5; b=$(wc -c < {tick}); touch {done}; test $a = $b; test ! -e {stamp}",
+            quiet=True,
+        ))
+        xvfb = shutil.which("Xvfb") is not None
+        if xvfb:
+            seen = Path(td) / "seen"
+            p.add(Gate("draws-a", "g", f'test "$DISPLAY" != "{os.environ.get("DISPLAY", "")}"; echo "$DISPLAY" >> {seen}', display=OWN))
+            p.add(Gate("draws-b", "g", f'echo "$DISPLAY" >> {seen}', display=OWN))
         p.add(Gate("dirties", "g", "echo y >> f"))
         p.add(Gate("tree-unchanged", "g", None, always=True))
         order, skipped = select(p)
@@ -1675,7 +1927,14 @@ def selftest() -> int:
             "ok": PASS, "bad-one": FAIL, "bad-two": FAIL, "after-bad": BLOCKED, "skips": SKIP, "skip-ok": PASS,
             "warns": WARN, "lock-a": PASS, "lock-b": PASS, "wide": PASS,
             "rung-a": PASS, "rung-b": PASS, "reused": PASS, "dirties": PASS, "tree-unchanged": FAIL,
+            "reads-bad": PASS, "ticking": PASS, "calm": PASS,
         }
+        if xvfb:
+            want |= {"draws-a": PASS, "draws-b": PASS}
+            for d in seen.read_text().split():
+                check(x_server(d) is None, f"the Xvfb on {d} outlived its gate")
+        ended = lambda n: res[n].get("start", 0) + res[n]["wall"]  # noqa: E731
+        check(res["calm"]["start"] >= max(ended(n) for n in ("wide", "lock-a", "lock-b", "dirties")) - 0.2, "a quiet gate ran early")
         check(got == want, f"scheduler outcome {got}")
         check(code == 1, "a failed gate must exit 1")
         table = (a.out / "timing.md").read_text()
@@ -1717,16 +1976,16 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--list", action="store_true", help="print the gates and exit")
     ap.add_argument("--selftest", action="store_true", help="the parser and scheduler on fakes, plus the real workflow file")
-    ap.add_argument("--only", type=lambda s: s.split(","), help="comma list: gate names, globs or groups (their needs come along)")
+    ap.add_argument("--only", type=lambda s: s.split(","), help="comma list: gate names, globs, groups or the preset `checkpoint` (their needs come along)")
     ap.add_argument("--skip", type=lambda s: s.split(","), help="comma list: gate names, globs or groups")
     ap.add_argument("--resume", action="store_true", help="keep what passed in --out's last run, if the tree is the same")
     ap.add_argument("--out", type=Path, default=REPO / "target" / "full-gate")
     ap.add_argument("--base", default="main", help="the revision baselines and revert-scan compare against (default %(default)s)")
     budget = default_budgets(os.cpu_count())
     ap.add_argument("--max-cpu", type=int, default=budget[MAIN],
-                    help="the budget gates are weighed against (default: three fifths of the cores, here %(default)s)")
+                    help="the budget gates are weighed against (default: nine tenths of the cores, here %(default)s)")
     ap.add_argument("--ladder-cpu", type=int, default=budget[LADDER],
-                    help="ladder runs at once, at nice 10, beside --max-cpu (default: two fifths of the cores, here %(default)s)")
+                    help="ladder runs at once, at nice 10, beside --max-cpu (default: four fifths of the cores, here %(default)s)")
     ap.add_argument("--jobs", type=int, default=6, help="audio gates, libtest threads; retail-compare gets five thirds of it (default %(default)s)")
     ap.add_argument("--cargo-jobs", type=int, default=6, help="CARGO_BUILD_JOBS (default %(default)s)")
     ap.add_argument("--memory-max", default="24G", help="systemd scope cap per engine-looping gate, or 'off' (default %(default)s)")

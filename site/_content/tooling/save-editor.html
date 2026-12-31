@@ -48,7 +48,7 @@
   <h2>How to use this page</h2>
   <ol class="steps steps-vertical">
     <li><b>Copy your card first.</b><span>Close the emulator (or eject the card) so it is not writing to the file, and keep a copy of the original somewhere safe.</span></li>
-    <li><b>Open the card or save.</b><span>Pick the file in the first field of the editor above. The page lists every save on it. You can open Legend of Legaia saves from the USA release (<code>SCUS-94254</code>), including patched discs. Other saves are listed and are not changed.</span></li>
+    <li><b>Open the card or save.</b><span>Pick the file in the first field of the editor above. The page lists every save on it. You can edit Legend of Legaia saves from the USA release and from the French, German, Italian and Spanish releases, including saves made on a patched disc. Other saves are listed and are not changed.</span></li>
     <li><b>Show the item names (optional).</b><span>Items are listed by number until the page can read their names from your disc. Pick your Legend of Legaia <code>.bin</code> under <em>Item names</em>, or use the disc you already loaded in the <a href="rom-patcher.html">ROM patcher</a> or another page here.</span></li>
     <li><b>Fix the warnings, then edit.</b><span>A value outside what the game allows is flagged at the top, with a <em>Fix</em> button where the right value is known. You cannot enter a value outside the game's own range.</span></li>
     <li><b>Check the changes and download.</b><span>The list under the editor shows every value you changed, before and after. The download keeps the format you opened unless you pick another one. Put the file back where your emulator keeps its cards, and load it with <em>Continue</em> on the title screen. An emulator save state would still hold the old values.</span></li>
@@ -72,6 +72,7 @@
     </tbody>
   </table>
   <p><code>.vmp</code> and <code>.psv</code> files are signed by the console with a key that this page does not have, so the console would refuse an edited copy. You can open and edit them here, and download the result as a raw card (<code>.mcr</code>) or a single save (<code>.mcs</code>) for an emulator. You can also download one save from a card as a single save, and a single save as a card.</p>
+  <p>Each release of the game stores its saves on the card under its own name, and the game lists only saves with that name. The editor keeps the name. A raw single save has no name in it, so the page takes the release from the file's own name (<code>BESCES-01945PRO-03</code>), or you choose it from the list next to the file's description.</p>
 </section>
 
 <section class="doc-section" id="fields">
@@ -86,7 +87,7 @@
   <h3 id="item-names">Item names</h3>
   <p>The item names are the game's own text, so this site does not include them. The page reads them from your disc image's main executable, or from the disc that this browser has already stored for the ROM patcher, the play page or another page. A patched or translated disc gives its own names. The starting weapons of Vahn, Noa and Gala, which the player can rename, take their names from the save.</p>
   <p>The browser keeps the names for your next visit. <em>Forget names</em> deletes them. The disc itself is removed with the disc chip in the top bar.</p>
-  <p>Names from the French, German, Italian or Spanish disc are shown with a note that says so. The English European and Japanese discs are refused, because the position of their item table is not known.</p>
+  <p>If the disc and the save are from different releases, a note says so. The English European and Japanese discs are refused, because the position of their item table is not known.</p>
   <h3 id="delilas-coins">Coin count after an older Delilas Challenge</h3>
   <p>An older build of the <a href="randomizer-delilas.html">Delilas Challenge</a> had a fault in its reward. Clearing the course should add 5000 casino coins. Instead the count went past the game's limit, and from then on it read as 0 or negative. To repair a save, patch your disc again with the current <a href="rom-patcher.html">ROM patcher</a>, then open the save here. The coin count is marked, and <em>Fix</em> removes what the fault added, which leaves the coins you had plus the 5000. If the count does not match that fault, <em>Fix</em> sets it to the maximum of 9,999,999.</p>
 </section>

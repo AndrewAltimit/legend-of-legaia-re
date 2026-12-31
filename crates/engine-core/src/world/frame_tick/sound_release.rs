@@ -15,17 +15,14 @@ impl World {
     /// (`0x800267E4`). Those two extra cells land in [`crate::world::AudioState::sound_arm`] so a
     /// host driving the shim has the exact arguments. The ramp itself is the
     /// director's (`BgmDirector::timed_release_fade`, the decrescendo on the
-    /// field-BGM slot's sequencer); the latched level here is the value
-    /// retail's MAN loader rests `_DAT_8007B910` on at every scene load - the
-    /// configured level `_DAT_8008457C` ([`crate::world::AudioState::levels`]),
-    /// `0xD7` from a cold boot and a loaded save's own word after a load.
+    /// field-BGM slot's sequencer).
     ///
     /// PORT: FUN_800267A8
     /// REF: FUN_800267FC, FUN_80062004
     pub fn arm_sound_release(&mut self, deadline_vsyncs: i32) {
         self.audio.sound_release.arm(deadline_vsyncs);
         // The shim's decrescendo: `(level << 15) >> 16` over `deadline | 1`.
-        let vol = (self.audio.levels.configured_level << 15) >> 16;
+        let vol = (self.live_audio_level() << 15) >> 16;
         self.audio.bgm_fade_vsyncs =
             crate::world::field_frame_units::score_fade_vsyncs(deadline_vsyncs, vol);
         self.audio.bgm_fade_period =
@@ -37,7 +34,7 @@ impl World {
             // field op's `s16` may be negative, and the shim then gets
             // `deadline | 1` of that word.
             deadline_vsyncs as u32,
-            self.audio.levels.configured_level,
+            self.live_audio_level(),
         ));
     }
 
@@ -67,15 +64,15 @@ impl World {
     /// [`Self::BGM_SWAP_READ_VSYNCS`] on the drive the field runs on: the
     /// read of the track's `104` sectors ([`Self::field_read_vsyncs`]) and
     /// the two vsyncs its poll finds it done behind on a drive that seeks,
-    /// which takes `66` to `70`.
-    pub(crate) fn bgm_swap_read_vsyncs(&mut self) -> u16 {
+    /// which takes `66` to `70`. `text_id` names the track, whose place on the
+    /// disc sets the travel.
+    pub(crate) fn bgm_swap_read_vsyncs(&mut self, text_id: u16) -> u16 {
         const TRACK_SECTORS: u16 = 104;
         const POLL: u16 = 2;
-        let read = self.field_read_vsyncs(
-            crate::world::battle_prestage::MUSIC_BLOCK_LBA,
-            TRACK_SECTORS,
-            Self::BGM_SWAP_READ_VSYNCS - POLL,
-        );
+        let to = legaia_engine_system::music_labels::prot_entry_for_bgm_id(text_id)
+            .and_then(|entry| self.sound_entry_lba(entry))
+            .unwrap_or(crate::world::battle_prestage::MUSIC_BLOCK_LBA);
+        let read = self.field_read_vsyncs(to, TRACK_SECTORS, Self::BGM_SWAP_READ_VSYNCS - POLL);
         read + POLL
     }
 
@@ -189,8 +186,22 @@ impl World {
         }
     }
 
+    /// What installing `stream` costs the frame that runs it: the CPU's work,
+    /// and on Mednafen's timing the wait for its slower sound DMA
+    /// (`legaia_engine_system::chunk_install`).
+    pub fn sound_install_cycles(&self, stream: &[u8]) -> u32 {
+        use legaia_engine_battle_loop::frame_clock::CdTiming;
+        use legaia_engine_system::chunk_install::{install_cycles, mednafen_transfer_cycles};
+        let transfer = if self.toggles.field_cd_timing == CdTiming::Mednafen {
+            mednafen_transfer_cycles(stream)
+        } else {
+            0
+        };
+        install_cycles(stream) + transfer
+    }
+
     /// The CPU cycles the swap poller's install of the track just started
-    /// costs (`legaia_engine_system::chunk_install::install_cycles` of its
+    /// costs ([`Self::sound_install_cycles`] of its
     /// stream): the host resolves the stream, the frame-cost model prices
     /// the frame that installs it.
     pub fn set_bgm_install_cycles(&mut self, cycles: u32) {

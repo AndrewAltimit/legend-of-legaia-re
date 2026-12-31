@@ -82,6 +82,8 @@ pub struct PageToggles {
     /// saved-chain list instead of retail's per-press input
     /// (`WorldToggles::arts_saved_list`). Off by default.
     pub arts_saved_list: bool,
+    /// A headset draws the fight from its own stand (`set_vr_view`).
+    pub vr_view: bool,
     /// `LEGAIA_BATTLE_MEMO_VERIFY`: rebuild behind every hit of the battle
     /// edge's memos (`WorldToggles::battle_memo_verify`). Off by default.
     pub battle_memo_verify: bool,
@@ -151,6 +153,7 @@ impl Default for PageToggles {
             field_pcsx_cd_timing: false,
             battle_pcsx_cd_timing: false,
             arts_saved_list: false,
+            vr_view: false,
             ui_psx_tint: true,
             psx_render: false,
             tweaks: legaia_engine_session::session_switches::GameplayTweaks::default(),
@@ -860,6 +863,39 @@ impl LegaiaRuntime {
     /// Whether [`Self::set_cast_speed_controls`] is on.
     pub fn cast_speed_controls(&self) -> bool {
         self.options_state.cast_speed_controls
+    }
+
+    /// *Walk in scenes* (`OptionsState::script_walk`, the native launcher's
+    /// row): the player walks while a script slides them. Persisted with the
+    /// other options.
+    pub fn set_script_walk(&mut self, on: bool) {
+        if self.options_state.script_walk != on {
+            self.options_state.script_walk = on;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// Whether [`Self::set_script_walk`] is on.
+    pub fn script_walk(&self) -> bool {
+        self.options_state.script_walk
+    }
+
+    /// *Controller buttons* (`OptionsState::button_pictures`, the native
+    /// launcher's row) by its label; an unknown label changes nothing.
+    /// Persisted with the other options.
+    pub fn set_button_pictures(&mut self, label: &str) {
+        use legaia_engine_menus::options::ButtonPictures;
+        if let Some(choice) = ButtonPictures::from_label(label)
+            && self.options_state.button_pictures != choice
+        {
+            self.options_state.button_pictures = choice;
+            self.persist_and_apply_options();
+        }
+    }
+
+    /// The label [`Self::set_button_pictures`] stands on.
+    pub fn button_pictures(&self) -> String {
+        self.options_state.button_pictures.label().to_string()
     }
 
     /// Whether the page's on-screen pad is up: its own buttons then carry the

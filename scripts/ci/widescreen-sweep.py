@@ -22,6 +22,8 @@ docs/tooling/widescreen-sweep.md.
 
 import argparse
 import concurrent.futures
+import csv
+import importlib.util
 import json
 import os
 import re
@@ -38,6 +40,8 @@ REPO = Path(__file__).resolve().parents[2]
 # draws it whole, three times the frame time for the same answers.
 LINES = 480
 SHAPE = 1592 / 720
+# The desktop shrinks a window wider than itself, and the frames with it: `--lines 240` for a wide shape on a
+# small display. The report names the shapes that were drawn.
 # The clear colour a sweep draws on (`LEGAIA_DIAG_CLEAR_RGB`): no scene holds it,
 # so a pixel of this colour is one nothing drew to.
 MARK = (255, 0, 255)
@@ -50,6 +54,8 @@ LOOKS = ("nolight", "nossao", "nofade", "plain")
 # Screen-space passes (ambient occlusion, halos) read neighbours the narrower
 # frame does not have; the band beside its edge is measured on its own.
 BAND = 24
+# A 4:3 picture with a larger undrawn share than this shows its clear colour on purpose.
+EDGE_COLUMN = 0.0005
 
 # Ground ops and partitions are read off the disc; only names are listed here.
 OPENING_AND_CREDITS = ("opdeene", "opstati", "opurud", "ed")
@@ -115,6 +121,31 @@ def film_cases() -> list[dict]:
     return out
 
 
+def state_film_cases(name: str) -> list[dict]:
+    """The films of a cutscene set, each on the session its retail state seeds (`LEGAIA_DIAG_FILM_WINDOW`),
+    so the shot stands where the story does: the opening, the story scenes and the credits open mid-scene."""
+    spec = importlib.util.spec_from_file_location("cutscene_films", REPO / "scripts/ci/cutscene-films.py")
+    films = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(films)
+    out = []
+    for f in films.films(REPO / f"scripts/ci/film-sets/{name}.txt"):
+        rows = REPO / "captures/film-retail" / name / f["name"] / "walk_film.csv"
+        if not rows.exists():
+            continue
+        with open(rows) as r:
+            scene = next(csv.DictReader(r))["scene"]
+        env = {"LEGAIA_DIAG_FILM_WINDOW": f["state"], "LEGAIA_RC_WALK_TICKS": str(f["frames"]),
+               "LEGAIA_DIAG_FILM_WINDOW_SCENARIOS": str(REPO / "scripts/scenarios.toml"),
+               "LEGAIA_SAVES_LIBRARY": str(REPO / "saves/library"), "LEGAIA_EXTRACTED_DIR": str(REPO / "extracted"),
+               "LEGAIA_RC_WALK_FILM": f["pad"] or f"{f['frames'] + 1000}-{f['frames'] + 1001}:L2",
+               "LEGAIA_RC_WALK_PAGE": str(films.PAGE_AFTER), "LEGAIA_SEAT_WALK_MOVIE": str(rows)}
+        if f["x"] is not None:
+            env["LEGAIA_RC_WALK_POKE"] = films.poke(f)
+        out.append(case(f"{'story' if 'story' in name else 'beat'}_{f['name']}",
+                        ["--scene", scene, "--extracted-root", str(REPO / "extracted")], f["frames"] - 60, env=env))
+    return out
+
+
 def scene_cases(exe: Path) -> list[dict]:
     walk = "130-210:Down,215-295:Left,300-380:Up,385-465:Right,470-590:Up"
     out = []
@@ -163,6 +194,8 @@ def screen_cases() -> list[dict]:
 
 GROUPS = {
     "films": lambda exe: film_cases(),
+    "beats": lambda exe: state_film_cases("cutscene"),
+    "story": lambda exe: state_film_cases("cutscene-story"),
     "scenes": scene_cases,
     "battles": lambda exe: battle_cases(),
     "screens": lambda exe: screen_cases(),
@@ -202,11 +235,29 @@ def twin(inner: np.ndarray, wide: np.ndarray, ratio: float) -> dict:
     return dict(core=round(float(core.mean()), 5), edge=round(float(edge) / (2 * BAND * h), 5), box=box)
 
 
+def marked(a: np.ndarray) -> np.ndarray:
+    """The pixels of `a` nothing drew to: the marker colour, or what a fade or a colour wash over the whole
+    frame leaves of it. A translucent sheet over the marker carries its own texture's green."""
+    r, g, b = (a[..., k].astype(int) for k in range(3))
+    return (g <= 4) & (np.minimum(r, b) >= 40) & (abs(r - b) * 3 <= np.maximum(r, b))
+
+
+def edge_gap(undrawn: np.ndarray, ratio: float) -> float:
+    """The larger margin's undrawn share in a view of `ratio`, or 0 where the 4:3 picture beside it has a
+    hole of its own: a scene that shows its clear colour there ends its picture in it on purpose."""
+    h, w = undrawn.shape
+    x0, x1 = column(w, h, 4 / 3)
+    a, b = column(w, h, min(ratio, w / h))
+    if undrawn[:, x0:x1].mean() > EDGE_COLUMN or a >= x0:
+        return 0.0
+    return round(float(max(undrawn[:, a:x0].mean(), undrawn[:, x1:b].mean())), 4)
+
+
 def measure(frames: dict[str, Path]) -> dict:
     wide = load(frames["wide"])
     h, w, _ = wide.shape
     x0, x1 = column(w, h, 4 / 3)
-    undrawn = (np.abs(wide - np.array(MARK)).max(2) <= 4)
+    undrawn = marked(wide)
     gap = [round(float(p.mean()), 4) for p in (undrawn[:, :x0], undrawn[:, x0:x1], undrawn[:, x1:])]
     # The largest share of the frame's 16-pixel blocks that hold one flat
     # colour: a black frame, or a lens buried in one polygon.
@@ -222,9 +273,11 @@ def measure(frames: dict[str, Path]) -> dict:
         m, b = wide[:, part], wide[:, beside]
         flat = (np.ptp(m, axis=1).max(1) <= 2) & (m.max((1, 2)) > 2) & (np.ptp(b, axis=1).max(1) > 8)
         streak = max(streak, float(flat.mean()))
-    return dict(n43=twin(load(frames["4x3"]), wide, 4 / 3), n169=twin(load(frames["16x9"]), wide, 16 / 9),
-                again=bool((load(frames["again"]) != wide).any()), void=void,
-                gap=gap, flat=flat16, dark=dark, streak=round(streak, 4))
+    twins = {} if "4x3" not in frames else dict(
+        n43=twin(load(frames["4x3"]), wide, 4 / 3), n169=twin(load(frames["16x9"]), wide, 16 / 9),
+        again=bool((load(frames["again"]) != wide).any()))
+    return dict(**twins, ratio=round(w / h, 2), void=void, gap=gap, flat=flat16, dark=dark, streak=round(streak, 4),
+                edge=edge_gap(undrawn, w / h), edge169=edge_gap(undrawn, 16 / 9))
 
 
 def look_twin(frame: np.ndarray, without: np.ndarray, edge: int = 16) -> dict:
@@ -242,9 +295,13 @@ def look_twin(frame: np.ndarray, without: np.ndarray, edge: int = 16) -> dict:
 def suspicion(m: dict) -> dict[str, float]:
     """Each test's reading of a frame, `1` and up a suspect."""
     left, mid, right = m["void"]
-    return {
+    twins = {} if "n43" not in m else {
         "column": m["n43"]["core"] / 0.002,
         "cull-edge": max(m["n169"]["core"] / 0.001, m["n169"]["edge"] / 0.05),
+    }
+    return {
+        **twins,
+        "edge": m.get("edge", 0.0) / 0.001,
         "void": (max(left, right) - mid) / 0.25 if mid < 0.5 else 0.0,
         "streak": m["streak"] / 0.05,
         "gap": max(m["gap"]) / 0.01,
@@ -267,14 +324,20 @@ def look_suspicion(looks: dict) -> dict[str, float]:
 
 
 def run_case(exe: Path, c: dict, out: Path, lines: int, shape: float, layout: str,
-             looks: list[str]) -> tuple[object, float]:
+             looks: list[str], wide_only: bool) -> tuple[object, float]:
     d = out / c["name"]
     d.mkdir(parents=True, exist_ok=True)
+    if "LEGAIA_DIAG_FILM_WINDOW" in c["env"]:
+        # The film's own frame file is every pass drawn, gigabytes of a wide one; the sweep reads its screenshots.
+        c["env"].update(LEGAIA_DIAG_FILM_WINDOW_OUT=str(d), LEGAIA_RC_WALK_OUT=str(d / "engine.csv"))
+        if not (d / "frames.raw").exists():
+            (d / "frames.raw").symlink_to("/dev/null")
     env = {**os.environ, "XMODIFIERS": "@im=none", "LEGAIA_CAPTURE_NO_PRESENT": "1",
            "LEGAIA_DIAG_CLEAR_RGB": "%02x%02x%02x" % MARK,
            "LEGAIA_SCREENSHOT_WINDOW": f"{round(lines * shape / 2) * 2}x{lines}", **c["env"]}
     cmd = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=24G", str(exe), "play-window", "--no-audio",
-           *c["args"], "--aspect", "window", "--ui-layout", layout, "--screenshot-aspects", "4:3,16:9",
+           *c["args"], "--aspect", "window", "--ui-layout", layout,
+           *([] if wide_only else ["--screenshot-aspects", "4:3,16:9"]),
            *(["--screenshot-looks", ",".join(looks)] if looks else []),
            "--screenshot-dir", str(d), "--screenshot-every", str(c["every"]), "--screenshot-last-tick", str(c["last"])]
     if c["pad"]:
@@ -294,6 +357,8 @@ def measure_case(name: str, d: Path, rc: object, secs: float, keep: bool) -> dic
     rows, thumbs = [], []
     for wide in sorted(d.glob("tick_?????.png")):
         frames = {"wide": wide, **{k: wide.with_name(f"{wide.stem}_{k}.png") for k in ("4x3", "16x9", "again")}}
+        if not frames["4x3"].exists():
+            frames = {"wide": wide}
         if not all(p.exists() for p in frames.values()):
             continue
         m = measure(frames)
@@ -303,7 +368,8 @@ def measure_case(name: str, d: Path, rc: object, secs: float, keep: bool) -> dic
         rows.append(m)
         strip = Image.new("RGB", (530 + 240, 240))
         strip.paste(Image.open(wide).convert("RGB").resize((530, 240)), (0, 0))
-        strip.paste(diff_strip(frames).resize((240, 240)), (530, 0))
+        if "4x3" in frames:
+            strip.paste(diff_strip(frames).resize((240, 240)), (530, 0))
         ImageDraw.Draw(strip).text((3, 3), f"{m['tick']}", fill=(255, 255, 0))
         thumbs.append(strip)
         if not keep:
@@ -340,13 +406,15 @@ def report(out: Path, pattern: str) -> None:
     results = [json.loads(p.read_text()) for p in sorted(out.glob("*/result.json"))]
     results = [r for r in results if re.search(pattern, r["name"])]
     ticks = sum(len(r["rows"]) for r in results)
-    print(f"{len(results)} cases, {ticks} ticks, {sum(r['secs'] for r in results) / 60:.0f} min")
+    shapes = sorted({m["ratio"] for r in results for m in r["rows"][1:] if "ratio" in m})
+    print(f"{len(results)} cases, {ticks} ticks, {sum(r['secs'] for r in results) / 60:.0f} min, "
+          f"drawn at {', '.join(map(str, shapes)) or '?'} to 1")
     for r in results:
         if r["rc"] != 0 or not r["rows"]:
             print(f"  no frames or failed: {r['name']} (exit {r['rc']}, {len(r['rows'])} ticks)")
-        if any(m["again"] for m in r["rows"]):
+        if any(m.get("again") for m in r["rows"]):
             print(f"  control differs (a second draw of one tick is not the first): {r['name']}")
-    for test in ("column", "cull-edge", "void", "streak", "gap", "flat", "dark", "light", "ssao", "fade"):
+    for test in ("edge", "column", "cull-edge", "void", "streak", "gap", "flat", "dark", "light", "ssao", "fade"):
         hits = sorted(((worst(r).get(test, (0, 0)), r["name"]) for r in results), reverse=True)
         hits = [h for h in hits if h[0][0] >= 1]
         print(f"\n{test}: {len(hits)} suspects")
@@ -367,6 +435,8 @@ def main() -> int:
                     help="the UI layout preset; a preset that spreads the HUD shows it in `column` too")
     ap.add_argument("--looks", type=lambda v: v.split(","), default=[],
                     help=f"also draw each tick without parts of the default look: {','.join(LOOKS)}")
+    ap.add_argument("--wide-only", action="store_true",
+                    help="draw no 4:3 and 16:9 twins: `edge`, `gap` and `void` alone, in a third of the time")
     ap.add_argument("--jobs", type=int, default=3, help="measuring processes; the window runs one at a time")
     ap.add_argument("--keep", action="store_true", help="leave the full frames on disk")
     ap.add_argument("--again", action="store_true", help="run cases that already have a result")
@@ -401,7 +471,7 @@ def main() -> int:
         for i, c in enumerate(cases, 1):
             if (a.out / c["name"] / "result.json").exists() and not a.again:
                 continue
-            rc, secs = run_case(a.exe, c, a.out, a.lines, a.shape, a.ui_layout, a.looks)
+            rc, secs = run_case(a.exe, c, a.out, a.lines, a.shape, a.ui_layout, a.looks, a.wide_only)
             waiting[pool.submit(measure_case, c["name"], a.out / c["name"], rc, secs, a.keep)] = i
             # Frames wait on disk until measured: hold the next run while behind.
             while len(waiting) > 2 * a.jobs or any(f.done() for f in waiting):

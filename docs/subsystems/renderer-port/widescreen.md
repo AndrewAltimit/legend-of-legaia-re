@@ -365,6 +365,12 @@ it borders:
 - They end at water. A flat translucent sheet past one end of the ground (Rim
   Elm's sea) blends over whatever is behind it, and grass there turned the sea
   green. The last copy is stretched to the water's edge and slopes down to it.
+- The water runs on as well (`GroundSheets::water_copies`). Rim Elm's sea is four
+  translucent sheets, `5632 x 2302` units together, and the shot of the town from the air
+  sees past their right end. The whole of it is repeated along the coast and out to sea,
+  blended as the authored sheets are and in the same far layer. A copy meets the
+  authored water edge to edge and never lies over it. Water counts when its sheets lie
+  at one height, fill one rectangle and end a repeated sheet's ground.
 - Only the sheets beside the ground under the camera's focus, or within eight
   cells of it, are repeated. A room elsewhere on the same map keeps its black
   surround.
@@ -378,8 +384,8 @@ clear colour beyond (`suimon`, `vell`, `vozz`, `retona`, `deene`).
 mirrored about its last cell and level with it:
 
 - A piece is open ground when it has at least `400` cells joined edge to edge and fills
-  60% of the rectangle round it. Room floors have under `200`, and a cave's passages
-  leave most of their rectangle empty.
+  55% of the rectangle round it (`keikoku`'s bent canyons fill 56%). Room floors have
+  under `200`, and a cave's passages leave most of their rectangle empty.
 - The scene must clear to a colour. Maps shown to their edge have one near their
   ground's (`(8, 8, 8)` in the forests, `(168, 168, 176)` in `suimon`); rooms and
   halls clear to black and keep their black surround. Two scenes of open ground clear
@@ -435,6 +441,12 @@ end. `ground_sheet` repeats such a panel past both ends, every other copy mirror
 far layer its ground sheets use. A panel counts when it is at least `3000` units wide and
 `512` high and stands within eight cells of the edge of an open piece of ground. No other
 field scene's terrain has one.
+
+The evening sky behind the Soren camp in the ending (`edson`) is also one panel, `3040` units
+wide and `2304` high, and an actor carries it. A 4:3 picture stops just inside its ends; a
+wide one showed the blue clear colour on both sides. `ground_sheet::backdrop_sides` mirrors
+such a panel once past each end, before the actor's own transform, in the same far layer. An
+actor's panel counts when it is at least `2560` units wide and `2048` high.
 
 **The dark round the tree pit.** Rim Elm's Genesis Tree pit is a set of its own on the
 town's map, with a skirt of black faces round its wall. A wide or pulled-back view sees past

@@ -53,6 +53,16 @@ The stages are the [frame profiler's](../subsystems/renderer-port.md#frame-profi
 The worst frame's own stage breakdown goes to stderr beside each row, which shows the cause of
 a slow frame.
 
+A single long frame can come from outside the engine. Three causes give frames of 40 to 300 ms on a busy machine, and each is seen in what the window's thread waits for (`/proc/<pid>/task/<pid>/wchan` and `schedstat`, sampled beside a `LEGAIA_DIAG_STALL_TRACE` run):
+
+| The thread waits in | Cause |
+|---|---|
+| `os_acquire_rwlock_*` | The NVIDIA kernel module's lock, taken by every program that opens or closes the graphics card. The time is in the `present` stage. |
+| a poll, with little CPU time | The card is drawing for another program. The time is in `present` as well. |
+| a runnable thread with a large run delay | No free CPU core. |
+
+Compare two builds with other GPU programs stopped, or read the median and not the worst frame.
+
 `LEGAIA_PROFILE_ALLOC_SITES=1` on a `bench-alloc` binary samples allocation call
 stacks past the skip and prints the heaviest at the end, as `[alloc-site]` lines.
 `LEGAIA_DIAG_ALLOC_SITE_EVERY=1` keeps every stack (needed to compare two builds that

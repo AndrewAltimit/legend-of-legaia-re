@@ -62,6 +62,7 @@ impl MenuRuntime {
     /// that also steps open sessions every tick ([`Self::step_field_session`])
     /// skips that step on a tick this returned `Some`.
     pub fn poll_field_overlay(&mut self, world: &mut World) -> Option<Option<u8>> {
+        self.drop_abandoned_screen(world);
         if !self.open_field_overlay_requests(world) {
             return None;
         }
@@ -69,6 +70,31 @@ impl MenuRuntime {
         // op `0x49`: the box that press left is still drawn on it, so this
         // step skips the expiry `step_field_session` makes.
         Some(self.step_open_session(world, Self::session_edge(true, 0)))
+    }
+
+    /// Take the shop or prize counter down when the scene it was opened in
+    /// is gone ([`World::abandon_scene_screens`]): no closing slide, no
+    /// curtain over the new scene, and no script to resume.
+    fn drop_abandoned_screen(&mut self, world: &mut World) {
+        if !std::mem::take(&mut world.shops.screen_abandoned) {
+            return;
+        }
+        self.shop_session = None;
+        self.trade_session = None;
+        self.recipient_session = None;
+        self.quantity_session = None;
+        self.prize_session = None;
+        self.prize_closing = None;
+        self.point_card_toast = None;
+        self.stay_cursor = None;
+        self.reset_shop_frames();
+        self.shop_wipe.reset();
+        self.shop_wipe_waits = false;
+        self.shop_dispatch_in = 0;
+        self.shop_reload_left = 0;
+        self.shop_close_resumed = false;
+        self.ctx.state = MenuState::Closed.as_byte();
+        self.ctx.cursor = 0;
     }
 
     /// The pad edge a session step takes this tick: none on the tick a
@@ -93,6 +119,7 @@ impl MenuRuntime {
     /// The edge goes to the first tick of a frame only; catch-up ticks pass
     /// `0`.
     pub fn step_field_session(&mut self, world: &mut World, edge: u16) -> Option<u8> {
+        self.drop_abandoned_screen(world);
         // The field does not run under the session, so no pager call clears
         // the box the talk's last press drew for its own frame only: retire
         // it here, or it stays over the whole screen.

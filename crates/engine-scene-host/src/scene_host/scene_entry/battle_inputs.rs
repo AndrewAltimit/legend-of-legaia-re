@@ -4,6 +4,30 @@
 
 use super::*;
 
+/// The level-up jingle's bank, `sound_data2`.
+const REWARD_BANK_PROT_ENTRY: u32 = 889;
+
+/// The bytes of the VAG bodies of the VAB stream whose header chunk opens at
+/// `at`: the sum `SsVabOpenHead` keeps for the transfer, off the header's own
+/// size table.
+fn body_bytes_at(buf: &[u8], at: usize) -> Option<u32> {
+    let head = psx_vab::parse(buf, at + 4).ok()?;
+    Some(head.vag_samples.iter().map(|s| s.size as u32).sum())
+}
+
+/// [`body_bytes_at`] of every bank, `0` where one does not read as a VAB.
+fn bank_body_bytes(buf: &[u8]) -> Vec<u32> {
+    use legaia_container_formats::vab_multi_bank as vmb;
+    let banks = vmb::bank_sector_counts(buf).map_or(0, |c| c.len());
+    (0..banks as u32)
+        .map(|i| {
+            vmb::bank_read(buf, i)
+                .and_then(|r| body_bytes_at(buf, r.start_sector as usize * 0x800))
+                .unwrap_or(0)
+        })
+        .collect()
+}
+
 impl SceneHost {
     /// Copy the battle runtime SFX bank `bse.dat` (PROT 888) onto the world -
     /// battle init `FUN_800513F0` -> `FUN_8001FA88`, which reloads it into the
@@ -36,13 +60,30 @@ impl SceneHost {
             use legaia_container_formats::vab_multi_bank as vmb;
             // The boot image's copy: the head's first `0x400` bytes, once
             // the table reads as one.
-            self.world.tables.monster_snd_index = self
+            let entry = self
                 .index
                 .entry_bytes(vmb::MONSTER_SND_PROT_INDEX as u32)
                 .ok()
-                .filter(|b| vmb::bank_sector_counts(b).is_some())
+                .filter(|b| vmb::bank_sector_counts(b).is_some());
+            self.world.tables.monster_snd_index = entry
+                .as_ref()
                 .map(|b| Arc::from(&b[..b.len().min(vmb::RESIDENT_INDEX_LEN)]));
+            // What each clip's install, and the reward bank's, sends to the
+            // SPU: the waits of the results sequencer's two heavy passes.
+            self.world.tables.monster_snd_bodies =
+                entry.as_ref().map(|b| bank_body_bytes(b).into());
+            self.world.tables.reward_bank_body = self
+                .index
+                .entry_bytes(REWARD_BANK_PROT_ENTRY)
+                .ok()
+                .and_then(|b| body_bytes_at(&b, 0));
         }
+        // Where the teardown staging finds the scene's pack.
+        self.world.tables.scene_lba = self
+            .index
+            .block_range_extraction(&self.world.active_scene_label)
+            .and_then(|(start, _)| self.entry_place(start))
+            .map(|(lba, _)| lba);
     }
 
     /// Merge the retail monsters an active expansion pack's fights seat from
@@ -285,7 +326,7 @@ impl SceneHost {
     /// Entries that fail to read are skipped rather than aborting the install -
     /// a cast whose module is missing simply stages no records, which is the
     /// disc-free behaviour. `see docs/subsystems/cast-module.md`.
-    pub(super) fn ensure_cast_effect_pool(&mut self) {
+    pub(crate) fn ensure_cast_effect_pool(&mut self) {
         use legaia_overlay_images::cast_effect_pool::{
             CAST_MODULE_PROT_FIRST, CAST_MODULE_PROT_LAST, CastEffectPool,
         };
@@ -490,6 +531,9 @@ impl SceneHost {
                 .index
                 .entry_bytes(EFECT_PROT)
                 .map_or(8, |b| (b.len() >> 11).min(usize::from(u16::MAX)) as u16),
+            sound_lbas: legaia_engine_core::world::SOUND_ENTRIES
+                .map_while(|idx| self.entry_place(idx).map(|(lba, _)| lba))
+                .collect(),
             ..Default::default()
         };
         for (id, &prot) in PLAYER_FILE_PROT.iter().enumerate() {

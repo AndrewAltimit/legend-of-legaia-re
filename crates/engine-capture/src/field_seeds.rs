@@ -1057,6 +1057,71 @@ mod tilt_env_tests {
     }
 }
 
+/// Whole ambient parts (`retail_stashed_whole_parts`) as
+/// `LEGAIA_DIAG_RETURN_PARTS`: `record:w0,w1,..` per part, `;`-separated.
+pub fn whole_parts_env(s: &[legaia_engine_core::world::ambient::AmbientPartSeed]) -> String {
+    let row = |p: &legaia_engine_core::world::ambient::AmbientPartSeed| {
+        let words: Vec<String> = p.words.iter().map(u16::to_string).collect();
+        format!("{}:{}", p.record_off, words.join(","))
+    };
+    s.iter().map(row).collect::<Vec<_>>().join(";")
+}
+
+/// Parse [`whole_parts_env`]; malformed entries are dropped.
+pub fn whole_parts_from_env(v: &str) -> Vec<legaia_engine_core::world::ambient::AmbientPartSeed> {
+    v.split(';')
+        .filter_map(|e| {
+            let (record, words) = e.trim().split_once(':')?;
+            Some(legaia_engine_core::world::ambient::AmbientPartSeed {
+                record_off: record.parse().ok()?,
+                words: words
+                    .split(',')
+                    .map(|w| w.parse().ok())
+                    .collect::<Option<_>>()?,
+            })
+        })
+        .collect()
+}
+
+/// Posed parts' blocks (`retail_stashed_whole_parts`) as
+/// `LEGAIA_DIAG_RETURN_PART_KEYFRAMES`: `record:cursor:l0,..,l3:f0,..` per
+/// part, `;`-separated, twelve words a frame.
+pub fn part_keyframes_env(s: &[legaia_engine_core::world::ambient::AmbientKeyframeSeed]) -> String {
+    let row = |p: &legaia_engine_core::world::ambient::AmbientKeyframeSeed| {
+        let latch: Vec<String> = p.latch.iter().map(u16::to_string).collect();
+        let frames: Vec<String> = p.frames.iter().flatten().map(i16::to_string).collect();
+        format!(
+            "{}:{}:{}:{}",
+            p.record_off,
+            p.cursor,
+            latch.join(","),
+            frames.join(",")
+        )
+    };
+    s.iter().map(row).collect::<Vec<_>>().join(";")
+}
+
+/// Parse [`part_keyframes_env`]; malformed entries are dropped.
+pub fn part_keyframes_from_env(
+    v: &str,
+) -> Vec<legaia_engine_core::world::ambient::AmbientKeyframeSeed> {
+    v.split(';')
+        .filter_map(|e| {
+            let mut f = e.trim().split(':');
+            let mut seed = legaia_engine_core::world::ambient::AmbientKeyframeSeed {
+                record_off: f.next()?.parse().ok()?,
+                cursor: f.next()?.parse().ok()?,
+                ..Default::default()
+            };
+            let latch: Option<Vec<u16>> = f.next()?.split(',').map(|w| w.parse().ok()).collect();
+            seed.latch = latch?.try_into().ok()?;
+            let words: Option<Vec<i16>> = f.next()?.split(',').map(|w| w.parse().ok()).collect();
+            seed.frames = words?.as_chunks().0.to_vec();
+            Some(seed)
+        })
+        .collect()
+}
+
 /// Ambient move-VM seeds (`retail_stashed_part_vm`) as
 /// `LEGAIA_DIAG_RETURN_PART_VM`: `record:pc:wait:l0:l1:l2:l3:5c:x:y:z` per
 /// part, then for a mode-3 cycler `:h:s:v:dh:ds:dv:white:dwhite:gate:mode`,
@@ -1210,6 +1275,25 @@ mod part_vm_env_tests {
         assert!(streams_from_env("44:1:2").is_empty());
     }
     use legaia_engine_core::world::ambient::{AmbientCellSeed, AmbientVmSeed};
+
+    #[test]
+    fn whole_parts_and_keyframes_env_round_trip() {
+        use legaia_engine_core::world::ambient::{AmbientKeyframeSeed, AmbientPartSeed};
+        let parts = vec![AmbientPartSeed {
+            record_off: 0x8014_C000,
+            words: vec![0, 1, 0xFFFF],
+        }];
+        assert_eq!(whole_parts_from_env(&whole_parts_env(&parts)), parts);
+        assert!(whole_parts_from_env("7:1,x").is_empty());
+        let posed = vec![AmbientKeyframeSeed {
+            record_off: 0x8014_C000,
+            cursor: -3,
+            latch: [1, 2, 3, 0xFFFF],
+            frames: vec![[-5; 12], [7; 12]],
+        }];
+        assert_eq!(part_keyframes_from_env(&part_keyframes_env(&posed)), posed);
+        assert!(part_keyframes_from_env("7:1:2,3:4").is_empty());
+    }
 
     #[test]
     fn part_vm_env_round_trips_with_and_without_a_cycler() {

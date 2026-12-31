@@ -245,7 +245,7 @@ impl PlayWindowApp {
                     let new_idx = self.meshes.len();
                     self.meshes.push(m);
                     self.scene_tmd_data
-                        .push((gtmd.tmd.clone(), gtmd.raw.clone()));
+                        .push((gtmd.tmd.clone().into(), gtmd.raw.clone().into()));
                     self.session.host.world.actors[slot as usize].tmd_binding = Some(new_idx);
                     self.drained_spawn_slots.insert(slot);
                     log::info!("play-window: spawn slot {slot} -> mesh slot {new_idx}");
@@ -309,7 +309,9 @@ impl PlayWindowApp {
             // Retail blends in place: the actor's `+0x48` is the resident TMD
             // itself, so every environment instance of that model draws the
             // blend. The engine's scene meshes are separate uploads of the same
-            // bytes, and each takes the posed mesh.
+            // bytes, and each takes the posed mesh. The actor's own binding
+            // counts only once the drain above has uploaded it: until then it
+            // is `upload_assets`' placeholder, some other model's mesh.
             let rest = self
                 .session
                 .host
@@ -318,13 +320,15 @@ impl PlayWindowApp {
                 .get(slot as usize)
                 .and_then(|a| a.tmd_ref.as_ref())
                 .map(std::sync::Arc::clone);
-            let targets: Vec<usize> = std::iter::once(mesh_idx)
+            let own = self.drained_spawn_slots.contains(&slot).then_some(mesh_idx);
+            let targets: Vec<usize> = own
+                .into_iter()
                 .chain(
                     self.scene_tmd_data
                         .iter()
                         .enumerate()
                         .filter_map(|(i, (_, b))| {
-                            (i != mesh_idx && rest.as_ref().is_some_and(|g| g.raw == *b))
+                            (i != mesh_idx && rest.as_ref().is_some_and(|g| *g.raw == **b))
                                 .then_some(i)
                         }),
                 )
@@ -341,6 +345,7 @@ impl PlayWindowApp {
                     Ok(m) => {
                         if let Some(entry) = self.meshes.get_mut(target) {
                             *entry = m;
+                            self.env_mesh_slots.forget(target);
                         }
                     }
                     Err(e) => log::warn!("morph mesh upload: {e:#}"),

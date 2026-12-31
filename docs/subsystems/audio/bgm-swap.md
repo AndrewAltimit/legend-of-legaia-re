@@ -209,6 +209,17 @@ ending on it. The ending theme's three reads (PROT 1062, then 1056 in two parts)
 poll, and are priced the same way (`seeking_ending_theme_vsyncs`): `181` vsyncs from the close to
 mode `3` on Mednafen, against `174` on PCSX-Redux.
 
+The poller's side-band bank and a script's track are read from their own places in PROT
+(`World::sound_entry_lba`). Bank `2018` in `garmel` takes about `70` vsyncs with its seek.
+
+The install waits for the SPU transfer of the bank's sample body. On Mednafen that transfer runs at
+`48` cycles a word, read off the install frames of a `4864`-word voice bank, bank `2018` and track
+`2052` (`chunk_install::mednafen_transfer_cycles`), so the frame that installs track `2052` costs
+about `670` hblanks more than its decode. The port charges a field install under Mednafen's timing only.
+No console has been timed. The two banks of a battle's end are charged the same rate on a console's
+timing too ([their passes](../battle-stage-camera/frame-cost-console.md#passes-of-a-battles-end)).
+PCSX-Redux's transfer is part of its own install price. Grade `capture`.
+
 ### Port of the swap
 
 - **Clock.** `legaia_engine_system::sound_state::BgmSwapPoller` runs the walk on the vsync clock,

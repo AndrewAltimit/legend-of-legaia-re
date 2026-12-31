@@ -330,13 +330,16 @@ impl Renderer {
     /// Take the mark off every entry of the sorted list with no pixel for the
     /// second draw: each marked one drawn under an occlusion query against the
     /// frame's depth so far. `enc` holds that frame and no open pass; it is
-    /// submitted, and the counts read back, before this returns. `bind` binds
-    /// an entry's buffers and uniforms.
+    /// submitted, and the counts read back, before this returns. `open` sets
+    /// what every entry shares, `bind` an entry's buffers and uniforms: asked
+    /// for when the draw changes, as the frame's own loop does, since a summon
+    /// asks about hundreds of one mesh's primitives.
     pub(super) fn probe_wraps(
         &self,
         enc: &mut wgpu::CommandEncoder,
         wrap: &WrapPass,
         list: &mut [psx_blend::BlendListEntry],
+        open: impl Fn(&mut wgpu::RenderPass<'_>),
         bind: impl Fn(&mut wgpu::RenderPass<'_>, &psx_blend::BlendListEntry),
     ) {
         let marked: Vec<usize> = (0..list.len())
@@ -368,11 +371,19 @@ impl Renderer {
                 multiview_mask: None,
                 timestamp_writes: None,
             });
+            open(&mut rp);
+            rp.set_bind_group(3, &wrap.probe_bg, &[]);
+            let (mut bound_draw, mut bound_pipe) = (None, None);
             for (q, &i) in marked.iter().enumerate() {
                 let e = &list[i];
-                bind(&mut rp, e);
-                rp.set_pipeline(wrap.pipeline(e.untextured, e.mode));
-                rp.set_bind_group(3, &wrap.probe_bg, &[]);
+                if bound_draw.replace((e.untextured, e.draw_index))
+                    != Some((e.untextured, e.draw_index))
+                {
+                    bind(&mut rp, e);
+                }
+                if bound_pipe.replace((e.untextured, e.mode)) != Some((e.untextured, e.mode)) {
+                    rp.set_pipeline(wrap.pipeline(e.untextured, e.mode));
+                }
                 rp.begin_occlusion_query(q as u32);
                 rp.draw_indexed(e.first_index..e.first_index + e.count, 0, 0..1);
                 rp.end_occlusion_query();

@@ -25,6 +25,13 @@ impl SaveFile {
     /// `max_records` caps the party walk - retail saves never hold more
     /// than 4 active records (Vahn / Noa / Gala / Terra).
     pub fn from_retail_sc_block(sc_block: &[u8], max_records: usize) -> Result<Self> {
+        Self::from_retail_sc_block_at(sc_block, max_records, crate::card::RETAIL_PLAY_COUNTER_HZ)
+    }
+
+    /// [`Self::from_retail_sc_block`] for a block whose play clock counts
+    /// `hz` ticks a second: 50 in a European file
+    /// ([`crate::card::save_clock_hz`]).
+    pub fn from_retail_sc_block_at(sc_block: &[u8], max_records: usize, hz: u32) -> Result<Self> {
         let party = Party::from_retail_sc_block(sc_block, max_records)
             .context("LGSF: parse party records from retail SC block")?;
         let story_flag_bits = crate::card::read_retail_story_flags(sc_block)
@@ -85,7 +92,7 @@ impl SaveFile {
         // exact seconds it wrote and keeps them.
         if !authored_by_engine && let Some(ticks) = crate::card::read_retail_play_counter(sc_block)
         {
-            ext_v2.play_time_seconds = ticks / crate::card::RETAIL_PLAY_COUNTER_HZ;
+            ext_v2.play_time_seconds = ticks / hz;
         }
         // The whole window and the previous scene: what a block written from
         // this save starts from, so the words no field above names survive.
@@ -228,6 +235,12 @@ impl SaveFile {
     /// shorter than [`crate::card::BLOCK_SIZE`] there is no checksum word to
     /// restamp and the regions are simply written.
     pub fn write_into_retail_sc_block(&self, sc_block: &mut [u8]) -> Result<()> {
+        self.write_into_retail_sc_block_at(sc_block, crate::card::RETAIL_PLAY_COUNTER_HZ)
+    }
+
+    /// [`Self::write_into_retail_sc_block`] for a block whose play clock
+    /// counts `hz` ticks a second ([`crate::card::save_clock_hz`]).
+    pub fn write_into_retail_sc_block_at(&self, sc_block: &mut [u8], hz: u32) -> Result<()> {
         if sc_block.len() < crate::card::SAVE_BLOCK_HEADER.len() {
             bail!("sc_block too small to hold the SC header");
         }
@@ -300,14 +313,10 @@ impl SaveFile {
         // A window whose own clock is still in the same second keeps its
         // ticks: the engine counts whole seconds, and rounding a retail
         // clock down to one costs the block its sub-second ticks.
-        let ticks = self
-            .ext_v2
-            .play_time_seconds
-            .saturating_mul(crate::card::RETAIL_PLAY_COUNTER_HZ);
+        let ticks = self.ext_v2.play_time_seconds.saturating_mul(hz);
         let ticks = crate::card::read_retail_play_counter(sc_block)
             .filter(|t| {
-                self.ext_v2.retail_window.is_some()
-                    && t / crate::card::RETAIL_PLAY_COUNTER_HZ == self.ext_v2.play_time_seconds
+                self.ext_v2.retail_window.is_some() && t / hz == self.ext_v2.play_time_seconds
             })
             .unwrap_or(ticks);
         crate::card::write_retail_play_counter(sc_block, ticks)?;

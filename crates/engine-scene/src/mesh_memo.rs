@@ -206,6 +206,16 @@ impl PackedTris {
         self.0.iter().map(|t| t.map(|p| p.map(f32::from)))
     }
 
+    /// How many there are.
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Whether there are none.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     /// The bytes they take.
     pub fn bytes(&self) -> usize {
         self.0.len() * std::mem::size_of::<[[i16; 3]; 3]>()

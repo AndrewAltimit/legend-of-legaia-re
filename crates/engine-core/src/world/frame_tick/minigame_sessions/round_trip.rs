@@ -4,7 +4,43 @@
 use super::*;
 use legaia_engine_mode::mode::SceneMode;
 
+/// The story flags a minigame and the script that opens it write to tell the
+/// venue what was picked and how it ended: a contest was signed up for
+/// (`0x509`), the last game was won (`0x50A`), the arena's run-away word and
+/// its first-round latches (`0x35`, `0x130..=0x132`), the dance floor asked
+/// for (`0x133..=0x135`, `0x428`) and the arena's course (`0x536..=0x538`).
+const MINIGAME_STORY_FLAGS: [u16; 13] = [
+    0x35, 0x130, 0x131, 0x132, 0x133, 0x134, 0x135, 0x428, 0x509, 0x50A, 0x536, 0x537, 0x538,
+];
+
 impl World {
+    /// Note [`MINIGAME_STORY_FLAGS`] ahead of a host's own launch of a
+    /// minigame. The venue's scripts read them on the way back and clear
+    /// them; a game started from a key or a list comes back to another scene,
+    /// so `0x509` stayed up and the next visit to `koin1` played the scene
+    /// after a contest nobody had entered. A course picked for the launch
+    /// has noted them already; those stand.
+    pub fn hold_minigame_story_flags(&mut self) {
+        if !self.minigames.host_launch_flags.is_empty() {
+            return;
+        }
+        self.minigames.host_launch_flags = MINIGAME_STORY_FLAGS
+            .map(|f| (f, self.system_flag_test(f)))
+            .to_vec();
+    }
+
+    /// Put back what [`Self::hold_minigame_story_flags`] noted. Nothing after
+    /// a door's launch.
+    pub(in crate::world::frame_tick) fn give_back_minigame_story_flags(&mut self) {
+        for (flag, set) in std::mem::take(&mut self.minigames.host_launch_flags) {
+            if set {
+                self.system_flag_set(flag);
+            } else {
+                self.system_flag_clear(flag);
+            }
+        }
+    }
+
     /// Drain the minigame SFX cue ids queued this frame (the fishing hub's
     /// and point exchange's blips; the dance stores its cues straight into
     /// the SFX ring instead, as retail does). Cosmetic - a
@@ -132,7 +168,8 @@ impl World {
     /// beside the frame and its backed-up scene name for the next exit. The
     /// session's own words are kept as its exit keeps them (fishing points,
     /// the slot balance); a duel or a contest in progress pays nothing, and the
-    /// party stays where the load puts it. No-op outside a minigame.
+    /// party stays where the load puts it. A launch no tick has drained yet
+    /// goes too. No-op outside a minigame.
     pub fn abandon_live_minigame(&mut self) {
         match self.mode {
             SceneMode::Fishing => {
@@ -153,8 +190,15 @@ impl World {
                 self.minigames.muscle_dome = None;
                 self.minigames.muscle_contest = None;
             }
-            _ => return,
+            _ => {
+                if self.minigames.pending_warp.take().is_some() {
+                    self.minigames.scene_backup = None;
+                }
+                self.give_back_minigame_story_flags();
+                return;
+            }
         }
+        self.give_back_minigame_story_flags();
         self.minigames.scene_backup = None;
         self.minigames.winnings = 0;
         self.mode = SceneMode::Field;
@@ -217,6 +261,7 @@ impl World {
     /// unconditional); only the name restore needs the backup.
     // PORT: FUN_80026018
     pub fn minigame_return_warp(&mut self) {
+        self.give_back_minigame_story_flags();
         self.minigames.casino_coins = self
             .minigames
             .casino_coins

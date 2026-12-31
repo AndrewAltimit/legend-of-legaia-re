@@ -433,8 +433,12 @@ impl LegaiaRuntime {
     /// score with any pending title -> load hand-off. The start that follows
     /// brings up its own music. A pause-menu row the title handed off to is
     /// the page's to close (`play_menu_close`).
+    ///
+    /// What the running scene was in the middle of is kept until the next
+    /// tick, for [`Self::play_keep_playing`].
     pub fn play_cancel_start(&mut self) {
         self.boot_title_close();
+        self.keep_running_script();
         let _ = self.play_abandon_opening_chain();
         // A world parked under a story movie leaves the mode without its
         // hand-off: the finished id is drained here, not by the next tick.
@@ -449,6 +453,21 @@ impl LegaiaRuntime {
             use legaia_engine_scene_host::scene_host::BgmDirector;
             d.stop();
         }
+    }
+
+    /// The start [`Self::play_cancel_start`] made room for came to nothing,
+    /// and the scene behind it plays on: give it back its music, its cutscene
+    /// and a door it was on its way through. Nothing happens once the world
+    /// has moved on or another scene is up.
+    pub fn play_keep_playing(&mut self) {
+        let now = self.running_moment();
+        if let Some((at, script)) = self.interrupted_script.take()
+            && at == now
+            && let Some(host) = self.scene_host.host_mut()
+        {
+            host.world.put_back_running_script(script);
+        }
+        self.start_world_bgm();
     }
 
     /// Start the **publisher-logo** boot phase - the stage retail plays
@@ -780,7 +799,7 @@ impl LegaiaRuntime {
             return r#"{"active":false,"sprites":[]}"#.to_string();
         };
         let (origin, scale) = stage_transform(surface_w.max(1), surface_h.max(1));
-        let sprites = ui::title_band_sprites(ui::TitleBandState::backdrop(shade), origin, scale);
+        let sprites = self.title_bands(ui::TitleBandState::backdrop(shade), origin, scale);
         serde_json::json!({
             "active": true,
             "sprites": sprites.iter().map(quad_json).collect::<Vec<_>>(),
@@ -822,12 +841,23 @@ impl LegaiaRuntime {
         origin: (i32, i32),
         scale: u32,
     ) -> Vec<SpriteDraw> {
+        legaia_engine_screens::title_screens::title_band_state(session)
+            .map(|state| self.title_bands(state, origin, scale))
+            .unwrap_or_default()
+    }
+
+    /// One state's bands off the disc's own title sheet: the live card's and
+    /// the backdrop's alike.
+    fn title_bands(
+        &self,
+        state: ui::TitleBandState,
+        origin: (i32, i32),
+        scale: u32,
+    ) -> Vec<SpriteDraw> {
         let Some(atlas) = self.title_atlas.as_ref() else {
             return Vec::new();
         };
-        let mut sprites = legaia_engine_screens::title_screens::title_band_state(session)
-            .map(|state| ui::title_band_sprites(state, origin, scale))
-            .unwrap_or_default();
+        let mut sprites = ui::title_band_sprites(state, origin, scale);
         // A PAL disc's menu rows sit where its own strip records put them.
         if let Some(records) = atlas.strip_records.as_ref() {
             ui::retarget_title_strips(&mut sprites, records, scale);
@@ -845,5 +875,26 @@ impl LegaiaRuntime {
                 .boot_continue
                 .as_ref()
                 .is_some_and(legaia_engine_session::ContinueScreen::shows_title_backdrop)
+    }
+}
+
+impl LegaiaRuntime {
+    /// The scene up and the frames its session has run.
+    fn running_moment(&self) -> Option<(String, u64)> {
+        let session = self.scene_host.session()?;
+        let scene = session.host.scene.as_ref()?;
+        Some((scene.name.clone(), session.frames))
+    }
+
+    /// Set the running scene's script aside for [`Self::play_keep_playing`].
+    /// A start may be cancelled twice before the next tick: the first call
+    /// has it.
+    fn keep_running_script(&mut self) {
+        let now = self.running_moment();
+        if (self.interrupted_script.as_ref()).is_some_and(|(at, _)| *at == now) {
+            return;
+        }
+        let script = (self.scene_host.host_mut()).map(|h| h.world.take_running_script());
+        self.interrupted_script = script.map(|s| (now, s));
     }
 }

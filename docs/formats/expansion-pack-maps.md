@@ -765,8 +765,9 @@ occluders, fog surfaces, coplanar planes and lifts a host derives from the
 map's static draws are derived ahead of the entry, on the worker or between
 frames, into the content memos described below. A step takes a few meshes, or for the
 lifts one range of the plane search's normal keys (`coplanar_draws::LiftJob`), so
-none of them holds a frame for long. The two longest steps left are the mesh library and
-the field image of a large terrain, up to about 0.3 s in the browser. The host's own build finds
+none of them holds a frame for long. The library is made in three steps: the base
+scene, the ground, and the meshes (`expansion_map::detail::LibraryJob`).
+The longest step left is the ground of a large terrain, about 0.1 s. The host's own build finds
 them there; one whose draws or VRAM differ misses and derives its own.
 
 The preparation reads only the `ProtIndex` and the pack - no `World` state,

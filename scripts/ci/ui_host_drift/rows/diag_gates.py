@@ -65,6 +65,31 @@ DIAG_GATES: list[dict[str, object]] = [
         "note": "battle-end films in the window: seats the field ambient parts a battle state parked in VRAM on the first field frame after the return (retail's own program words); draws nothing of its own",
     },
     {
+        "env": "LEGAIA_DIAG_RETURN_PARTS",
+        "additive": False,
+        "note": "battle-end films in the window: stands up the field's live sheets a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_REGION_BOX",
+        "additive": False,
+        "note": "battle-end films in the window: seats the walk-region box the battle state's field had latched (retail's own scratchpad bytes) on the field the fight returns to",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_TITLE_ROW",
+        "additive": False,
+        "note": "battle-end films in the window: seats the title row counter a battle state holds, which the title after a party wipe opens on (retail's own word); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_VIEW_WINDOW",
+        "additive": False,
+        "note": "battle-end films in the window: seats the visible-tile window a battle state's field had on the first field frame after the return (retail's own scratchpad words); draws nothing of its own",
+    },
+    {
+        "env": "LEGAIA_DIAG_RETURN_PART_KEYFRAMES",
+        "additive": False,
+        "note": "battle-end films in the window: seats the posed parts' blocks a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
+    },
+    {
         "env": "LEGAIA_DIAG_RETURN_STREAMS",
         "additive": False,
         "note": "battle-end films in the window: seats the placements' motion streams and seats a battle state parked in VRAM on the first field frame after the return (retail's own words); draws nothing of its own",
@@ -298,6 +323,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_BEGIN", "additive": False, "note": "start the LEGAIA_DIAG_CAST_SEQ recording on the capture's own gate instead of on cast begin; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_SEAT_POSE", "additive": False, "note": "the LEGAIA_DIAG_CAST_SEQ child stands on retail's pose at cast begin; capture seating, draws nothing of its own"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_VOICES", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ: logs every voice key-on and the score's volume and tempo; pulls the device-less mix; draws nothing"},
+    {"env": "LEGAIA_DIAG_RC_SEED_ONLY", "additive": False, "note": "retail-compare for a film's seed: write the child's command and skip the re-run that takes the still; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_EVERY", "additive": False, "note": "LEGAIA_DIAG_CAST_SEQ frame cadence, 0 for the rows alone; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_AMBIENT", "additive": False, "note": "the LEGAIA_* names a film's child inherited from the shell, written to its config.txt for the strict score's configuration check; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_OVERRIDES", "additive": False, "note": "the --engine-env settings a film's child ran with, written to its config.txt for the strict score's configuration check; draws nothing"},

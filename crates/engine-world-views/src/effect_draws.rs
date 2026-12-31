@@ -992,6 +992,16 @@ pub struct FxModelDraws {
     pub field_parts: Vec<FxPartModel>,
 }
 
+impl FxModelDraws {
+    /// Done with these: the node sheets' storage goes to the next frame's
+    /// ([`legaia_engine_effects::effect_sprite_arm::reuse_sheet`]).
+    pub fn recycle(self) {
+        for n in self.kind4 {
+            legaia_engine_effects::effect_sprite_arm::reuse_sheet(n.mesh);
+        }
+    }
+}
+
 /// One draw of the part dispatcher's walk ([`FxModelDraws::walked`]).
 #[derive(Debug, Clone, Copy)]
 pub enum FxWalkDraw<'a> {
@@ -1574,6 +1584,7 @@ fn order_tied_sheets(nodes: &mut [FxMeshModel], cam: &PartCameraPose) {
         z: f32,
     }
     let mut sheets: Vec<Sheet> = Vec::new();
+    let eye = cam.eye_view(true);
     for (node, n) in nodes.iter().enumerate() {
         let (mut min, mut max) = ([f32::MAX; 3], [f32::MIN; 3]);
         for p in &n.mesh.positions {
@@ -1581,8 +1592,12 @@ fn order_tied_sheets(nodes: &mut [FxMeshModel], cam: &PartCameraPose) {
             let d = std::array::from_fn(|i| {
                 m[i] * p[0] + m[4 + i] * p[1] + m[8 + i] * p[2] + m[12 + i]
             });
-            for (k, c) in cam.eye_point(d, true).into_iter().enumerate() {
+            for (k, c) in eye.point(d).into_iter().enumerate() {
                 (min[k], max[k]) = (min[k].min(c), max[k].max(c));
+            }
+            // Not flat, whatever the rest of it does.
+            if max[2] - min[2] >= 1.0 {
+                break;
             }
         }
         if max[2] - min[2] < 1.0 && min[2] > 0.0 {
@@ -1628,7 +1643,19 @@ pub fn effect_model_draws(
     part_cam: Option<&PartCameraPose>,
     plan_of: impl Fn(usize) -> Option<BattleActorDrawPlan>,
 ) -> FxModelDraws {
-    effect_model_draws_at(world, part_cam, None, plan_of, false)
+    let kind4 = world.active_effect_kind4_draws();
+    effect_model_draws_at(world, part_cam, None, plan_of, false, kind4)
+}
+
+/// [`effect_model_draws`] without the ground shadows, over `kind4`, the
+/// frame's `World::active_effect_kind4_draws`: a caller that reads that list
+/// itself has it built once.
+pub fn effect_model_draws_over(
+    world: &World,
+    part_cam: Option<&PartCameraPose>,
+    kind4: Vec<legaia_engine_effects::effect_ribbon::RibbonDraw>,
+) -> FxModelDraws {
+    effect_model_draws_at(world, part_cam, None, |_| None, false, kind4)
 }
 
 /// [`effect_model_draws`] as the hosts draw them: under the smooth battle
@@ -1643,7 +1670,8 @@ pub fn effect_model_draws_drawn(
     place: Option<&ActorGtePlace>,
     plan_of: impl Fn(usize) -> Option<BattleActorDrawPlan>,
 ) -> FxModelDraws {
-    effect_model_draws_at(world, part_cam, place, plan_of, true)
+    let kind4 = world.active_effect_kind4_draws();
+    effect_model_draws_at(world, part_cam, place, plan_of, true, kind4)
 }
 
 /// A draw's node carried onto the drawn phase.
@@ -1662,6 +1690,7 @@ fn effect_model_draws_at(
     place: Option<&ActorGtePlace>,
     plan_of: impl Fn(usize) -> Option<BattleActorDrawPlan>,
     drawn: bool,
+    kind4: Vec<legaia_engine_effects::effect_ribbon::RibbonDraw>,
 ) -> FxModelDraws {
     let battle = world.mode == SceneMode::Battle;
     let drawn = drawn && battle;
@@ -1759,8 +1788,7 @@ fn effect_model_draws_at(
             .collect();
     }
     let wash_cam = part_cam.filter(|_| battle && world.cast_wash_covers_far_bucket());
-    out.kind4 = world
-        .active_effect_kind4_draws()
+    out.kind4 = kind4
         .into_iter()
         .map(|mut rb| {
             if drawn {
@@ -1793,19 +1821,21 @@ fn effect_model_draws_at(
                 && rb.flags_52 & 0x780 == 0
                 && let Some(cam) = part_cam
             {
+                let eye = cam.eye_view(battle);
                 shards_in_window_by(&mut rb.mesh, |p| {
                     let d = std::array::from_fn(|i| {
                         model[i] * p[0] + model[4 + i] * p[1] + model[8 + i] * p[2] + model[12 + i]
                     });
-                    cam.eye_point(d, battle)[2]
+                    eye.point(d)[2]
                 });
             }
             if let Some(cam) = wash_cam {
+                let eye = cam.eye_view(battle);
                 drop_far_bucket_quads(&mut rb.mesh, |p| {
                     let d = std::array::from_fn(|i| {
                         model[i] * p[0] + model[4 + i] * p[1] + model[8 + i] * p[2] + model[12 + i]
                     });
-                    cam.eye_point(d, battle)[2]
+                    eye.point(d)[2]
                 });
             }
             FxMeshModel {

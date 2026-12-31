@@ -154,7 +154,7 @@ impl PlayWindowApp {
                             let new_idx = self.meshes.len();
                             self.meshes.push(m);
                             self.scene_tmd_data
-                                .push((player_tmd.clone(), g.raw.clone()));
+                                .push((player_tmd.clone().into(), g.raw.clone().into()));
                             // Re-point, never bind: whether the slot is
                             // bound is the world's (`bind_lead_rig`).
                             if world.actors[pslot as usize].tmd_binding.is_some() {
@@ -434,7 +434,8 @@ impl PlayWindowApp {
                 Ok(m) => {
                     let idx = self.meshes.len();
                     self.meshes.push(m);
-                    self.scene_tmd_data.push((tmd.clone(), raw.clone()));
+                    self.scene_tmd_data
+                        .push((tmd.clone().into(), raw.clone().into()));
                     Some(idx)
                 }
                 Err(e) => {
@@ -538,6 +539,7 @@ impl PlayWindowApp {
             spawn: (p.world_x, p.world_z),
             bound_model,
             spawn_model: i16::from(p.model_index),
+            backdrop: legaia_engine_scene::ground_sheet::backdrop_sides(&vmesh.positions),
         });
     }
 

@@ -692,6 +692,18 @@ impl PlayWindowApp {
         light_prims: &[legaia_render_kernels::screen_prim::ScreenPrim],
     ) {
         let target = |scene| present_target(scene, screen_prims, light_prims);
+        // The captured tick in a further look (`draw_capture_looks`): its
+        // picture and nothing else, the tick's records are written.
+        let look = (self.screenshot.as_ref()).and_then(|sc| sc.look_path.borrow_mut().take());
+        if let Some(path) = look {
+            let shot = r
+                .capture_rgba_settled(&|| target(scene))
+                .and_then(|img| write_capture_png(&path, &img));
+            if let Err(e) = shot {
+                eprintln!("capture look {}: {e:#}", path.display());
+            }
+            return;
+        }
         #[cfg(feature = "oracles")]
         self.record_audio_wav();
         #[cfg(feature = "oracles")]
@@ -754,6 +766,20 @@ impl PlayWindowApp {
                             img.height,
                             self.tick_no
                         );
+                        // No other look where a second draw is not a first
+                        // one's equal: a frame that builds on the ones before
+                        // it, and a minigame, whose scene is uploaded as the
+                        // mode it opened in packs it. A tick about to be taken
+                        // again has none to draw either.
+                        if let Some(sc) = self.screenshot.as_ref()
+                            && !sc.looks.is_empty()
+                            && !path.with_extension("retake").exists()
+                            && !self.session.host.world.battle_frame_ring_keep()
+                            && !self.session.host.world.in_minigame()
+                        {
+                            sc.looks_due.set(true);
+                            return;
+                        }
                         crate::window::exit_process(0);
                     }
                     Err(e) => {
@@ -772,11 +798,14 @@ impl PlayWindowApp {
         // description (`encode_frame` stages everything it reads), and
         // `Renderer::render` leaves nothing a later frame samples - except
         // through a cast module or a Super Art, whose wash frames build on the
-        // frames before them (`Renderer::set_frame_persist`).
-        if capture_child_skips_present()
-            && (cast_seq_rows_only() || !self.session.host.world.battle_frame_ring_keep())
-        {
-            r.flush_frame_uploads();
+        // frames before them (`Renderer::set_frame_persist`): those are drawn
+        // and kept, and not presented either.
+        if capture_child_skips_present() {
+            if cast_seq_rows_only() || !self.session.host.world.battle_frame_ring_keep() {
+                r.flush_frame_uploads();
+            } else if let Err(e) = r.draw_kept_frame(target(scene)) {
+                log::error!("kept frame: {e:#}");
+            }
             return;
         }
         if let Err(e) = r.render(target(scene)) {
@@ -2089,7 +2118,13 @@ impl PlayWindowApp {
         // skips retail's slow vsyncs (`cast_sequence::Side::live_clock`).
         let over = {
             let fc = &w.battle.frame_clock;
-            u8::from(fc.ticks_into_frame(w.clock.display_frames) >= u64::from(fc.step.max(1)))
+            let field = w
+                .battle
+                .retail_step_track
+                .as_ref()
+                .is_some_and(|t| t.field_over());
+            let into = fc.ticks_into_frame(w.clock.display_frames);
+            u8::from(field || into >= u64::from(fc.step.max(1)))
         };
         if tick == start {
             let _ = std::fs::write(rec.dir.join("config.txt"), self.cast_seq_config(r));
@@ -3180,8 +3215,9 @@ impl PlayWindowApp {
     /// (`legaia_parity::retail_compare::score_blank_cycles_after`). An audio
     /// recording with no film (`LEGAIA_DIAG_AUDIO_WAV`) is seated on the tick
     /// it opens on, the state's instant.
-    /// `LEGAIA_DIAG_FILM_SCORE_SHIFT` moves the seat by whole vblanks, a
-    /// probe. A harness seat of the score's position; a play host never
+    /// `LEGAIA_DIAG_FILM_SCORE_SHIFT` moves the seat by whole vblanks: less
+    /// than zero for a recording whose first frame stands that far past its
+    /// state. A harness seat of the score's position; a play host never
     /// sets it.
     pub(super) fn seat_film_score(&mut self) {
         static STATE: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
@@ -3242,15 +3278,15 @@ impl PlayWindowApp {
             .and_then(|v| v.parse::<usize>().ok())
             .unwrap_or(6000)
             + 64;
-        let calcs = legaia_parity::retail_compare::score_blank_cycles_after_state(
-            &self.session.host,
-            path,
-            ahead,
-        );
         let shift = std::env::var("LEGAIA_DIAG_FILM_SCORE_SHIFT")
             .ok()
             .and_then(|v| v.parse::<i64>().ok())
             .unwrap_or(0);
+        let calcs = legaia_parity::retail_compare::score_blank_cycles_after_state(
+            &self.session.host,
+            path,
+            ahead + usize::try_from(-shift).unwrap_or(0),
+        );
         if let Some(owned) = legaia_parity::retail_compare::score_voices_of_state(path) {
             self.session.score_shadow.seat_owned_voices(owned);
         }
@@ -3281,7 +3317,13 @@ impl PlayWindowApp {
         } else {
             0
         };
-        let first = (world.score_tick as i64 + lead + shift).max(0) as u64;
+        // A recording that plays its state on before the filmed action opens
+        // starts that far into the score. The run-in's calcs lie ahead of the
+        // world's first tick and are dropped.
+        let first = world.score_tick as i64 + lead + shift;
+        let past = usize::try_from(-first).unwrap_or(0);
+        let calcs = calcs.map(|c| c.get(past..).unwrap_or_default().to_vec());
+        let first = first.max(0) as u64;
         eprintln!(
             "cast sequence: score seat {} ({} vblanks from world tick {first})",
             if calcs.is_some() {

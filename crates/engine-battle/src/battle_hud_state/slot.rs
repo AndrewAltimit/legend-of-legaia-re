@@ -322,6 +322,15 @@ impl DamagePopup {
         self
     }
 
+    /// An entry with nothing to draw: a hit of `0`. The renderer passes over
+    /// a ring slot whose value is zero (`beq v0,zero` at `0x801DF730`), so a
+    /// spell's second hit on a felled target shows no numeral.
+    ///
+    /// REF: FUN_801DF6B8
+    pub fn is_blank(&self) -> bool {
+        self.amount == 0 && self.status.is_none()
+    }
+
     pub fn with_status(mut self, status: StatusKind) -> Self {
         self.status = Some(status);
         self

@@ -216,6 +216,7 @@ impl World {
         // at most - instead of growing for the whole session.
         self.seru.magic_level_ups.clear();
         self.party.party_count = party_count.min(3);
+        self.seat_record_statuses();
         let monster_count = monster_count.min(5);
         let actor_count =
             ((self.party.party_count as usize) + (monster_count as usize)).min(MAX_ACTORS);
@@ -327,6 +328,7 @@ impl World {
             self.battle.reach_snap_polls = 0;
             self.battle.part_work = Default::default();
             self.battle.part_work_priced = Default::default();
+            self.battle.dark_nodes = 0;
             self.battle.parts_dying = [0; 2];
             self.battle.numerals_drawn = 0;
             self.battle.part_births = 0;
@@ -352,6 +354,7 @@ impl World {
         // result windows' raise belong to the same sequence.
         // REF: FUN_80055B6C
         self.battle.victory = None;
+        self.battle.end_read = None;
         self.battle.loot_applied = false;
         // The seek-ahead selector opens held on an idle drive, as a fresh
         // world's: the round's first pick re-arms it.

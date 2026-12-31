@@ -168,6 +168,16 @@ impl LegaiaRuntime {
         self.rebuild_render_state()
     }
 
+    /// [`Self::play_load_build_render_state`] for about `ms` milliseconds:
+    /// `true` while more is left. No frame is drawn before it is through.
+    pub fn play_load_step_render_state(&mut self, ms: f64) -> Result<bool, JsValue> {
+        if std::mem::take(&mut self.load_split_entry) {
+            self.begin_render_state()?;
+            return Ok(true);
+        }
+        Ok(crate::runtime::run_slice(ms, || self.step_render_state()))
+    }
+
     /// The place's name off the save waiting for [`Self::play_resume_save`],
     /// as the save carries it; empty for none.
     pub fn play_parked_place(&self) -> String {

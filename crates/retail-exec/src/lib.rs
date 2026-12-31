@@ -20,6 +20,7 @@
 pub mod gte;
 
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 
 pub mod battle_cost;
 pub mod branch_cov;
@@ -468,6 +469,12 @@ impl Memory {
         None
     }
 
+    /// Where `len` bytes from `a` lie in main RAM, when they all do: no
+    /// register and no mirror answers there.
+    fn in_ram(a: u32, len: usize) -> Option<std::ops::Range<usize>> {
+        let at = (a & 0x1FFF_FFFF) as usize;
+        (at < RAM_SIZE && len <= RAM_SIZE - at).then(|| at..at + len)
+    }
     pub fn rd8(&mut self, a: u32) -> u8 {
         if let Some(cd) = self.cd.as_mut()
             && (0x1F80_1800..0x1F80_1804).contains(&(a & 0x1FFF_FFFF))
@@ -482,9 +489,15 @@ impl Memory {
         self.slot(a).map_or(0, |b| *b)
     }
     pub fn rd16(&mut self, a: u32) -> u16 {
+        if let Some(at) = Self::in_ram(a, 2) {
+            return u16::from_le_bytes(self.ram[at].try_into().expect("two bytes"));
+        }
         u16::from_le_bytes([self.rd8(a), self.rd8(a.wrapping_add(1))])
     }
     pub fn rd32(&mut self, a: u32) -> u32 {
+        if let Some(at) = Self::in_ram(a, 4) {
+            return u32::from_le_bytes(self.ram[at].try_into().expect("four bytes"));
+        }
         u32::from_le_bytes([
             self.rd8(a),
             self.rd8(a.wrapping_add(1)),
@@ -566,26 +579,85 @@ impl Memory {
         }
     }
     pub fn wr16(&mut self, a: u32, v: u16) {
+        if let Some(at) = Self::in_ram(a, 2) {
+            return self.ram[at].copy_from_slice(&v.to_le_bytes());
+        }
         for (i, b) in v.to_le_bytes().into_iter().enumerate() {
             self.wr8(a.wrapping_add(i as u32), b);
         }
     }
     pub fn wr32(&mut self, a: u32, v: u32) {
+        if let Some(at) = Self::in_ram(a, 4) {
+            return self.ram[at].copy_from_slice(&v.to_le_bytes());
+        }
         for (i, b) in v.to_le_bytes().into_iter().enumerate() {
             self.wr8(a.wrapping_add(i as u32), b);
         }
     }
     /// Copy bytes in at `va`.
     pub fn load(&mut self, va: u32, bytes: &[u8]) {
+        if let Some(at) = Self::in_ram(va, bytes.len()) {
+            return self.ram[at].copy_from_slice(bytes);
+        }
         for (i, b) in bytes.iter().enumerate() {
             self.wr8(va.wrapping_add(i as u32), *b);
         }
     }
     /// Copy `len` bytes out from `va`.
     pub fn read(&mut self, va: u32, len: usize) -> Vec<u8> {
+        if let Some(at) = Self::in_ram(va, len) {
+            return self.ram[at].to_vec();
+        }
         (0..len)
             .map(|i| self.rd8(va.wrapping_add(i as u32)))
             .collect()
+    }
+}
+
+/// A map or set keyed by a program address. The run loop asks some of them once
+/// an instruction, which the standard library's keyed hash is slow for.
+pub type ByPc<V> = HashMap<u32, V, BuildHasherDefault<PcHasher>>;
+pub type PcSet = std::collections::HashSet<u32, BuildHasherDefault<PcHasher>>;
+
+/// One multiply over the address, its high half folded onto the low.
+#[derive(Default)]
+pub struct PcHasher(u64);
+
+impl Hasher for PcHasher {
+    fn finish(&self) -> u64 {
+        self.0 ^ (self.0 >> 32)
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.write_u32(u32::from(*b));
+        }
+    }
+    fn write_u32(&mut self, v: u32) {
+        self.0 = (self.0 ^ u64::from(v)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    }
+}
+
+/// The addresses a probe, hook or intercept was ever set on, one bit for each
+/// word of 256 KiB: the run loop looks them up only where one can be.
+struct Stops(Box<[u64; 1024]>);
+
+impl Default for Stops {
+    fn default() -> Self {
+        Self(Box::new([0; 1024]))
+    }
+}
+
+impl Stops {
+    fn at(pc: u32) -> (usize, u64) {
+        ((pc >> 8) as usize & 0x3FF, 1 << (pc >> 2 & 0x3F))
+    }
+    fn set(&mut self, pc: u32) {
+        let (word, bit) = Self::at(pc);
+        self.0[word] |= bit;
+    }
+    fn may(&self, pc: u32) -> bool {
+        let (word, bit) = Self::at(pc);
+        self.0[word] & bit != 0
     }
 }
 
@@ -594,7 +666,10 @@ impl Memory {
 pub struct Cpu {
     pub regs: Regs,
     pub mem: Memory,
-    hooks: HashMap<u32, Hook>,
+    /// Where [`Self::hooks`], [`Self::cpu_hooks`], [`Self::intercepts`] and
+    /// [`Self::probes`] can answer.
+    stops: Stops,
+    hooks: ByPc<Hook>,
     /// Instructions executed by the last [`Cpu::call`].
     pub steps: u64,
     /// The data accesses of the last [`Cpu::call`], by region, counted the
@@ -632,13 +707,13 @@ pub struct Cpu {
     /// Entries reached by a jump rather than a call - a dispatcher's
     /// table-driven leaves - that the ledger notes each time the run lands
     /// on them, as [`Cpu::call`] notes its own entry.
-    pub watched: std::collections::HashSet<u32>,
+    pub watched: PcSet,
     /// This call's conditional-branch outcomes when [`branch_cov`] is on:
     /// `(pc, word)` to a mask, 1 taken and 2 fell through.
     branch_hits: HashMap<(u32, u32), u8>,
-    probes: HashMap<u32, Probe>,
+    probes: ByPc<Probe>,
     /// Routines whose inclusive cost [`Cpu::profile`] collects.
-    profiled: HashMap<u32, Spent>,
+    profiled: ByPc<Spent>,
     /// Profiled calls not yet returned: `(entry, return address, steps and
     /// accesses at entry, mark, clock at entry, console clock at entry)`.
     open_calls: Vec<(u32, u32, u64, Accesses, u32, u64, u64)>,
@@ -648,8 +723,8 @@ pub struct Cpu {
     /// primitives linked into the ordering table so far, say):
     /// [`ClosedCall::mark`].
     pub profile_mark: Option<fn(&mut Memory) -> u32>,
-    cpu_hooks: HashMap<u32, CpuHook>,
-    intercepts: HashMap<u32, CpuIntercept>,
+    cpu_hooks: ByPc<CpuHook>,
+    intercepts: ByPc<CpuIntercept>,
     /// Take `syscall` as the R3000 does - `EPC`, `Cause`, the status-stack
     /// push and a jump to the exception vector `0x8000_0080` - so a mapped
     /// kernel's handler runs it, instead of stopping on it.
@@ -661,14 +736,14 @@ pub struct Cpu {
     pub next_vblank: u64,
     /// With [`Cpu::hist_within`] set, every instruction run while a profiled
     /// call of that entry is open: `pc -> (times run, data accesses it made)`.
-    pub hist: HashMap<u32, (u64, u64)>,
+    pub hist: ByPc<(u64, u64)>,
     pub hist_within: Option<u32>,
     /// Addresses whose every arrival (inside [`Cpu::hist_within`] when that
     /// is set) is logged with the clock
     /// ([`Memory::clock`] before the instruction there runs) into
     /// [`Cpu::mark_log`]: the cost between two arrivals at a loop head is
     /// one iteration's, and the marks between them say which path it took.
-    pub marks: std::collections::HashSet<u32>,
+    pub marks: PcSet,
     pub mark_log: Vec<(u32, u64, u32)>,
     /// The register each [`Cpu::mark_log`] entry also records (`t1`, a
     /// packet cursor the prim leaves keep in a register, say).
@@ -774,6 +849,7 @@ impl Cpu {
 
     /// Replace the routine at `va`.
     pub fn hook(&mut self, va: u32, f: impl FnMut(&mut Regs, &mut Memory) + 'static) {
+        self.stops.set(va);
         self.hooks.insert(va, Box::new(f));
     }
 
@@ -786,6 +862,7 @@ impl Cpu {
     /// an entry): `f` sees the registers, memory and GTE as they stand before
     /// that instruction executes.
     pub fn probe(&mut self, va: u32, f: impl FnMut(&Regs, &mut Memory, &gte::Gte) + 'static) {
+        self.stops.set(va);
         self.probes.insert(va, Box::new(f));
     }
 
@@ -882,6 +959,7 @@ impl Cpu {
 
     /// Replace the routine at `va` with one that sees the whole CPU.
     pub fn hook_cpu(&mut self, va: u32, f: impl FnMut(&mut Cpu) + 'static) {
+        self.stops.set(va);
         self.cpu_hooks.insert(va, Box::new(f));
     }
 
@@ -889,6 +967,7 @@ impl Cpu {
     /// entry and returns whether it answered (the run then returns to `ra`,
     /// as a hook) or the routine should run as it is.
     pub fn intercept(&mut self, va: u32, f: impl FnMut(&mut Cpu) -> bool + 'static) {
+        self.stops.set(va);
         self.intercepts.insert(va, Box::new(f));
     }
 
@@ -1037,7 +1116,8 @@ impl Cpu {
                 self.mark_log
                     .push((pc, self.mem.clock, self.regs.r[self.mark_reg]));
             }
-            if let Some(mut p) = self.probes.remove(&pc) {
+            let stop_here = self.stops.may(pc);
+            if stop_here && let Some(mut p) = self.probes.remove(&pc) {
                 p(&self.regs, &mut self.mem, &self.gte);
                 self.probes.insert(pc, p);
             }
@@ -1048,14 +1128,14 @@ impl Cpu {
                 }
                 ledger::record(pc, body, &Stop::Returned);
             }
-            if let Some(mut h) = self.cpu_hooks.remove(&pc) {
+            if stop_here && let Some(mut h) = self.cpu_hooks.remove(&pc) {
                 h(self);
                 self.cpu_hooks.insert(pc, h);
                 pc = self.regs.r[RA];
                 next = pc.wrapping_add(4);
                 continue;
             }
-            if let Some(mut h) = self.intercepts.remove(&pc) {
+            if stop_here && let Some(mut h) = self.intercepts.remove(&pc) {
                 let answered = h(self);
                 self.intercepts.insert(pc, h);
                 if answered {
@@ -1064,7 +1144,7 @@ impl Cpu {
                     continue;
                 }
             }
-            if let Some(mut h) = self.hooks.remove(&pc) {
+            if stop_here && let Some(mut h) = self.hooks.remove(&pc) {
                 h(&mut self.regs, &mut self.mem);
                 self.hooks.insert(pc, h);
                 pc = self.regs.r[RA];

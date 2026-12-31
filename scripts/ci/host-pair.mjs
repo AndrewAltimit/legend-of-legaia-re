@@ -207,6 +207,9 @@ export const SCENES = {
   /* Under Rim Elm's east wall, where the map's last sheet of grass ends inside a widened view:
    * under `--mode wide169,wide219` the grass runs on (`engine-scene::ground_sheet`). */
   town_wall: { scene: 'town01', ticks: 120, every: 10, seat: [40 * 128 + 0x40, 40 * 128 + 0x40] },
+  /* The opening's shot of Rim Elm from the air: under `--mode wide169,wide219` the sea runs on past
+   * its last sheet in the lower right corner (`GroundSheets::water_copies`). */
+  town_sea: { scene: 'town01', record: [2, 3], ticks: 900, every: 60 },
   /* `korb3`'s gate panels with both gates open (flags 0x41B / 0x41C): their spawn pass re-stages
    * them (`4C 50 38` / `37`) and binds no clip, so both hosts draw the swapped model unposed. */
   korb3_panels: { scene: 'korb3', flags: [0x41B, 0x41C], seat: [4736, 3072], ticks: 120, every: 10 },
@@ -221,6 +224,9 @@ export const SCENES = {
    * them from its running scene). */
   ed_bylon: { scene: 'edbylon', viaTown: true, ticks: 900, every: 30 },
   ed_korout: { scene: 'edkorout', viaTown: true, ticks: 900, every: 30 },
+  /* The Soren camp's vignette: under `--mode wide169,wide219` the evening sky an actor carries runs
+   * on past its panel (`ground_sheet::backdrop_sides`). */
+  ed_son: { scene: 'edson', viaTown: true, ticks: 540, every: 30 },
   /* Mt. Rikuroa's summit beat in Noa's chapter (issue #582): the chapter's flags raised before
    * the entry on both hosts - the summit's entry script picks Noa as the lead only when they are
    * up at entry time, so a pair that raised them on one host after its entry drew Vahn there -

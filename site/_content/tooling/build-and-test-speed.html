@@ -102,10 +102,10 @@ scripts/ci/check-pages.mjs        # the same page checks run on it</code></div>
 
 <section class="doc-section" id="test-run" data-doc="where-a-test-run-goes,page-faults">
   <h2>Where a test run's time goes</h2>
-  <p>The suite&rsquo;s wall clock is set by the slowest test binary, since cargo runs binaries one at a time and the tests within one in parallel.</p>
+  <p><code>cargo test --workspace</code> runs its test programs one after another, and only the tests inside one program run in parallel. <code>run-disc-tests.sh</code> has cargo build the programs and then runs them side by side within a thread budget (<code>LEGAIA_DISC_TEST_JOBS</code>), the longest first. The run fails if a program crashes, does not start or ends without a result line.</p>
   <ul class="bullets">
     <li><strong>Longest:</strong> with a disc, <code>engine-shell</code>&rsquo;s <code>integration</code>, whose length is part C of the <a href="full-game-ladder.html#what-the-time-goes-to">full-game ladder</a> (the single unbroken run of the whole game).</li>
-    <li><strong>Most CPU after the ladder:</strong> <code>retail-exec</code>&rsquo;s <code>integration</code>, which steps retail&rsquo;s own code through an interpreter.</li>
+    <li><strong>Most CPU after the ladder:</strong> <code>retail-exec</code>&rsquo;s <code>integration</code>, which runs retail&rsquo;s own code through an interpreter.</li>
   </ul>
   <p>To time individual tests, libtest&rsquo;s per-test timing works on a stable compiler when <code>RUSTC_BOOTSTRAP=1</code> and <code>-Zunstable-options --report-time</code> are passed to the built binary, run from the crate directory.</p>
   <h3 id="page-faults">Page faults</h3>
@@ -132,7 +132,8 @@ scripts/ci/check-pages.mjs        # the same page checks run on it</code></div>
 scripts/ci/full-gate.py --list                # the gates, their groups and commands
 scripts/ci/full-gate.py --only repo,lint-*    # gate names, globs or groups; needs come along
 scripts/ci/full-gate.py --skip 'ladder-seed-*'
-scripts/ci/full-gate.py --resume              # rerun what did not pass, on the same tree</code></div>
+scripts/ci/full-gate.py --resume              # rerun what did not pass, on the same tree
+scripts/ci/full-gate.py --only checkpoint     # is the merged tree sound? a shorter run</code></div>
   <p>Its gates are sorted into seven groups, which <code>--only</code> and <code>--skip</code> select by name:</p>
   <div class="table-wrap">
   <table>
@@ -140,7 +141,7 @@ scripts/ci/full-gate.py --resume              # rerun what did not pass, on the 
     <tbody>
       <tr><td><code>repo</code></td><td>Every step of CI&rsquo;s Repo Gates job, in a clean worktree of <code>HEAD</code> with no disc and no gitignored data</td></tr>
       <tr><td><code>tree</code></td><td>Format, clippy and the wasm type-check; the ratchets again where the data is; the baseline-loosening and revert scans</td></tr>
-      <tr><td><code>build</code></td><td>One build of <code>legaia-engine</code> and of the ladder&rsquo;s test binary, copied aside so later gates read one binary</td></tr>
+      <tr><td><code>build</code></td><td>One build of <code>legaia-engine</code> and of the ladder&rsquo;s test binary, copied aside so later gates read one binary; the engine&rsquo;s compiled graphics pipelines</td></tr>
       <tr><td><code>tests</code></td><td>The disc-gated suite; the disc-free suite only when named</td></tr>
       <tr><td><code>ladder</code></td><td>Part B, part C on the default stream, and each listed seed</td></tr>
       <tr><td><code>retail</code></td><td><a href="retail-compare.html">Retail comparison</a> and its two smoke tiers, the audio sweep, the PCM check, the film cue gate, the <a href="cast-sequence-oracle-scores.html#strict-score">strict films</a>, the <a href="pixel-reasons.html">pixel reasons</a> check, the walk films' rand ratchet, the battle-end, field sound and cutscene film sets, capture coverage</td></tr>
@@ -166,11 +167,16 @@ scripts/ci/full-gate.py --resume              # rerun what did not pass, on the 
   </ul>
   <p>The machine is also the CI runner, so the default load comes from its core count:</p>
   <ul class="bullets">
-    <li><code>--max-cpu</code>, three fifths of the cores, is the CPU budget that most gates share. <code>--jobs</code> is how much of it a heavy gate uses, and at the defaults two of those run side by side.</li>
-    <li><code>--ladder-cpu</code>, the other two fifths, is how many ladder runs go at once. Each uses one core for a little over twenty minutes, at <code>nice 10</code>, so that other work gets the core first.</li>
+    <li><code>--max-cpu</code>, nine tenths of the cores, is the CPU budget that most gates share. <code>--jobs</code> is how much of it a heavy gate uses, and at the defaults three of those run side by side.</li>
+    <li><code>--ladder-cpu</code>, four fifths of the cores, is how many ladder runs go at once. Each uses one core at <code>nice 10</code>, so the runs take only what the other gates leave.</li>
     <li><code>--memory-max</code> caps each gate that loops the engine.</li>
   </ul>
-  <p>The total time depends on two parts of about equal length. One is the set of gates that must run one at a time because they share the <code>display</code> lock (<code>retail-compare</code>, the two smokes, the film gates, <code>pages</code>, <code>quality-ladder</code>, <code>cost-ratchet</code>). The other is two rounds of ladder runs. The scheduler first builds what these need.</p>
+  <p>The number of cores sets the total time. The scheduler builds what the gates need first, starts the long gates ahead of the short ones, and keeps two for the end: <code>pages</code> and <code>cost-ratchet</code> depend on how fast the machine answers, so they run with nothing beside them and the ladder stopped.</p>
+  <p>Gates that draw pictures each get an <code>Xvfb</code> (a virtual display) of their own, so several run at once and none opens on the desk&rsquo;s screen. The browser steps use the machine&rsquo;s real display, because Chromium draws several times slower on a virtual one.</p>
+  <h3 id="full-gate-checkpoint">A check between two pieces of work</h3>
+  <p><code>--only checkpoint</code> answers whether a merged tree is sound. It runs the repo checks, the lints, the ratchets, the wasm build, some short film sets, and every sixteenth still with both smoke tiers. It leaves out the ladder, the disc-gated suite, the strict films and the PCM check. On 20 cores it takes six to seven minutes when the crates and the bundle are built.</p>
+  <h3 id="full-gate-once">What runs once</h3>
+  <p>A still is loaded once and drawn three times: the picture that is scored against retail, then the two <a href="retail-compare-image.html#the-smoke-tier">smoke tiers</a>&rsquo;.</p>
   <p>The ladder runs only once. When both of its own gates are selected, the disc-gated suite skips the ladder module. If either is left out, the suite runs all of it.</p>
 </section>
 

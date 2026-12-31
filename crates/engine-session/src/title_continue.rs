@@ -161,6 +161,14 @@ impl ContinueScreen {
         .with_pill_preroll()
     }
 
+    /// Open the block cursor on save number `cell`, the last one a Load or a
+    /// Save was confirmed on since the game started
+    /// ([`SaveScreenFlow::save_number`]).
+    pub fn at_save_number(mut self, cell: u8) -> Self {
+        self.flow.seat_save_number(cell);
+        self
+    }
+
     fn with_pill_preroll(mut self) -> Self {
         self.flow.set_pill_preroll(self.preroll);
         self

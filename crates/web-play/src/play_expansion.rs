@@ -21,7 +21,7 @@
 use std::sync::Arc;
 
 use legaia_expansion_format::ExpansionPack;
-use legaia_expansion_format::validate::{Severity, validate_files};
+use legaia_expansion_format::validate::Severity;
 use serde_json::json;
 use wasm_bindgen::prelude::*;
 
@@ -352,19 +352,33 @@ impl LegaiaRuntime {
     /// min_engine, requires, conflicts, cover, files, bytes, maps, quests,
     /// cards }, errors: [..] }` (`errors` the validator's, which keep the
     /// pack from activating), or `{ ok: false, error: { kind, message } }`.
-    pub fn expansion_bundle_info(&self, bytes: &[u8]) -> String {
-        match legaia_expansion_format::share::import_bundle(bytes) {
+    pub fn expansion_bundle_info(&mut self, bytes: &[u8]) -> String {
+        match self.pack_read.of(bytes, true) {
             Err(e) => json!({ "ok": false, "error": e }).to_string(),
-            Ok(i) => {
-                let issues = validate_files(&i.files, None);
-                json!({
-                    "ok": true,
-                    "summary": i.summary,
-                    "errors": legaia_expansion_format::share::error_lines(&issues),
-                })
-                .to_string()
-            }
+            Ok(r) => json!({
+                "ok": true,
+                "summary": r.summary,
+                "errors": legaia_expansion_format::share::error_lines(&r.issues),
+            })
+            .to_string(),
         }
+    }
+
+    /// Start reading `.lxpack` `bytes` a slice at a time
+    /// ([`Self::expansion_read_step`]), ahead of the call that wants them:
+    /// [`Self::expansion_bundle_info`], [`Self::load_expansion`] and
+    /// `LegaiaRuntime::stage_expansion_reload` (whose `checked` this is) then
+    /// find them read. It replaces a read under way; left unfinished, it
+    /// leaves nothing behind.
+    pub fn expansion_read_begin(&mut self, bytes: &[u8], checked: bool) {
+        self.pack_read.begin(bytes, !checked);
+    }
+
+    /// Read on for about `ms` milliseconds: `true` while more is left. A
+    /// bundle that is refused ends the read, and the call that wants it says
+    /// why.
+    pub fn expansion_read_step(&mut self, ms: f64) -> bool {
+        crate::runtime::run_slice(ms, || self.pack_read.step())
     }
 
     /// The cover image (PNG bytes) of an `.lxpack`, empty when it has none
@@ -380,7 +394,13 @@ impl LegaiaRuntime {
     /// is kept dormant and written back into the next save. A party the
     /// pack installed stays in the boot files until the page loads its disc
     /// again ([`Self::installed_party_json`] says whether one is in).
+    ///
+    /// What was being got ready for it goes too: a version staged by
+    /// [`Self::stage_expansion_reload`], its map with it, and a bundle being
+    /// read.
     pub fn unload_expansion(&mut self) {
+        self.staged_reload = None;
+        self.pack_read.drop_reading();
         if let Some(host) = self.scene_host.host_mut() {
             host.world.deactivate_expansion();
         }
@@ -429,11 +449,9 @@ impl LegaiaRuntime {
     pub(crate) fn load_expansion_core(&mut self, bytes: &[u8]) -> String {
         self.staged_reload = None;
         match self.read_expansion(bytes, false) {
-            Ok((pack, warnings)) => {
-                self.activate_expansion_core(Arc::new(pack), warnings, |host, pack| {
-                    host.activate_expansion_pack(pack)
-                })
-            }
+            Ok((pack, warnings)) => self.activate_expansion_core(pack, warnings, |host, pack| {
+                host.activate_expansion_pack(pack)
+            }),
             Err(refusal) => refusal,
         }
     }
@@ -447,17 +465,13 @@ impl LegaiaRuntime {
         &mut self,
         bytes: &[u8],
         checked: bool,
-    ) -> Result<(ExpansionPack, Vec<String>), String> {
+    ) -> Result<(Arc<ExpansionPack>, Vec<String>), String> {
         // Every import gate first (bundle integrity, trust, the pack-format
         // and engine versions), each refusal worded for the player.
-        let (files, pack) = match legaia_expansion_format::share::import_bundle(bytes) {
-            Ok(i) => (i.files, i.pack),
+        let (pack, issues) = match self.pack_read.of(bytes, !checked) {
+            Ok(r) if checked => (r.pack.clone(), Vec::new()),
+            Ok(r) => (r.pack.clone(), r.issues.clone()),
             Err(e) => return Err(info_json(None, &[e.message], &[])),
-        };
-        let issues = if checked {
-            Vec::new()
-        } else {
-            validate_files(&files, None)
         };
         let line = |i: &legaia_expansion_format::validate::Issue| {
             if i.field.is_empty() {
@@ -577,6 +591,20 @@ impl LegaiaRuntime {
         spawn: &str,
         seat: Option<(i16, i16, u16)>,
     ) -> Result<String, String> {
+        let entered = self.enter_expansion_map_in_world(map_id, spawn, seat);
+        // No second call follows an entry that failed. Left set, the next
+        // resume or map entered in one call would wait for it and keep the
+        // old map's picture.
+        self.load_split_entry &= entered.is_ok();
+        entered
+    }
+
+    fn enter_expansion_map_in_world(
+        &mut self,
+        map_id: &str,
+        spawn: &str,
+        seat: Option<(i16, i16, u16)>,
+    ) -> Result<String, String> {
         let host = self
             .scene_host
             .host_mut()
@@ -624,7 +652,10 @@ impl LegaiaRuntime {
                 .map_err(|_| "enter_expansion_map: the scene build failed".to_string())?;
         }
         self.on_scene_change_audio();
-        if let Some(d) = self.scene_host.director_mut() {
+        // A reload keeps the music going, and says so once the map is in.
+        if seat.is_none()
+            && let Some(d) = self.scene_host.director_mut()
+        {
             d.last_started = None;
         }
         Ok(self.state_json())
@@ -664,6 +695,16 @@ mod tests {
         );
         f.insert("dialog.toml".into(), dialog.as_bytes().to_vec());
         legaia_expansion_format::bundle::write_bundle(&f).expect("bundle")
+    }
+
+    /// A split entry that failed leaves nothing for a second call. A later
+    /// resume or map entry in one call then builds its own picture.
+    #[test]
+    fn a_failed_map_entry_ends_the_split() {
+        let mut rt = LegaiaRuntime::new();
+        rt.play_load_split_entry();
+        assert!(rt.enter_expansion_map_core("no_such_map", "").is_err());
+        assert!(!rt.load_split_entry);
     }
 
     /// The page's pack set: an add-on that requires the sample pack loads
@@ -712,7 +753,7 @@ mod tests {
         reversed.reverse();
         let got = bundle_pack_tree(reversed).unwrap();
         assert_eq!(got, want);
-        let rt = LegaiaRuntime::new();
+        let mut rt = LegaiaRuntime::new();
         let info: serde_json::Value =
             serde_json::from_str(&rt.expansion_bundle_info(&got)).unwrap();
         assert_eq!(info["ok"], true, "{info}");
@@ -723,7 +764,7 @@ mod tests {
     /// newer-format pack refused with its gate named.
     #[test]
     fn bundle_info_reads_the_library_fields() {
-        let rt = LegaiaRuntime::new();
+        let mut rt = LegaiaRuntime::new();
         let info: serde_json::Value =
             serde_json::from_str(&rt.expansion_bundle_info(&sample_pack_bundle())).unwrap();
         assert_eq!(info["ok"], true, "{info}");
@@ -844,7 +885,22 @@ mod tests {
         assert!(!field.placements.is_empty(), "the map's props draw");
         let info: serde_json::Value = serde_json::from_str(&rt.expansion_info_json()).unwrap();
         assert_eq!(info["map"], "genesis_1f");
+        // A reload staged and a read begun when the pack goes off go with it.
+        let staged = rt.stage_expansion_reload_core(&sample_pack_bundle(), false);
+        assert_eq!(staged["staged"], true, "{staged}");
         rt.unload_expansion();
         assert!(!rt.scene_host.host().unwrap().world.expansion.is_active());
+        assert!(rt.staged_reload.is_none(), "a prepared map kept");
+    }
+
+    /// Turning the pack off drops a read under way: nothing will ask for it,
+    /// and it holds the whole bundle.
+    #[test]
+    fn unloading_drops_a_read_under_way() {
+        let mut rt = LegaiaRuntime::new();
+        rt.expansion_read_begin(&sample_pack_bundle(), false);
+        assert!(rt.expansion_read_step(0.0), "more is left");
+        rt.unload_expansion();
+        assert!(!rt.expansion_read_step(0.0), "the read goes on");
     }
 }

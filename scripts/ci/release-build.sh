@@ -489,7 +489,7 @@ python3 scripts/ci/third-party-licenses.py "${LICENSE_TARGETS[@]}" \
     printf 'The launcher opens. The first time, click "Choose disc..." and pick\n'
     printf 'YOUR Legend of Legaia disc image: the .bin file of a Mode2/2352\n'
     printf 'dump (or its .cue sheet) of the USA disc, or of the French, German,\n'
-    printf 'Italian or Spanish one (experimental). Dragging the file onto the\n'
+    printf 'Italian or Spanish one. Dragging the file onto the\n'
     printf 'window, or typing its path, works too. The disc is checked and\n'
     printf 'remembered; if it is the wrong one (a release that does not play,\n'
     printf 'not a disc image, moved), the launcher\n'

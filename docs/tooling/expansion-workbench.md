@@ -735,7 +735,8 @@ staged beside the one on screen (`stage_expansion_reload`), prepared in slices
 (`step_expansion_reload`) while the old picture goes on drawing, and swapped in
 at the end (`commit_expansion_reload`): the pack
 activates again and the map is re-entered with the player where they stood,
-the follow camera's framing kept and no place-name banner. A slice is 40 ms
+the follow camera's framing kept and no place-name banner. The pack is read in
+slices too, before it is staged (`expansion_read_step`). A slice is 20 ms
 while the picture stands still and 8 ms while the pointer turns or drags it. A reload is not an
 arrival, so the picture does not come up out of black: the MAN installer's
 entry fade pair and its pad hold (`World::seat_map_install_tail`, retail's
@@ -852,9 +853,11 @@ drawn when no build is running, and their pixels are fetched after a fence
 rather than waited for.
 
 **Opening a map.** A change of map is sent at once and built in slices of
-about 30 ms (`expansionMapSlices` in `play-app.js`, `envMeshSlices` in
-`play-view-scene-build.js`): the map's preparation, the entry, then its meshes.
-The entry itself is one slice. The editor answers between slices, the last
+about 16 ms and the step that passes them (`expansionMapSlices` in
+`play-app.js`, `envMeshSlices` in `play-view-scene-build.js`): the pack's
+reading, the map's preparation, the entry, the occlusion fade's triangles, then
+the meshes with their normals. The entry itself is one slice, and so is the
+first frame, which draws the whole map and is the longest of them. The editor answers between slices, the last
 map's picture stays up, and the status line says how far the build is
 (`xw-progress`). Messages that arrive meanwhile wait for the map
 (`play-expansion-live.js`), and a later build replaces an earlier one that has
@@ -969,7 +972,7 @@ its top half - 1152 draws. The sample pack's atrium (29 x 13) is the small case.
 |---|---|---|
 | `map_preview`, `validate` (in the worker), `export_bundle` (each rebuild, in the worker) | - | 20 - 100 ms, 26 - 127 ms, 66 - 321 ms |
 | Painter redraw on a hover | - | 1 - 6 ms |
-| Hot reload, native build of the same call (`big_map_reload_cost`), of which the coplanar pass | - | 0.92 s, 0.30 s (2.5 s, 1.8 s with the bucket walk) |
+| Hot reload, native build of the same call (`big_map_reload_cost`, without the scatter brush) | - | 0.16 s |
 | Hot reload, the page's GL upload after it (`PlayView._rebuild`) | - | 0.4 s |
 | One preview frame: sim, scene sync and draw list, no GL | - | 4 ms |
 | One preview frame under SwiftShader, `gl.finish` included | - | 46 - 244 ms |
@@ -979,35 +982,23 @@ The ranges are the same steps on an idle and a busy machine. Every
 workbench-side step stays a few frames long, so painting a big map stays
 live. The hot reload rows are the whole build in one call; the page runs an
 edit's rebuild [in slices](#the-3d-preview) and
-[keeps what the edit left alone](#play-here). The
-largest part of a whole build is the scene build's cross-draw coplanar pass
-([`renderer.md`](../subsystems/renderer.md#coplanar-surfaces-retails-ordering-model-the-ports-depth-policy)):
-94 006 planes, each bucketed under 81 keys of a normal-and-distance
-straddle. Walked bucket by bucket it sorted 7.6 million entries and met the
-ground's tiles again in every bucket of the straddle (1.8 s natively, 12 s
-before the in-bucket sweep). The pass now gathers each normal key's planes
-once (`coplanar_draws::grouped_pair_hits`): two planes share a bucket of a key
-exactly when their distance quanta along it are at most two apart, so a pair
-is met once per key, cut on both in-plane axes, and the hits sorted by the
-bucket the walk would have met them in give its order - the same pairs, the
-same offsets, in 0.3 s. The headless **frame** is GL fill on a software
+[keeps what the edit left alone](#play-here). On a
+decorated map the scene build's cross-draw coplanar pass
+([coplanar surfaces](../subsystems/renderer/coplanar.md)) compares hundreds of
+thousands of planes: its pair search looks for a plane's partners among the planes near
+it. The headless **frame** is GL fill on a software
 rasteriser, which the throttles above keep off the editor's input; a hardware
 GPU draws the same 1152 draws in a few milliseconds.
 `play_expansion_live::tests::big_map_reload_cost` (ignored, disc-gated)
 builds the same map natively and splits the reload into the engine's map
 entry and the page's scene build.
 `isles_map_entry_cost` does the same for the Lantern Isles maps, with a hash of
-the arrays the page uploads, which the grouped pass leaves unchanged on every
-map. The pass's share of each entry:
-
-| Map | Coplanar pass, bucket walk | Grouped | Page build after |
-|---|---|---|---|
-| Thornwood (262 087 planes) | 4.9 s | 1.1 s | 3.1 s |
-| Village, beach, grotto | 0.7 - 0.9 s | 0.2 - 0.3 s | 0.8 - 0.9 s |
-
-On Thornwood what remains of the build is spread out: the plane summaries
-(0.7 s, the meshes' own planes), the rest of the scene build (1.4 s) and the
-uploaded arrays (1.5 s), beside 0.8 s of engine map entry.
+the arrays the page uploads. The pair search takes 0.12 s of a native entry on Thornwood
+(262 087 planes) and 0.02 to 0.04 s on the village, the beach and the grotto. The page
+runs it in steps between frames. The ground is painted and meshed in
+steps as well (`MapDef::terrain_surface_step`, `mesh_library_tiles`), and so is the field
+image, which bakes the decorations a few cells at a time (`FieldImageJob`). The native entry
+runs the same jobs to their end, so there is one build.
 
 ## Sharing
 
@@ -1152,7 +1143,11 @@ reload under way. The reload is the page's: the validator first (a pack with an 
 pack stays), the one activation path, then the map re-entered seated where
 the player stood (`SceneHost::expansion_reload_seat`, the reading both hosts
 take), the follow camera's framing kept, no banner and no entry fade, and the window's scene
-render state rebuilt. In a fight, a screen or one of the pack's cutscenes it
+render state rebuilt. The rebuild takes over the uploaded environment meshes whose bytes and
+sampled VRAM did not change (`EnvMeshSlots`), so an edit uploads only what it touched. The
+map's music and ambience play on when the edit leaves the map's sound as it was
+(`World::resume_expansion_soundscape`); a changed track, or a changed sound file of the pack,
+starts again. In a fight, a screen or one of the pack's cutscenes it
 waits and is retried: re-entering under a cutscene dropped the run, so the
 camera snapped from its shot to the follow framing and the scene never
 finished (the sample's `tower_intro` arrival, watched with the workbench's

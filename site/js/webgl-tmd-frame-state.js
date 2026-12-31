@@ -406,6 +406,7 @@ window.LegaiaUtil.installMethods(TmdRenderer, class {
       const snap = on && h === 240 && (w === 320 || (w > 320 && w === this.psxWideStage)) ? 2 : on;
       gl.uniform4f(this.locPsx, w, h, snap, on && this.drawDither !== false ? 1 : 0);
     }
+    if (this.locTrueTexels) gl.uniform1i(this.locTrueTexels, this.trueTexels ? 1 : 0);
     if (this.locDitherCut) gl.uniform1f(this.locDitherCut, this.psxMode ? (this.ditherCutW || 0) : 0);
     /* The vertex snap's grid, for the blend merge's prim overlap test
      * (semiPrimRects); null off PSX mode. */

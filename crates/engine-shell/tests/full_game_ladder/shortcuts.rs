@@ -251,6 +251,8 @@ pub(super) fn shortcut_ratchet_mode() -> Option<&'static str> {
         "LEGAIA_FGL_SKIP_OPENING",
         "LEGAIA_FGL_NO_PAD",
         "LEGAIA_FGL_PLACE_UNWALKABLE",
+        // Another disc: its text is another length, so every later draw moves.
+        "LEGAIA_FGL_EXTRACTED_DIR",
     ]
     .iter()
     .any(|k| set(k))

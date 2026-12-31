@@ -136,7 +136,8 @@ impl SceneHost {
     }
 
     pub fn enter_field_scene(&mut self, name: &str, record_index: usize) -> Result<()> {
-        let entry_vram = self.entry_vram.take();
+        let title_vram = self.entry_vram.take();
+        let entry_vram = self.left_vram.take().or(title_vram);
         self.load_scene(name)?;
         let ring_before = self.world.queued_sfx_ring_ops();
         // Sparring-tutorial prompt corpus (PROT 0967). Unconditional and
@@ -1849,6 +1850,7 @@ pub fn field_cost_table(
                 let [p, v, q, l] = size(d.res_tmd);
                 CostCell {
                     pos: [d.world_x, d.world_y, d.world_z],
+                    floor: d.floor,
                     angles: [d.rot_x, d.rot_y, d.rot_z],
                     view_skip: d.view_skip,
                     cued: d.cull_radius != 0 || d.far_corner_order,
@@ -1919,9 +1921,7 @@ pub fn field_cost_table(
             .into_iter()
             .map(|ti| {
                 res.tmds.get(ti).map_or_else(Default::default, |t| {
-                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::from_tmd(
-                        &t.tmd, &t.raw,
-                    )
+                    legaia_engine_core::world::field_deco_outcomes::DecoGeom::shared(&t.tmd, &t.raw)
                 })
             })
             .collect(),

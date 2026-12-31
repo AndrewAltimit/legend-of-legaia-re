@@ -91,6 +91,9 @@ impl PlayWindowApp {
                 // A film's encounter step counter, the RAM's
                 // (`LEGAIA_DIAG_RETURN_STEP_COUNTER`): no fight writes it, and
                 // the return tops up one below 487 with two `rand()` draws.
+                if let Some(row) = sc.seat_return_title_row.take() {
+                    self.session.mode_seat.set_title_row(row);
+                }
                 if let Some(n) = sc.seat_return_step_counter.take() {
                     self.session.host.world.set_encounter_step_counter(n);
                     log::info!("capture: seated the encounter step counter {n}");
@@ -107,7 +110,16 @@ impl PlayWindowApp {
                 let world = &mut self.session.host.world;
                 match world.rebase_part_vm_seeds(&mut parts) {
                     Some(base) => {
+                        let mut whole = sc.seat_return_whole_parts.take();
+                        whole.retain_mut(|p| rebase_record(&mut p.record_off, base));
+                        let mut posed = sc.seat_return_part_keyframes.take();
+                        posed.retain_mut(|p| rebase_record(&mut p.record_off, base));
+                        world.retire_unparked_ambient_parts(&parts);
+                        world.stand_up_ambient_parts(&whole);
                         let (seated, of) = world.seat_ambient_part_vm(&parts);
+                        world.seat_ambient_sheet_words(&whole);
+                        world.seat_ambient_part_turns(&whole);
+                        world.seat_ambient_part_keyframes(&posed);
                         log::info!(
                             "capture: seated {seated} of {of} returned ambient parts (bundle base {base:#x})"
                         );
@@ -117,6 +129,25 @@ impl PlayWindowApp {
                         parts.len()
                     ),
                 }
+            }
+            // ... with the visible-tile window the field had: the replay
+            // enters by the scene's own door, past the region records that
+            // set it (`LEGAIA_DIAG_RETURN_VIEW_WINDOW`).
+            if mode == legaia_engine_mode::mode::SceneMode::Field
+                && sc.seat_return_part_vm_armed.get()
+                && let Some(w) = sc.seat_return_view_window.take()
+            {
+                let views = self.session.host.world.npcs.published_views_mut();
+                self.session.camera.seat_unset_view_window(views, w);
+            }
+            // ... and the walk-region box it had latched
+            // (`LEGAIA_DIAG_RETURN_REGION_BOX`).
+            if mode == legaia_engine_mode::mode::SceneMode::Field
+                && sc.seat_return_part_vm_armed.get()
+                && let Some(b) = sc.seat_return_region_box.take()
+                && self.session.host.world.seat_region_box(b)
+            {
+                log::info!("capture: seated the returned field's walk-region box {b:?}");
             }
             // ... with its placements' streams where the fight stopped them
             // (`LEGAIA_DIAG_RETURN_STREAMS`): the replay's own field ran a
@@ -1028,6 +1059,44 @@ impl PlayWindowApp {
                         a.battle.mp = live;
                         a.battle.mp_display = Some(shown);
                     }
+                }
+            }
+            // ... and the stats a spell or an item changed earlier in the
+            // fight (`LEGAIA_SEAT_PARTY_STATS=<slot>:<+0x158..+0x16A>,..`).
+            if let Ok(v) = std::env::var("LEGAIA_SEAT_PARTY_STATS") {
+                let b = &mut self.session.host.world.battle;
+                for cell in v.split(',') {
+                    let f: Vec<u16> = cell
+                        .split(':')
+                        .filter_map(|w| w.trim().parse().ok())
+                        .collect();
+                    let [
+                        slot,
+                        atk,
+                        atk_base,
+                        udf,
+                        udf_base,
+                        ldf,
+                        ldf_base,
+                        spd,
+                        spd_base,
+                        int,
+                        int_base,
+                    ] = f[..]
+                    else {
+                        continue;
+                    };
+                    let i = usize::from(slot);
+                    if i >= b.attack.len() {
+                        continue;
+                    }
+                    (b.attack[i], b.attack_base[i]) = (atk, atk_base);
+                    b.defense_split[i] = Some((udf, ldf));
+                    b.defense_base[i] = Some((udf_base, ldf_base));
+                    b.defense[i] = udf.max(ldf);
+                    (b.speed[i], b.speed_base[i]) = (spd, spd_base);
+                    (b.accuracy[i], b.accuracy_base[i]) = (int, int_base);
+                    b.evasion[i] = int;
                 }
             }
             if let Some(sc) = self.screenshot.as_mut() {
@@ -2297,4 +2366,12 @@ fn drawn_capture_pose() -> Option<legaia_engine_camera::projection::BattleCamPos
             .ok()
             .and_then(|v| legaia_engine_capture::camera_align::cam_pose_from_env(&v))
     })
+}
+
+/// A record's absolute address as its offset in the bundle at `base`; `false`
+/// for one below it.
+fn rebase_record(record: &mut u32, base: u32) -> bool {
+    let off = record.checked_sub(base);
+    *record = off.unwrap_or(*record);
+    off.is_some()
 }

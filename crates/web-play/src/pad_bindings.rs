@@ -77,6 +77,13 @@ thread_local! {
     /// controller before a runtime exists.
     static LAST_PAD: std::cell::Cell<Option<legaia_engine_system::gamepad::PadStyle>> =
         const { std::cell::Cell::new(None) };
+    /// The *Controller buttons* option, and whether retail mode holds
+    /// ([`set_button_pictures`]).
+    static PICTURES: std::cell::Cell<(legaia_engine_system::pad_identity::ButtonPictures, bool)> =
+        const { std::cell::Cell::new((
+            legaia_engine_system::pad_identity::ButtonPictures::Automatic,
+            false,
+        )) };
     /// The on-screen pad was pressed last.
     static LAST_TOUCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -99,15 +106,71 @@ pub fn with_live_mapping<R>(f: impl FnOnce(&Mapping) -> R) -> R {
     })
 }
 
-/// The controller pressed last, while it was pressed after any key.
+/// The controller pressed last, while it was pressed after any key, in the
+/// buttons it is shown with: the player's choice over what it was identified
+/// as.
 pub fn last_pad() -> Option<legaia_engine_system::gamepad::PadStyle> {
-    LAST_PAD.with(|c| c.get())
+    let (choice, _) = PICTURES.get();
+    LAST_PAD
+        .get()
+        .map(|p| legaia_engine_system::gamepad::PadStyle {
+            glyphs: choice.resolve(p.glyphs),
+            ..p
+        })
+}
+
+/// The options changed: whose buttons the prompts show, and whether retail
+/// mode keeps the buttons drawn in the disc's text the disc's own.
+pub(crate) fn set_button_pictures(
+    choice: legaia_engine_system::pad_identity::ButtonPictures,
+    retail: bool,
+) {
+    PICTURES.set((choice, retail));
+    draw_button_pictures();
+}
+
+/// Hand the font the pictures of the controller pressed last, after anything
+/// that moves them: a press on another device, a rebind, the option.
+fn draw_button_pictures() {
+    let pad = last_pad().filter(|_| !PICTURES.get().1);
+    legaia_font::button_pictures::set_button_pictures(with_live_mapping(|m| {
+        legaia_engine_menus::button_pictures::button_pictures(m, pad)
+    }));
+}
+
+/// Take the *Controller buttons* option and retail mode from the page's
+/// stores, for a page that plays without a [`LegaiaRuntime`] (the minigames
+/// page). A runtime sets both itself, and again when they change.
+#[wasm_bindgen]
+pub fn pad_adopt_options() {
+    set_button_pictures(
+        crate::runtime::load_persisted_options().button_pictures,
+        crate::play_toggles::load_persisted_switches().retail,
+    );
+}
+
+/// The picture cell the PSX button `button` is drawn from
+/// (`legaia_font::button_pictures::picture_cell`): below 8 the disc's own
+/// sprite of that index, from there on [`pad_button_cell_rgba`]'s. `-1` for a
+/// name that is no action button.
+#[wasm_bindgen]
+pub fn pad_button_cell(button: &str) -> i32 {
+    legaia_font::button_pictures::picture_cell(button).map_or(-1, |c| c as i32)
+}
+
+/// The 16x16 RGBA picture of cell `cell` ([`pad_button_cell`]); empty for the
+/// disc's own.
+#[wasm_bindgen]
+pub fn pad_button_cell_rgba(cell: u32) -> Vec<u8> {
+    legaia_font::button_pictures::picture_rgba(cell as usize).unwrap_or_default()
 }
 
 /// A key was pressed: prompts name keys again.
 pub fn note_keyboard() {
-    LAST_PAD.with(|c| c.set(None));
     LAST_TOUCH.with(|c| c.set(false));
+    if LAST_PAD.take().is_some() {
+        draw_button_pictures();
+    }
 }
 
 /// Whether the on-screen pad was pressed last: it wears the pad's own
@@ -119,11 +182,13 @@ pub fn last_touch() -> bool {
 /// A controller with `Gamepad.id` `id`, reporting in `space`, was pressed.
 pub fn note_pad(space: legaia_engine_system::gamepad::ButtonSpace, id: &str) {
     let style = legaia_engine_system::gamepad::PadStyle {
-        glyphs: legaia_engine_system::gamepad::GlyphSet::from_name(id),
+        glyphs: legaia_engine_system::pad_identity::identify_browser_id(id),
         space,
     };
-    LAST_PAD.with(|c| c.set(Some(style)));
     LAST_TOUCH.with(|c| c.set(false));
+    if LAST_PAD.replace(Some(style)) != Some(style) {
+        draw_button_pictures();
+    }
 }
 
 /// Fold one `navigator.getGamepads()` pad through the live controller
@@ -191,8 +256,10 @@ pub fn pad_note_keyboard() {
 /// The on-screen pad was pressed: prompts name its buttons.
 #[wasm_bindgen]
 pub fn pad_note_touch() {
-    LAST_PAD.with(|c| c.set(None));
     LAST_TOUCH.with(|c| c.set(true));
+    if LAST_PAD.take().is_some() {
+        draw_button_pictures();
+    }
 }
 
 /// Adopt `mapping` as the live table and persist it - the browser twin of the
@@ -204,6 +271,7 @@ pub fn store_mapping(mapping: &Mapping) {
         c.0 = Some(mapping.clone());
         c.1 = c.1.wrapping_add(1);
     });
+    draw_button_pictures();
     #[cfg(target_arch = "wasm32")]
     if let Some(store) = bindings_storage()
         && let Ok(json) = serde_json::to_string(mapping)
@@ -510,7 +578,28 @@ mod tests {
             ),
             PadButton::Circle.mask() | PadButton::Up.mask()
         );
-        assert_eq!(prompt_label("Cross").as_deref(), Some("Btn 1"));
+        // A pad in its driver's order: the game's own names.
+        assert_eq!(prompt_label("Circle").as_deref(), Some("Circle"));
+        // An Xbox 360 identity is anybody's; a known pad is not; the
+        // player's choice wins over both.
+        use legaia_engine_system::pad_identity::ButtonPictures;
+        let press = |id: &str| {
+            gamepad_fold(true, &[1.0], &[], &[], id, 50);
+            prompt_label("Triangle").unwrap()
+        };
+        let generic = "Xbox 360 Controller (XInput STANDARD GAMEPAD)";
+        let series = "Xbox Series X Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b12)";
+        assert_eq!(press(generic), "Triangle");
+        assert_eq!(press(series), "Y");
+        set_button_pictures(ButtonPictures::Xbox, false);
+        assert_eq!(press(generic), "Y");
+        assert_eq!(pad_button_cell("Triangle"), 8 + 3, "drawn as a Y");
+        assert_eq!(pad_button_cell_rgba(11).len(), 16 * 16 * 4);
+        set_button_pictures(ButtonPictures::PlayStation, true);
+        assert_eq!(press(series), "Triangle");
+        assert_eq!(pad_button_cell("Triangle"), 3, "retail mode: the disc's");
+        assert!(pad_button_cell_rgba(3).is_empty());
+        set_button_pictures(ButtonPictures::Automatic, false);
         note_keyboard();
         assert_eq!(prompt_label("Cross").as_deref(), Some("Z"));
     }

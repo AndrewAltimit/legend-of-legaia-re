@@ -29,6 +29,8 @@
  *   loadPack(bytes, from) load + activate a pack; the engine's info JSON
  *   enterMap(map, spawn)  enter a pack map through the page's entry path
  *   openMap(map, spawn, progress)  the same in slices, as a promise
+ *   reloadMap(bytes)      hot-reload the running pack in slices, as a promise of
+ *                         the engine's report; undefined where only one call will do
  *   status(text, bad)     the page's expansion status line
  *   adopted(bytes)        a hot reload took (the page keeps the bytes)
  */
@@ -72,6 +74,23 @@
       return r;
     }
 
+    /* `reload` for a page whose game plays on: the new version is read and
+     * prepared in slices, and takes the running one's place in a few more.
+     * In one call where the page will not share its thread. */
+    async function reloadInSlices(bytes, from) {
+      const rt = api.runtime();
+      const v = api.view();
+      const t0 = performance.now();
+      if (!rt || !v || !packId(rt).id || !api.reloadMap) return reload(bytes, from);
+      let r;
+      try { r = await api.reloadMap(bytes); } catch (e) { r = { ok: false, errors: [String(e && e.message ? e.message : e)] }; }
+      if (r === undefined) return reload(bytes, from);
+      if (!r.left) r = reloaded(r, bytes, from, t0);
+      r.totalMs = Math.round(performance.now() - t0);
+      if (typeof v.refreshEditorOverlay === 'function') v.refreshEditorOverlay();
+      return r;
+    }
+
     /* The engine answered a reload of `bytes` with `r`: what the page does
      * about it. */
     function reloaded(r, bytes, from, t0) {
@@ -93,14 +112,14 @@
 
     /* --- Play here: an ordinary play tab --- */
     if (channel && !preview) {
-      channel.onmessage = (ev) => {
+      channel.onmessage = async (ev) => {
         const m = ev.data || {};
         const rt = api.runtime();
         if (m.type === 'reload') {
           if (!rt) return;
           const cur = packId(rt);
           if (cur.id !== m.id) return;
-          const r = reload(m.bytes, `${m.id}.lxpack`);
+          const r = await reloadInSlices(m.bytes, `${m.id}.lxpack`);
           channel.postMessage({
             type: 'reloaded', nonce: m.nonce, ok: !!r.ok, map: r.map || null,
             reentered: !!r.reentered, ms: r.totalMs, errors: r.errors || [],
@@ -109,7 +128,7 @@
       };
     }
 
-    if (!preview) return { reload };
+    if (!preview) return { reload: reloadInSlices };
     // Headless-verification hook: the framed PlayView.
     window.__xwView = () => api.view();
 
@@ -394,6 +413,7 @@
         /* The status line of the last build has to be painted first. */
         post({ type: 'xw-progress', map: m.map, what: 'pack', done: 0, total: 0 });
         await new Promise((go) => setTimeout(go, 0));
+        for (const _ of window.LegaiaUtil.readPackSlices(api.runtime(), m.bytes, false, () => 10)) await turn();
         const info = api.loadPack(m.bytes, `${m.id || 'pack'}.lxpack`) || {};
         r.ok = !!info.ok;
         r.errors = info.errors || [];
@@ -437,7 +457,7 @@
       const v = api.view(), from = `${m.id || 'pack'}.lxpack`;
       const own = { held: false, next: null, moves: [] };
       building = own;
-      const slice = () => (performance.now() - moved < 250 ? 8 : 40);
+      const slice = () => (performance.now() - moved < 250 ? 8 : 20);
       let r;
       try {
         const steps = v.reloadExpansionSlices(m.bytes, m.checked, slice);

@@ -130,7 +130,14 @@ impl PlayWindowApp {
         let Some(sc) = self.screenshot.as_ref() else {
             return;
         };
-        if sc.strike_deal.is_none() || !self.capture_gate_met() {
+        if !self.capture_gate_met() {
+            return;
+        }
+        legaia_engine_capture::battle_drive::hold_fatal_party_hp(
+            &mut self.session.host.world,
+            true,
+        );
+        if sc.strike_deal.is_none() {
             return;
         }
         let hand = sc.battle_drive.as_ref().and_then(|d| d.strike_hand());
@@ -536,6 +543,11 @@ impl PlayWindowApp {
         self.battle_intro = battle_intro;
         legaia_engine_render::profile::end_frame();
         self.win.request_redraw();
+        if self.sweep_view.is_none()
+            && (self.screenshot.as_ref()).is_some_and(|sc| sc.looks_due.get())
+        {
+            self.draw_capture_looks();
+        }
         if self.sweep_view.is_none() {
             for view in self.sweep_views_due() {
                 self.sweep_view = Some(view);
@@ -547,6 +559,45 @@ impl PlayWindowApp {
             }
             self.sweep_view = None;
         }
+    }
+
+    /// Draw the tick just captured in each of the capture's other looks
+    /// ([`crate::window::ScreenshotConfig::looks`]) and end the run. The world stands
+    /// still; what is built for one look (the scene's meshes, the battle
+    /// stage) is built again.
+    fn draw_capture_looks(&mut self) -> ! {
+        let looks = (self.screenshot.as_ref())
+            .map(|sc| sc.looks.clone())
+            .unwrap_or_default();
+        self.set_psx_render(false);
+        legaia_render_kernels::ui_tint::set_truncated_rows(false);
+        psx_mdec::set_pcsx_arithmetic(false);
+        if let Some(r) = self.win.renderer.as_ref() {
+            r.set_psx_texel_rule(legaia_engine_render::PsxTexelRule::Gpu);
+        }
+        // The upload derives the props' lights from the models of now; a run
+        // in this look has had them since the scene was entered. The static
+        // ones follow this look's own meshes (`set_coplanar_nudge`).
+        let props = self.scene_prop_lights.clone();
+        self.rebind_live_npc_models();
+        self.scene_prop_lights = props;
+        self.rebuild_battle_stage();
+        self.sweep_view = Some(crate::window::SweepView {
+            aspect: self.view_aspect(),
+            look: None,
+            again: false,
+        });
+        for (look, path) in looks {
+            self.dynamic_lighting = look == crate::window::CaptureLook::Enhanced;
+            if let Some(r) = self.win.renderer.as_ref() {
+                r.set_dynamic_lighting(self.dynamic_lighting);
+            }
+            if let Some(sc) = self.screenshot.as_ref() {
+                *sc.look_path.borrow_mut() = Some(path);
+            }
+            self.handle_redraw();
+        }
+        crate::window::exit_process(0)
     }
 
     /// Turn off what `look` leaves out, for one draw. Returns the lighting,

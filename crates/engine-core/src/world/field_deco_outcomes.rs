@@ -139,6 +139,152 @@ pub struct DecoGeom {
     pub prims: Vec<DecoPrim>,
     /// Each object's vertex count, in the order [`Self::verts`] holds them.
     pub object_verts: Vec<u32>,
+    /// What [`PriceMemo`] knows the geometry by.
+    pub stamp: GeomStamp,
+}
+
+/// A geometry's identity: fresh for every one built and every copy, so a copy
+/// that is then changed ([`DecoGeom::morphed`]) is not taken for its source.
+/// Two geometries compare, and print, by what they hold, whatever their stamps.
+pub struct GeomStamp(u64);
+
+impl std::fmt::Debug for GeomStamp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("_")
+    }
+}
+
+impl Default for GeomStamp {
+    fn default() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        Self(NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+    }
+}
+
+impl Clone for GeomStamp {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+impl PartialEq for GeomStamp {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for GeomStamp {}
+
+/// Everything a model's price is a function of, its bones apart.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct PriceKey {
+    geom: u64,
+    t: DecoTransform,
+    cued: bool,
+    offtest: bool,
+    far: Option<bool>,
+    /// The objects drawn of a posed model, `None` for a static mesh.
+    posed: Option<Option<usize>>,
+}
+
+/// The models priced last, by everything their price depends on. A field
+/// frame is priced as it opens and again behind its own tick, and a standing
+/// camera sees a standing model alike frame after frame.
+#[derive(Debug, Clone, Default)]
+pub struct PriceMemo {
+    held: Vec<Option<(PriceKey, Vec<Bone>, PrimPrice)>>,
+}
+
+/// One object's translation and Euler angles.
+type Bone = ([i16; 3], [i16; 3]);
+
+impl PriceMemo {
+    /// Slots, each holding the last model that fell on it: several times what
+    /// the fullest field draws.
+    const SLOTS: usize = 1024;
+
+    fn get(
+        &mut self,
+        key: PriceKey,
+        bones: &[Bone],
+        price: impl FnOnce() -> PrimPrice,
+    ) -> PrimPrice {
+        let mut h = key.geom;
+        let mut mix =
+            |v: i64| h = (h.rotate_left(5) ^ v as u64).wrapping_mul(0x517c_c1b7_2722_0a95);
+        key.t.tr.iter().for_each(|&v| mix(v));
+        key.t.rot.m.iter().flatten().for_each(|&v| mix(v.into()));
+        for (p, r) in bones {
+            p.iter().chain(r).for_each(|&v| mix(v.into()));
+        }
+        if self.held.is_empty() {
+            self.held.resize(Self::SLOTS, None);
+        }
+        let slot = &mut self.held[(h >> 54) as usize];
+        if let Some((k, b, held)) = slot
+            && *k == key
+            && b == bones
+        {
+            return *held;
+        }
+        let new = price();
+        let mut kept = slot.take().map(|(_, b, _)| b).unwrap_or_default();
+        kept.clear();
+        kept.extend_from_slice(bones);
+        *slot = Some((key, kept, new));
+        new
+    }
+
+    /// [`price_decoration`], held.
+    pub fn decoration(
+        &mut self,
+        geom: &DecoGeom,
+        t: &DecoTransform,
+        cued: bool,
+        offtest: bool,
+        far: Option<bool>,
+        scratch: &mut Vec<(i32, i32, i64)>,
+    ) -> PrimPrice {
+        let key = PriceKey {
+            geom: geom.stamp.0,
+            t: *t,
+            cued,
+            offtest,
+            far,
+            posed: None,
+        };
+        self.get(key, &[], || {
+            price_decoration(geom, t, cued, offtest, far, scratch)
+        })
+    }
+
+    /// [`PosedGeom::price`] of a model no morph lane moves, held.
+    #[allow(clippy::too_many_arguments)]
+    pub fn posed(
+        &mut self,
+        geom: &PosedGeom,
+        cued: bool,
+        offtest: bool,
+        far: Option<bool>,
+        objects: Option<usize>,
+        bones: &[Bone],
+        t: &DecoTransform,
+        verts: &mut Vec<[i16; 3]>,
+        scratch: &mut Vec<(i32, i32, i64)>,
+    ) -> PrimPrice {
+        let key = PriceKey {
+            geom: geom.rest.stamp.0,
+            t: *t,
+            cued,
+            offtest,
+            far,
+            posed: Some(objects),
+        };
+        self.get(key, bones, || {
+            let still = |_, _| None;
+            geom.price(cued, offtest, far, objects, bones, still, t, verts, scratch)
+        })
+    }
 }
 
 /// The field's ordering-table shift (`0x1F8003A4`) and near floor
@@ -361,7 +507,7 @@ enum Leaf {
 /// The composed transform of one decoration draw: the camera matrix times
 /// the record's `Rx * Ry * Rz` (`FUN_80026988`), its translation the
 /// camera's moved by the cell's world position.
-#[derive(Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DecoTransform {
     rot: GteMat3,
     tr: [i64; 3],
@@ -620,16 +766,10 @@ fn price_projected(
     } else {
         (cued, far)
     };
+    // A corner's screen pair stands in `-0x400..=0x3FF`, as the GTE saturates
+    // it, so the products fit.
     let nclip = |a: (i32, i32, i64), b: (i32, i32, i64), d: (i32, i32, i64)| -> i32 {
-        let (ax, ay, bx, by, cx, cy) = (
-            i64::from(a.0),
-            i64::from(a.1),
-            i64::from(b.0),
-            i64::from(b.1),
-            i64::from(d.0),
-            i64::from(d.1),
-        );
-        (ax * by + bx * cy + cx * ay - ax * cy - bx * ay - cx * by) as i32
+        (b.0 - a.0) * (d.1 - a.1) - (d.0 - a.0) * (b.1 - a.1)
     };
     let mut out = PrimPrice::default();
     for p in prims {
@@ -654,15 +794,6 @@ fn price_projected(
             (true, _) => Leaf::QuadStrict,
         };
         let first = nclip(k[0], k[1], k[2]);
-        // The screen corners the off-screen test reads.
-        let seen: [(i32, i32); 4] = std::array::from_fn(|i| {
-            k.get(i).map_or((0, 0), |x| {
-                let bend = t.bend.map_or(0, |bias| {
-                    legaia_render_kernels::overworld_curvature::curvature_at(x.2 as i32) + bias
-                });
-                (x.0, x.1 + bend)
-            })
-        });
         let faced = match leaf {
             Leaf::QuadStrict if t.double_sided => first != 0,
             _ if t.double_sided => true,
@@ -672,6 +803,17 @@ fn price_projected(
             Leaf::QuadFirst => first >= 0,
             Leaf::QuadSecond => nclip(k[1], k[3], k[2]) >= 0,
         };
+        // The screen corners the off-screen test and the GPU read, which a
+        // primitive the winding drops reaches neither of.
+        let mut seen = [(0, 0); 4];
+        if faced {
+            for (s, x) in seen.iter_mut().zip(k) {
+                let bend = t.bend.map_or(0, |bias| {
+                    legaia_render_kernels::overworld_curvature::curvature_at(x.2 as i32) + bias
+                });
+                *s = (x.0, x.1 + bend);
+            }
+        }
         let sum: i64 = k.iter().map(|x| x.2).sum();
         let otz = if p.quad {
             (ZSF4 * sum) >> 12
@@ -1202,6 +1344,7 @@ mod tests {
                 page: 0,
             }],
             object_verts: vec![4],
+            ..Default::default()
         }
     }
 
@@ -1378,6 +1521,54 @@ mod tests {
             object_verts: vec![4, 4],
             object_prims: vec![1, 1],
         }
+    }
+
+    /// A held price answers for the model, pose and transform it was made of,
+    /// and for nothing else.
+    #[test]
+    fn a_held_price_is_the_price_it_stands_for() {
+        let (mut memo, mut verts, mut scratch) = (PriceMemo::default(), Vec::new(), Vec::new());
+        let (a, b) = (quad(true), quad(false));
+        let g = two_quads();
+        let turned = [([0i16; 3], [0i16, 0x800, 0])];
+        for (z, yaw) in [
+            (400, 0),
+            (400, 0),
+            (20, 0),
+            (400, 0x800),
+            (400, 0),
+            (900, 40),
+        ] {
+            let t = DecoTransform::new(&view(), [0, 0, z], [0, yaw, 0]);
+            for (geom, cued) in [(&a, true), (&b, true), (&a, false), (&a, true)] {
+                let fresh = price_decoration(geom, &t, cued, true, Some(false), &mut scratch);
+                let held = memo.decoration(geom, &t, cued, true, Some(false), &mut scratch);
+                assert_eq!(held, fresh, "z {z} yaw {yaw}");
+            }
+            for (objects, bones) in [(None, &turned[..]), (Some(1), &[]), (None, &[])] {
+                let none = |_, _| None;
+                let far = Some(true);
+                let (v, c) = (&mut verts, &mut scratch);
+                let fresh = g.price(true, true, far, objects, bones, none, &t, v, c);
+                let held = memo.posed(&g, true, true, far, objects, bones, &t, v, c);
+                assert_eq!(held, fresh, "z {z} yaw {yaw}");
+            }
+        }
+        // The hold is what answers: a doctored price comes back, for the
+        // model itself and not for a copy moved since.
+        let t = DecoTransform::new(&view(), [0, 0, 400], [0; 3]);
+        // Priced last, so that no other entry has taken its slot: the slots
+        // go by the geometries' stamps, which other tests draw from too.
+        memo.decoration(&a, &t, true, true, Some(false), &mut scratch);
+        for e in memo.held.iter_mut().flatten() {
+            e.2.x10 = 1;
+        }
+        let mut price = |g: &DecoGeom| {
+            memo.decoration(g, &t, true, true, Some(false), &mut scratch)
+                .x10
+        };
+        assert_eq!(price(&a), 1);
+        assert_ne!(price(&a.morphed(|_, n| vec![[1, 0, 0]; n])), 1);
     }
 
     /// The look turns the one object it names, between the actor's own turns

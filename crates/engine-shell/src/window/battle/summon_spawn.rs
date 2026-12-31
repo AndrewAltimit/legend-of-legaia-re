@@ -65,7 +65,8 @@ impl PlayWindowApp {
         let idx = self.meshes.len();
         self.meshes.push(uploaded);
         self.battle_rest_vmesh.insert(idx, vmesh);
-        self.scene_tmd_data.push((tmd, mesh.tmd_bytes().to_vec()));
+        self.scene_tmd_data
+            .push((tmd.into(), mesh.tmd_bytes().into()));
         match r.upload_vram(&vram) {
             Ok(v) => {
                 // A mid-battle summon spawn is a legitimate battle-VRAM

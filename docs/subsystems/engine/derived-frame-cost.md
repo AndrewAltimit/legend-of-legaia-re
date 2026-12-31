@@ -135,8 +135,27 @@ Against the interpreter's own ticks on `63` talk states, the actor count is reta
 passes' cycles are `.9` of a hblank off at the mean, `.2` over at the median. Grade `disassembly`
 for the arms, `capture` (runner) for the cycles.
 
-The dialogue box is priced while it folds shut too: its rows without the page mark on the press's
-own frame, its skin and the pager after that.
+### Record ops, a folding box and the ramp pool
+
+A record's ops past the slice's first are priced by opcode (`record_op_cycles`). One dispatcher call
+costs `123` to `410` cycles on most arms, `1,029` on a widget's (`4C 51`), about `2,400` on a camera
+glide and `11,470` on `43 17`, with `43` more for the runner's loop. Op `0x23` (place an actor) also
+samples the floor through `FUN_80019278`, a `571`-cycle arm around a sample of up to some `3,000`. The
+table is read call by call off `4,500` ops of recorded states
+(`retail-exec frame-cost --recompiler-clock --calls --funcs 801DE840,8003C83C`).
+
+A dialogue box is priced while it folds shut: its rows without the page mark on the press's own frame,
+then the skin emitter `FUN_8002C69C` alone on the rect that is left. The emitter draws a border tile on
+each side for every started `16` lines (`186` cycles each) and drops its two fill quads (`511`) once the
+rect has no height. While the pager rests behind a closed box its tick returns ahead of its dispatch,
+`480` cycles under its idle call.
+
+The ramp pool's ticker `FUN_80036D80` walks every live tween of the scene. An empty walk is `56`
+cycles; a live slot adds `116` for a halfword, `123` for a byte, `130` for a word and `206` for a
+colour, and less on the visit that retires it (`RampKind::walk_cycles`). The port keeps the tweens in
+one pool a family and sums them. `taiku` `P2[13]` holds `21` slots at once, over an hblank.
+
+Grade `disassembly` for the arms, `capture` (runner) for the cycles.
 
 ## The first frame behind another mode
 
@@ -197,6 +216,10 @@ A drawn cell costs `452` cycles on its straight path and its dispatcher `176`, o
 
 `cave01`'s twenty-seven drawn cells all carry normals and cost `1090` each on retail's walk. Grade `disassembly`, the counts from `retail-exec field-units`.
 
+A cell's height is the average of its four corner tiles' rungs on the live floor ladder (`0x801F7668..0x801F76E0`), not the ladder the scene shipped. A door's record can install another ladder (op `4C 9E`), as `retona`'s far rooms do, and the model then prices the cells at their new height. This matters because the off-screen test drops other primitives there: `744,060` cycles for the pass against retail's `743,775`, where the shipped ladder gave `754,253`.
+
+An animated prop at render scale `0` costs `209` cycles in the actor walk and draws nothing: `FUN_8001B964` returns at its `+0x72` test. `balden2` keeps four of them in view. Grade `capture`.
+
 ## When a part enters the VM
 
 A frame is priced as it opens and again on the vsync after, off what its own ticks did. Read from the wait timer, that second price names the next frame's move-VM passes, because the tick has already moved the timer on. Each part therefore records whether its last tick entered the VM (`AmbientPart::vm_entered`), and the second price reads that.
@@ -226,6 +249,16 @@ The fog emitter's price counts the records its walk visits and the half-sheets i
 
 The price, the opening vblank's score work and the `VSync` return are carried in hundredths of a hblank until the frame's end is compared with a vblank. Truncating each of them lost up to two hblanks, enough to end a frame a vblank early beside a threshold.
 
+### The pacer's tail
+
+`VSync(1)` reads the frame's time at `0x8005FBB4`. The pacer then updates its ring, picks the step
+(`0x80017044..0x800171C0`) and enters `VSync(step)`, which reads the vblank count at `0x8005FC34`.
+That takes `2916` cycles on PCSX-Redux's recompiler, `2960` on its interpreter and `3020` on a
+console: about `1.4` hblanks (`field_frame_units::PACER_TAIL_CYCLES`). A vblank that lands inside it
+is counted before the wait begins, so the frame runs a vsync longer than its sample says. The port
+adds the tail to a frame's length and not to its sample (`World::field_frame_end`).
+`genesis_vozz_touch`'s frame at vsync `920` is such a frame. Grade `disassembly` + `capture`.
+
 ## Sprite parts by their path
 
 A move-VM sprite part's list entry costs three things (`FUN_8001ADA4`, the arm from `0x8001B1E0`). Grade `disassembly` for the paths, `capture` for the figures.
@@ -244,7 +277,7 @@ A part whose quad is off the screen therefore costs `2638` in `songi`, where the
 Three switches are on together: `WorldToggles::field_cost_counted_paths`, `field_cost_recompiler_core` and `field_cost_other_measured`. Setting all three to `0` gives the older price, which uses the interpreter's clock and mean costs.
 
 - **Counted paths.** Each of these routines is priced by the path its call takes, counted from the disassembly: the fog walk, the score's fade, the script actors' ticks and motion programs, the locked player's contact scan, a placed object's static arm, a sprite part's probe and leaf, each packet of a default-arm part (a ring) by its leaf, each sheet of a keyframe-sheet part by its leaf, the decoration cells that the window drops or that face the camera, and the returns of the draw dispatcher and its leaves. A ring quad the screen or the near floor drops costs about a third of a linked one, so one price a packet cannot serve both.
-- **The recompiler's clock.** The films were recorded on PCSX-Redux's recompiler, which leaves some data accesses uncharged ([retail frame cost](../../tooling/retail-frame-cost.md#the-recompilers-clock)). A console charges them, so this clock describes the recordings and not the hardware. Its interrupts are `2.6`, `14.2` and `25.8` hblanks for zero, one and two vblanks.
+- **The recompiler's clock.** The walk and cutscene films were recorded on PCSX-Redux's recompiler, which leaves some data accesses uncharged ([retail frame cost](../../tooling/retail-frame-cost.md#the-recompilers-clock)). A console charges them, so this clock describes the recordings and not the hardware. Its interrupts are `2.6`, `14.2` and `25.8` hblanks for zero, one and two vblanks.
 - **The work outside the passes.** The master driver and the pacer's own measure, at the figure read from recorded states.
 
 The three depend on each other. The older price was right on average because its outside work was too low, its interrupts were too high and its passes were too short. Correcting one of these alone moves films off retail's steps.
@@ -269,7 +302,7 @@ The console has no one factor against PCSX-Redux. Whole frames of retail's code 
 | A back face, by kind | `0.99` to `1.37` |
 | The player's tick, a script actor's tick | `1.04`, `1.02` |
 
-A frame's interrupts are `4.5`, `21` and `35.5` hblanks for zero, one and two vblanks: Mednafen's stored CPU word less the console clock's work on the same frame. One-off work (a re-centre, a score install) is not measured on this clock and keeps PCSX-Redux's price.
+A frame's interrupts are `4.5`, `21` and `35.5` hblanks for zero, one and two vblanks: Mednafen's stored CPU word less the console clock's work on the same frame. One-off work (a re-centre, a score install) is not measured on this clock and keeps PCSX-Redux's price, except that a score install adds the [SPU transfer](../audio/bgm-swap.md#a-seeking-drive) it waits for. A frame under a voice line polls the drive as often as Mednafen's does, not as a console is reckoned to.
 
 The frame also waits for the GPU. `FUN_800173BC` stores the larger of the CPU's time and the time after `DrawSync(0)` (`0x800174D8`), so a frame lasts at least as long as the GPU needs for the table the frame before it linked. The model already projects every primitive it prices, so it times each linked packet on Mednafen's GPU rules as it goes ([emulator timing](../../tooling/emulator-timing.md#gpu-psxgpucpp-gpu_polygoncpp-gpu_spritecpp-gpu_linecpp-gpu_commoninc)), clipped to the field's `320 x 224` drawing area, with the ground's quads, the fog sheets, the clear and the `2048` empty buckets. Text, the HUD and the shadows are left out, and the texel fetches are estimated from the texture's gradients. Both hosts take it, since it needs no copy of the drawn meshes.
 

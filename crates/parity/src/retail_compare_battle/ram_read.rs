@@ -2232,6 +2232,21 @@ impl RetailBattle {
                         })
                 })
                 .collect(),
+            changed_stats: (0..party_count)
+                .filter_map(|s| {
+                    let at = |a| game_anchors::u16_at(ram, a);
+                    let char_id = game_anchors::u8_at(ram, SEAT_CHARS + u32::from(s));
+                    let record = 0x8008_4708 + u32::from(char_id.checked_sub(1)?) * 0x414;
+                    let actor = game_anchors::u32_at(ram, 0x801C_9370 + u32::from(s) * 4);
+                    if !(0x8000_0000..0x8020_0000).contains(&actor) {
+                        return None;
+                    }
+                    let stats: [u16; 10] =
+                        std::array::from_fn(|k| at(actor + 0x158 + k as u32 * 2));
+                    (stats[1] != at(record + 0x112) || stats[9] != at(record + 0x11A))
+                        .then_some((s, stats))
+                })
+                .collect(),
             record_mp_max: (0..u32::from(party_count))
                 .map(|s| {
                     u32::from(game_anchors::u8_at(ram, SEAT_CHARS + s))
@@ -2586,6 +2601,12 @@ impl RetailBattle {
                 (
                     game_anchors::u16_at(ram, p + 0x154),
                     game_anchors::u16_at(ram, p + 0x156),
+                )
+            }),
+            acting_spd: active.map(|p| {
+                (
+                    game_anchors::u16_at(ram, p + 0x164),
+                    game_anchors::u16_at(ram, p + 0x166),
                 )
             }),
             span_gate: span_gate(ram, ctx),

@@ -187,7 +187,19 @@ pub struct DriveRow {
 pub struct Side {
     pub dir: PathBuf,
     pub rows: Vec<Row>,
+    /// The frames read so far, shared by the copies of a recording.
+    pub read: FrameCache,
 }
+
+/// Decoded frames by row time. The passes of a scoring (the pairs, the pairing
+/// check with each pair's neighbours, the strict pairing, the strips) read a
+/// frame about six times over.
+#[derive(Debug, Clone, Default)]
+pub struct FrameCache(std::sync::Arc<std::sync::Mutex<BTreeMap<u64, std::sync::Arc<Frame>>>>);
+
+/// Frames a [`FrameCache`] keeps, about 220 KB each: more than any film's, and
+/// a longer one reads the rest again.
+const FRAMES_KEPT: usize = 4096;
 
 /// A run of one key.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -295,6 +307,7 @@ impl Side {
         Ok(Self {
             dir: dir.to_path_buf(),
             rows,
+            read: FrameCache::default(),
         })
     }
 
@@ -477,6 +490,15 @@ impl Side {
             });
             let w = match (drawn, out.last()) {
                 (Some(r), _) => r - 1,
+                // The first field frame behind a return, in a scene that draws
+                // no word: the load ahead of it leaves nothing to count from.
+                // A bump seen on the first field row itself stands a row
+                // ahead of the wait's end, one seen a row later on it: so
+                // read the scenes that do draw (`garmel`, `taiku` against
+                // `kor`, `balden`).
+                (None, Some(&(p, _))) if p + usize::from(paced) < i && self.opens_the_field(i) => {
+                    (i + 1).min(j - 1)
+                }
                 // No word to read: the wait ends on the bump's row when the
                 // pass ran past its step, otherwise that step after the wait
                 // end before it.
@@ -517,6 +539,12 @@ impl Side {
             out.push((w, own));
         }
         Some(out)
+    }
+
+    /// Whether row `i` is the first of the field behind a battle's return.
+    fn opens_the_field(&self, i: usize) -> bool {
+        let field = |r: usize| self.rows[r].st7 == 0xE9;
+        i > 0 && field(i) && !field(i - 1)
     }
 
     /// The game clock (`clock`, [`Self::game_clock`]) at the head of the pass
@@ -704,7 +732,20 @@ impl Side {
     }
 
     /// Load the frame named on a row.
-    pub fn frame(&self, row: &Row) -> Result<Frame> {
+    pub fn frame(&self, row: &Row) -> Result<std::sync::Arc<Frame>> {
+        let kept = || self.read.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(f) = kept().get(&row.t) {
+            return Ok(f.clone());
+        }
+        let f = std::sync::Arc::new(self.read_frame(row)?);
+        let mut kept = kept();
+        if kept.len() < FRAMES_KEPT {
+            kept.insert(row.t, f.clone());
+        }
+        Ok(f)
+    }
+
+    fn read_frame(&self, row: &Row) -> Result<Frame> {
         let name = row.shot.as_deref().context("row has no frame")?;
         let path = self.dir.join(name);
         if name.ends_with(".png") {
@@ -1084,6 +1125,7 @@ pub fn compare_with(
         .map_or(0, |r| r.t.saturating_sub(MAX_LAG));
     let retail = &Side {
         dir: retail.dir.clone(),
+        read: retail.read.clone(),
         rows: retail
             .rows
             .iter()
@@ -1370,7 +1412,7 @@ pub fn compare_with(
             let r = retail.frame(j.row)?;
             j.cands
                 .iter()
-                .map(|(_, _, e)| Ok(score(&r, &engine.frame(e)?)))
+                .map(|(_, _, e)| Ok(score(&r, &*engine.frame(e)?)))
                 .collect()
         },
     )
@@ -1611,7 +1653,7 @@ fn check_pairing(pairs: &mut [Pair], retail: &Side, engine: &Side) -> Result<()>
                 else {
                     continue;
                 };
-                let (exact, _) = crate::retail_compare_image::pixel_scores(&r, &engine.frame(e)?);
+                let (exact, _) = crate::retail_compare_image::pixel_scores(&r, &*engine.frame(e)?);
                 if best.is_none_or(|b| exact > b.2) {
                     best = Some((d, e.t, exact));
                 }
@@ -1768,7 +1810,10 @@ pub fn strip_pairs(r: &Report, n: usize) -> Vec<Pair> {
 }
 
 /// Write `rows` (`retail | engine | |diff|` each) stacked into one PNG.
-pub fn write_strip(path: &Path, rows: &[(Frame, Frame)]) -> Result<()> {
+pub fn write_strip(
+    path: &Path,
+    rows: &[(std::sync::Arc<Frame>, std::sync::Arc<Frame>)],
+) -> Result<()> {
     let w = FRAME_W * 3;
     let mut rgb = Vec::with_capacity(w * FRAME_H * rows.len() * 3);
     for (r, e) in rows {
@@ -2004,6 +2049,7 @@ mod tests {
         };
         let side = Side {
             dir: PathBuf::new(),
+            read: Default::default(),
             rows: vec![
                 row(1, 0x1F, 4),
                 row(2, 0x51, 4),
@@ -2020,6 +2066,7 @@ mod tests {
         };
         let side = Side {
             dir: PathBuf::new(),
+            read: Default::default(),
             rows: vec![
                 row(1, 0x1E, 3),
                 row(2, 0x5A, 3),
@@ -2034,6 +2081,7 @@ mod tests {
         // cast's, and the cast's own run is kept whole.
         let side = Side {
             dir: PathBuf::new(),
+            read: Default::default(),
             rows: vec![
                 row(1, 0x51, 2),
                 row(2, 0x5A, 2),
@@ -2135,6 +2183,7 @@ mod tests {
         }
         Side {
             dir: PathBuf::new(),
+            read: Default::default(),
             rows,
         }
     }
@@ -2210,6 +2259,22 @@ mod tests {
         assert_eq!(s.pass_head_clock(&c, &w, 118), Some(12));
         assert_eq!(s.pass_head_clock(&c, &w, 119), Some(16));
         assert_eq!(s.pass_head_clock(&c, &w, 999), None);
+    }
+
+    /// The field behind a return, without a word to read: the counter's bump
+    /// on the first field row stands a row ahead of the wait's end, one a row
+    /// later stands on it.
+    #[test]
+    fn a_wordless_field_opens_on_its_first_wait_end() {
+        let film = |field: usize| {
+            let mut s = side(&[(1, 2, 2), (0, 2, 9), (1, 2, 2), (2, 2, 2), (3, 2, 2)]);
+            for r in &mut s.rows[field..] {
+                r.st7 = 0xE9;
+            }
+            s.wait_end_rows()
+        };
+        assert_eq!(film(11)[2..4], [12, 14], "the bump on the first field row");
+        assert_eq!(film(10)[2..4], [11, 13], "the bump a row later");
     }
 
     /// No frame counter, no game clock: the pairing stays on wall vsyncs.

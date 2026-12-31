@@ -299,6 +299,10 @@ pub struct MinigameState {
     /// from `0x80084548`). `World::minigame_return_warp` restores it into
     /// `World::active_scene_label` on exit. `None` while no warp is armed.
     pub scene_backup: Option<String>,
+    /// The minigame story flags as they stood before a host's own launch (a
+    /// key, a tools list), which has no scene script to spend them: given
+    /// back when the game is left. Empty in a session a door opened.
+    pub host_launch_flags: Vec<(u16, bool)>,
     /// Raised by `World::minigame_return_warp` when it closes a door-warp
     /// round trip (a [`Self::scene_backup`] was armed): retail's return warp
     /// `FUN_80026018` re-enters the departure scene through MAIN INIT, whose
@@ -399,6 +403,21 @@ pub struct MinigameState {
 }
 
 impl MinigameState {
+    /// Zero the words the save window holds, as a New Game does.
+    pub fn clear_saved_words(&mut self) {
+        self.casino_coins = 0;
+        self.point_card = 0;
+        self.fishing_points = 0;
+        self.fishing_lure = 0;
+        self.fishing_rod = 0;
+        self.fishing_best_points = 0;
+        self.fishing_best_fish = 0;
+        self.fishing_casts = 0;
+        self.fishing_prizes_purchased = 0;
+        self.dance_best = 0;
+        self.dance_free_play_song = 0;
+    }
+
     /// The GTE projection distance of the minigame stage that frames through a
     /// camera of its own: the dance hall's entry pose or the Baka duel's.
     pub fn stage_h(&self) -> Option<f32> {
@@ -516,6 +535,7 @@ impl MinigameState {
             casino_coins: 0,
             point_card: 0,
             scene_backup: None,
+            host_launch_flags: Vec::new(),
             entry_rerun_pending: false,
             winnings: 0,
             pending_warp: None,

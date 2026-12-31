@@ -294,9 +294,9 @@
       "recording": "7329b7d06a8b",
       "ops": 156,
       "made": 152,
-      "last": 4,
-      "widest": 4,
-      "camera": 216,
+      "last": 2,
+      "widest": 2,
+      "camera": 194,
       "vsyncs": 5500,
       "scenes": 1
     },
@@ -586,7 +586,7 @@
       "made": 33,
       "last": 0,
       "widest": 1,
-      "camera": 210,
+      "camera": 209,
       "vsyncs": 2169,
       "scenes": 1
     },

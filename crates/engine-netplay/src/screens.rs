@@ -51,7 +51,7 @@ fn overlay(net: &NetPlay) -> Overlay {
         Overlay::Screen
     } else if let Some(card) = net.party_card() {
         Overlay::Party(card)
-    } else if net.closed {
+    } else if net.closed && !net.in_fight {
         Overlay::Screen
     } else {
         Overlay::Panel

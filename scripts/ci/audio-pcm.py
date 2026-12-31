@@ -61,7 +61,7 @@ Two channels per state:
            that plays on with no input into something that changes the sound (a
            fight's end and the field's return, a cutscene's fade, a minigame's
            front end), against the same seconds of the recording. The engine's
-           own clock and its own score, so no waveform lines up: each second is
+           own clock, frame steps and score, so no waveform lines up: each second is
            compared on its band envelopes (four bands and both sides, 20 a
            second) at its own best lag, where a neighbouring second shares it.
            `mix_within` is the share of seconds inside `MIX_WITHIN_DB`, `mix_lag`
@@ -1238,17 +1238,22 @@ def cast_core_score(exe: Path, label: str, work: Path, library: Path, disc: Path
     return run(fresh, f"{stem}.fresh.castcore.json") if fresh else None
 
 
-def band_envelopes(wav: Path, gain: float):
-    """`wav`'s level in dB, twenty rows a second: `MIX_BANDS`, then each side."""
+def band_envelopes(wav: Path, gain: float, vsync_hz: float):
+    """`wav`'s level in dB, a row every three vsyncs: `MIX_BANDS`, then each side.
+
+    Retail's vsyncs run at `VSYNC_HZ` and the engine's film at `60`. On a common
+    clock of seconds the engine would read `0.1` s early after `35` s.
+    """
     import numpy as np
 
     raw = wav.read_bytes()[44:]
     pcm = np.frombuffer(raw[: len(raw) // 4 * 4], "<i2").reshape(-1, 2) / gain
-    n, hop = 4096, 44100 // 20
+    n, hop = 4096, 44100 * 3 / vsync_hz
     window = np.hanning(n)[:, None]
     f = np.fft.rfftfreq(n, 1 / 44100)
     rows = []
-    for i in range(0, len(pcm) - n, hop):
+    for k in range(max(0, int((len(pcm) - n) / hop))):
+        i = int(k * hop)
         p = np.abs(np.fft.rfft(pcm[i : i + n] * window, axis=0)) ** 2
         rows.append([p[(f >= lo) & (f < hi)].sum() for lo, hi in MIX_BANDS] + [*p.sum(axis=0)])
     return np.maximum(10 * np.log10(np.array(rows) * 8 / 3 / (n * n) + 1e-3), MIX_FLOOR_DB)
@@ -1264,7 +1269,8 @@ def mix_score(retail: Path, engine: Path, opens: int) -> dict:
     """
     import numpy as np
 
-    r, e = band_envelopes(retail, MEDNAFEN_RECORD_GAIN), band_envelopes(engine, 1.0)
+    r = band_envelopes(retail, MEDNAFEN_RECORD_GAIN, VSYNC_HZ)
+    e = band_envelopes(engine, 1.0, 60.0)
     span, reach = 40, int(MIX_REACH_SECONDS * 20)
     starts = range(opens * 20, min(len(r), len(e) - reach) - span, 20)
     off = [{d: np.abs(r[i : i + span] - e[i + d : i + d + span]).mean()
@@ -1479,7 +1485,8 @@ def main() -> int:
         if label in MIX_FILM_STATES:
             mix = engine_film_wav(exe, label, work / "mix", library, seconds)
         else:
-            mix = engine_cast_wav(exe, label, work / "mix", library, disc, mix_seconds=seconds)
+            # A play session prices its own frames; the still's pin would hold the capture's step.
+            mix = engine_cast_wav(exe, label, work / "mix", library, disc, mix_seconds=seconds, own_step=True)
         return mix_score(wav, mix, opens) if mix else {}
 
     def core_rows(label: str) -> dict:

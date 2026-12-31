@@ -64,6 +64,8 @@ was based and what each kind of turn has taken.
   the Elixirs after it. Outside a duel the Fury Boost and the attack Elixir wait for a foe of ten
   times the party's largest HP, or for a race against a timed finisher (Koru) whatever that HP is:
   Koru's 20000 is ten times a 1891-HP Gala but not a 2080-HP one in a Life Ring.
+  On the road to Koru the hand keeps three of them back (`fury_kept_for_race`): no counter sells
+  one, the road gives four, and the race is lost without them.
 - **Full HP.** At the door of a staged fight on the stretch to `nivora_late` the hand tops a party
   under nineteen twentieths up to full from the bag, whatever reserve the walk was holding for the
   boss. Che's duel is about thirty rounds out of one member's HP.

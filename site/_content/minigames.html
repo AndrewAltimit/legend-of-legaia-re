@@ -364,6 +364,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
           <option value="3">Free play</option>
         </select>
       </div>
+      <div class="mg-purse mg-over" role="status" hidden></div>
       <iframe id="mg-engine" class="muscle-battle-frame" hidden
               allow="autoplay; fullscreen" title="Minigame on the play page's engine"></iframe>
       <div class="mg-purse" role="status" hidden></div>
@@ -763,6 +764,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
              is the ordinary battle - the battle's command ring, the monster's
              own attacks, its camera and HUD - between the arena's own hub
              screens, exactly as on the play page and the native window. -->
+        <div class="mg-purse mg-over" role="status" hidden></div>
         <iframe id="muscle-battle" class="muscle-battle-frame" hidden
                 allow="autoplay; fullscreen" title="Muscle Dome contest"></iframe>
         <div class="mg-purse" role="status" hidden></div>
@@ -1116,7 +1118,9 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     const el = $('mg-host');
     return !!el && el.value === 'engine' && ENGINE_SUB[game || active] !== undefined;
   }
-  function engineHostSync() {
+  /* `caught`: the fishing record the last game ended on, which the next one
+   * starts from; a save's own record is older until the player writes it. */
+  function engineHostSync(caught) {
     const frame = $('mg-engine'), row = $('mg-engine-row');
     if (row) row.hidden = ENGINE_SUB[active] === undefined;
     if (!frame) return;
@@ -1140,7 +1144,7 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       purseReset();
       frame.dataset.game = game;
       /* The engine starts a new game, whose purse and tackle box are empty. */
-      Object.assign(q, purseQuery(active));
+      Object.assign(q, purseQuery(active, caught));
       LegaiaUtil.frameGo(frame, 'play.html?' + new URLSearchParams(q));
       frame.addEventListener('load', () => { try { frame.focus(); } catch (e) {} }, { once: true });
     }
@@ -1164,16 +1168,17 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
     if (active === 'muscle') return muscleHost() === 'battle' ? $('muscle-battle') : null;
     return engineHosted() ? $('mg-engine') : null;
   }
-  function purseQuery(game) {
+  function purseQuery(game, caught) {
     const q = {};
     const cs = window.LegaiaSaves && LegaiaSaves.coinSession();
     if (game === 'slot') q.coins = String(slotStartBalance());
     else if (cs && (game === 'baka' || game === 'muscle')) q.coins = String(cs.coins);
     if (game === 'fishing') {
-      if (fishSave) {
-        q.fishing = [fishSave.points, fishSave.lure, fishSave.rod, fishSave.best,
-                     fishSave.best_fish, fishSave.casts, fishSave.purchased].join(',');
-      } else q.tackle = '1';
+      const f = caught || fishSave;
+      if (f) {
+        q.fishing = [f.points, f.lure, f.rod, f.best, f.best_fish, f.casts, f.purchased].join(',');
+      }
+      if (!fishSave) q.tackle = '1';
     }
     return q;
   }
@@ -1187,7 +1192,10 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       const w = frame && !frame.hidden && frame.contentWindow;
       /* A frame sent to another game runs the one before it until that opens. */
       const there = w && w.location.href === new URL(frame.dataset.at, document.baseURI).href;
-      if (there && w.__playMinigameUp) now = JSON.parse(w.__playRuntime.play_mg_wallet_json());
+      if (there && w.__playMinigameUp) {
+        now = JSON.parse(w.__playRuntime.play_mg_wallet_json());
+        overShow(frame, JSON.parse(w.__playRuntime.state_json()).mode, !!w.__playMinigameBegun);
+      }
     } catch (e) { /* the frame is between two pages */ }
     if (!now) return;
     const was = purse;
@@ -1207,6 +1215,29 @@ canvas.mg-cabinet:focus-visible { outline: 2px solid var(--accent); outline-offs
       });
     }
     if (!was || JSON.stringify(was) !== JSON.stringify(now)) purseShow(frame, now);
+  }
+  /* The engine hands a finished game's player back to the casino, whose own
+   * story goes on there: offer the game again. */
+  function overShow(frame, mode, begun) {
+    const el = frame.previousElementSibling, field = mode === 'Field' || mode === 'WorldMap';
+    if (el.hidden !== (field && begun)) return;
+    el.hidden = !(field && begun);
+    el.textContent = '';
+    if (el.hidden) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mg-btn';
+    b.textContent = 'Play again';
+    b.addEventListener('click', () => {
+      purseRead();
+      /* The finished game runs on under the same address until the new one
+       * opens, and has nothing more to say. */
+      try { frame.contentWindow.__playMinigameUp = false; } catch (e) { /* between two pages */ }
+      if (active === 'muscle') { purseReset(); muscleReset(); return; }
+      frame.dataset.game = '';
+      engineHostSync(purse && purse.fishing);
+    });
+    el.append('The game is over, and you are back in the casino.', b);
   }
   function purseShow(frame, now) {
     const el = frame.nextElementSibling;

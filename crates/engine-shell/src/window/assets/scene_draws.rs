@@ -117,7 +117,7 @@ impl PlayWindowApp {
         // Kept as its own clone because `res` is consumed below; the field-FX
         // render path looks meshes up here instead of the battle
         // `global_tmd_pool`.
-        let field_stager_tmds: Vec<(legaia_tmd::Tmd, Vec<u8>)> = self
+        self.field_stager_tmds = self
             .session
             .host
             .scene
@@ -125,11 +125,10 @@ impl PlayWindowApp {
             .map(|scene| {
                 legaia_engine_scene::field_env::env_pack_tmd_indices(scene, res)
                     .into_iter()
-                    .map(|i| ((*res.tmds[i].tmd).clone(), res.tmds[i].raw.to_vec()))
+                    .map(|i| (res.tmds[i].tmd.clone(), res.tmds[i].raw.clone()))
                     .collect()
             })
             .unwrap_or_default();
-        self.field_stager_tmds = field_stager_tmds;
         self.morph_tmd_scratch.borrow_mut().clear();
         // Env-pack-slot -> uploaded-mesh bridge for the VDF morph
         // substitution (`redraw`'s `refresh_field_morph_meshes`).
@@ -179,8 +178,10 @@ impl PlayWindowApp {
             world_map_hf,
             ground_src,
             ground_census,
+            slots,
             ..
         } = geo;
+        self.env_mesh_slots = slots;
         let mut diag_census_out = (census, ground_census);
         let FieldDraws {
             posed_props,
@@ -257,7 +258,8 @@ impl PlayWindowApp {
                     .filter_map(|(di, (m, model))| Some((di, *tmd_src_index.get(*m)?, *model)));
                 let placed = field_placement_draws
                     .iter()
-                    .filter_map(|(m, model)| Some((*tmd_src_index.get(*m)?, *model)));
+                    .enumerate()
+                    .filter_map(|(di, (m, model))| Some((di, *tmd_src_index.get(*m)?, *model)));
                 legaia_engine_scene::ground_sheet::GroundSheets::build(draws, placed, res, &g.hf)
             })
             .unwrap_or_default();

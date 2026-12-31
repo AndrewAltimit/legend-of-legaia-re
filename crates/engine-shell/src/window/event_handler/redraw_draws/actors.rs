@@ -177,6 +177,13 @@ impl<'m> DrawCtx<'_, 'm> {
         // placement still where the spawn loop linked it ahead of the placed
         // objects, in slot order, and one a seat relinked behind them, in
         // the order the relinks came (`FieldNpcState::tail_relinks`).
+        let widened = !self.r.link_entries_active() && !self.in_world_map && app.view_widen() > 1.0;
+        let reflected = legaia_render_kernels::sky_fill::reflected_nclip(
+            legaia_engine_field::camera_frame::nclip_cull_mode(
+                self.cutscene_cam.is_some(),
+                app.session.frame_draw_mode(),
+            ),
+        );
         for d in app.field_npc_draws.iter().filter(|_| layer_on("npc")) {
             // The NPC's whole draw pose is the engine's
             // (`World::field_npc_draw_pose`, which the browser play page
@@ -322,6 +329,24 @@ impl<'m> DrawCtx<'_, 'm> {
             marks_within(color_clip_marks, color_draws.len());
             marks_within(color_order_marks, color_draws.len());
             marks_within(color_nclip_marks, color_draws.len());
+            // A backdrop runs on past its ends in a wide view, behind the frame.
+            if widened
+                && shattered.is_none()
+                && let Some((mesh, sides)) =
+                    d.mesh_idx.and_then(|i| store.meshes.get(i)).zip(d.backdrop)
+            {
+                for side in sides {
+                    nclip_marks.push((draws.len(), reflected));
+                    draws.push(SceneDraw {
+                        mesh,
+                        mvp: legaia_engine_render::pin_to_far_bucket_layer(
+                            cam * model * side.turn(),
+                            0,
+                        ),
+                        cue,
+                    });
+                }
+            }
         }
         // The after-images a leap leaves (op `4C 14`,
         // `World::field_clones_drawn`, which the page reads through

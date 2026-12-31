@@ -134,6 +134,7 @@ const MAY_DIFFER: &[(&str, &str)] = &[
     ("walker_pass_sweeps", "rand stream"),
     // Per-pass records the next pass overwrites before anything reads them.
     ("sm_ran_state", "per pass"),
+    ("sm_ran_camera_variant", "per pass"),
     ("sm_ran_frame_height", "per pass"),
     ("sm_ran_actor", "per pass"),
     ("sm_ran_target_clip", "per pass"),
@@ -268,4 +269,22 @@ fn the_field_a_fight_returns_to_reseeds_the_camera_offset() {
         (v - seed).abs() <= 12,
         "the return seats the accumulator at {seed:#x}, not {v}"
     );
+}
+
+/// Nothing between a scene's `4C 4D` and a fight's first `0x51` band stores in
+/// the live audio level, so a fight opens at the level the scene left. Played
+/// on Mednafen from a spar entered at `157` of `215`, the level stays `157`
+/// for the first turn and climbs back in its Done band.
+#[test]
+fn a_fight_opens_at_the_audio_level_the_scene_left() {
+    use legaia_engine_core::world::FieldAudioLevel;
+    let mut w = build_world();
+    let configured = w.live_audio_level();
+    w.store_script_audio_level(0xBB8, 0);
+    let ducked = (0xBB8 * configured) >> 12;
+    enter_battle(&mut w);
+    wait_for_prompt(&mut w);
+    assert_eq!(w.live_audio_level(), ducked);
+    let stores = w.take_field_audio_levels();
+    assert!(!stores.contains(&FieldAudioLevel::Rest), "{stores:?}");
 }

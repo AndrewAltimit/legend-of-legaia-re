@@ -51,31 +51,31 @@
    }
   },
   "bundle": {
-   "gzip_bytes": 8577188,
-   "play_gzip_bytes": 6406236
+   "gzip_bytes": 8625050,
+   "play_gzip_bytes": 6456711
   },
   "native": {
    "battle": {
     "enhanced": {
-     "alloc_kb_per_frame": 462.6,
+     "alloc_kb_per_frame": 451.9,
      "allocs_per_frame": 639.7,
      "draws_per_frame": 44
     },
     "retail": {
-     "alloc_kb_per_frame": 486.9,
-     "allocs_per_frame": 504.2,
+     "alloc_kb_per_frame": 475.6,
+     "allocs_per_frame": 495.9,
      "draws_per_frame": 37
     }
    },
    "summon_cast": {
     "enhanced": {
-     "alloc_kb_per_frame": 487.1,
+     "alloc_kb_per_frame": 476.4,
      "allocs_per_frame": 591.0,
      "draws_per_frame": 44
     },
     "retail": {
-     "alloc_kb_per_frame": 486.9,
-     "allocs_per_frame": 504.2,
+     "alloc_kb_per_frame": 475.5,
+     "allocs_per_frame": 495.9,
      "draws_per_frame": 37
     }
    },
@@ -94,12 +94,12 @@
    "world_map": {
     "enhanced": {
      "alloc_kb_per_frame": 738.8,
-     "allocs_per_frame": 1044.4,
+     "allocs_per_frame": 765.4,
      "draws_per_frame": 151
     },
     "retail": {
      "alloc_kb_per_frame": 684.4,
-     "allocs_per_frame": 941.3,
+     "allocs_per_frame": 683.5,
      "draws_per_frame": 137
     }
    }

@@ -459,6 +459,7 @@ def main() -> int:
     ap.add_argument("--set", type=Path, default=SET, help="film set file (default the committed battle-end set)")
     ap.add_argument("--out", type=Path, help="one directory a film under here")
     ap.add_argument("--jobs", type=int, default=4, help="retail recordings at once")
+    ap.add_argument("--engine-jobs", type=int, default=1, help="engine films at once")
     ap.add_argument("--table-only", action="store_true", help="no recording: the table off the cached reports")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--tsv", type=Path, help="also write the rows as TSV here")
@@ -491,11 +492,11 @@ def main() -> int:
         env = dict(os.environ)
         env.setdefault("XMODIFIERS", "@im=none")
         rc = subprocess.run([sys.executable, str(BATCH), str(gate), "--out", str(a.out), "--jobs", str(a.jobs),
-                             "--no-build"], cwd=REPO, env=env).returncode
+                             "--engine-jobs", str(a.engine_jobs), "--no-build"], cwd=REPO, env=env).returncode
         if rc != 0:
             print(f"  [batch] cast-sequence-batch.py exited {rc}")
     elif not a.table_only and not ratchet:
-        cmd = [sys.executable, str(BATCH), str(a.set), "--out", str(a.out), "--jobs", str(a.jobs)]
+        cmd = [sys.executable, str(BATCH), str(a.set), "--out", str(a.out), "--jobs", str(a.jobs), "--engine-jobs", str(a.engine_jobs)]
         if a.no_build:
             cmd.append("--no-build")
         rc = subprocess.run(cmd, cwd=REPO).returncode

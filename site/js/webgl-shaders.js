@@ -1143,6 +1143,10 @@ centroid out float v_affine_w;
  * like the UV: screen-linear, the fragment's barycentric weights, which keep
  * PSX mode's texel row inside the primitive. */
 centroid out vec4 v_prim_bary_pw;
+/* 1 in a headset: texels and colours follow the surface instead of the
+ * screen (the screen-linear walk slides them as a head moves, and reads past
+ * a primitive's own texels where it passes under the eye). */
+uniform int u_true_texels;
 flat out uvec2 v_cba_tsb;
 out float v_fog_t;     /* distance-haze IR0 / 0x1000 (0..1) */
 out float v_view_z;    /* perspective view depth (clip w) for the depth cue */
@@ -1518,10 +1522,11 @@ void main() {
    * places the corner on the screen. */
   if (u_flip_y != 0) gl_Position.y = -gl_Position.y;
   v_view_z = gl_Position.w;
-  v_affine_w = gl_Position.w;
-  v_uv_pw = vec2(a_uv_cba_tsb.xy) * gl_Position.w;
-  v_prim_bary_pw = primCornerWeight() * gl_Position.w;
-  v_flat_rgba_pw = flat_rgba * gl_Position.w;
+  float affineW = u_true_texels != 0 ? 1.0 : gl_Position.w;
+  v_affine_w = affineW;
+  v_uv_pw = vec2(a_uv_cba_tsb.xy) * affineW;
+  v_prim_bary_pw = primCornerWeight() * affineW;
+  v_flat_rgba_pw = flat_rgba * affineW;
   /* The log-depth write's w (LOG_DEPTH_GLSL): the flat bucket's
    * representative w on a continent cell, the vertex's own clip w elsewhere.
    * Perspective interpolation of w is exact. */

@@ -1465,6 +1465,10 @@ impl World {
     /// `+0x1DD` target whatever the branch above it took.
     pub(in crate::world) fn tick_jette_shatter_hook(&mut self) {
         use legaia_engine_battle_vm::battle_impact_fx as ifx;
+        // The node ticks ahead of this copied every `+0x1BA`.
+        for a in &mut self.actors {
+            a.battle.node_shatter = None;
+        }
         let acting = self.battle_ctx.active_actor as usize;
         let Some(target) = self
             .actors
@@ -1509,11 +1513,13 @@ impl World {
                 );
                 let b = &mut self.actors[target].battle;
                 b.shatter_row = Some(ifx::JETTE_SHATTER_ROW);
+                b.node_shatter = Some(b.shatter);
                 b.shatter = v;
             }
             ifx::JetteShatter::Clear => {
                 let b = &mut self.actors[target].battle;
                 b.shatter_row = Some(0);
+                b.node_shatter = Some(b.shatter);
                 b.shatter = 0;
             }
         }

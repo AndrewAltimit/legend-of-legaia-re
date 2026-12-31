@@ -198,6 +198,47 @@ pub fn install_cycles(stream: &[u8]) -> u32 {
     host.cycles
 }
 
+/// A word of a sound bank's DMA into the SPU, which the game waits out
+/// (`SsVabTransCompleted(1)` spins on the transfer's event, `0x8006BC28`):
+/// Mednafen `1.29.0` holds channel 4 `47` cycles behind each word it moves
+/// (`psx/dma.cpp`, `RunChannelI`), whatever the CPU does meanwhile. Its author
+/// notes the machine's average nearer `69`.
+///
+/// REF: FUN_8006BBC8, FUN_80069B18
+pub const SPU_DMA_WORD_CYCLES: u32 = 48;
+
+/// What Mednafen's sound DMA takes over [`install_cycles`] to move `stream`'s
+/// VAB bodies, which the install spins out (`FUN_80069390(1)`):
+/// [`SPU_DMA_WORD_CYCLES`] a word, where PCSX-Redux's is over in half of one.
+///
+/// Three installs on Mednafen's frame ring read the rate, their copies and
+/// neighbours' work off: a voice bank of `4864` words holds `110` hblanks,
+/// side-band bank `2018`'s `18336` about `410`, track `2052`'s `30032` about
+/// `670` (a frame of `1034` between frames of `290`). No console has been
+/// timed: a field install is charged this on Mednafen's timing alone, while a
+/// battle's end waits its banks out at the same rate on a console's too
+/// (`console_cost::spu_bank_transfer_cycles`).
+///
+/// REF: FUN_8002630C, FUN_80069390
+pub fn mednafen_transfer_cycles(stream: &[u8]) -> u32 {
+    struct Words(u32);
+    impl InstallHost for Words {
+        fn seq_release(&mut self, _id: i8) {}
+        fn raw_copy(&mut self, _dest: CopyDest, _data: &[u8]) {}
+        fn vab_upload(&mut self, _id: i8, data: &[u8], _budget: Option<usize>) {
+            self.0 += data.len() as u32 / 4;
+        }
+        fn seq_install(&mut self, _record: SeqRecord, _id: i8, _data: &[u8]) {}
+        fn set_stream_flag(&mut self) {}
+        fn transfer_mode(&self) -> u32 {
+            2
+        }
+    }
+    let mut host = Words(0);
+    install_chunks(&mut host, &mut SeqSlot::default(), stream, usize::MAX);
+    host.0 * SPU_DMA_WORD_CYCLES
+}
+
 /// Where a global-pool `music_01` entry's own bank and score sit: the byte
 /// offsets of the `pBAV` VAB header part and of the `pQES` score, both as the
 /// installer walk reaches them.
@@ -339,6 +380,17 @@ pub fn install_chunks<H: InstallHost>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mednafen_waits_for_the_body_and_not_for_the_copies() {
+        let mut stream = Vec::new();
+        for (kind, bytes) in [(0u32, 3_104usize), (1, 73_344), (2, 64)] {
+            stream.extend_from_slice(&(kind << 24 | bytes as u32).to_le_bytes());
+            stream.resize(stream.len() + bytes, 0);
+        }
+        stream.extend_from_slice(&[0; 4]);
+        assert_eq!(mednafen_transfer_cycles(&stream), 18_336 * 48);
+    }
 
     /// The install's price is its copies at `14` cycles a byte, the VAB open
     /// and the SEQ open, over the chunks the walk steps.

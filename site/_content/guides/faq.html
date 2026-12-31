@@ -9,7 +9,7 @@
 
   <h3 id="which-disc">What do I need to play?</h3>
   <p>You need a disc image of your own copy of <em>Legend of Legaia</em> for the PlayStation: a raw <code>.bin</code> file with every sector whole (Mode&nbsp;2/2352). The desktop apps also accept the matching <code>.cue</code> sheet; the browser page takes the <code>.bin</code>. The port includes no data, music or program code from the game. It reads your disc image on your own machine and uploads nothing.</p>
-  <p>The port is built and measured against the USA release (<code>SCUS-94254</code>). The French, German, Italian and Spanish discs also play, as an experiment (<a href="#pal-disc">details</a>). The ROM patcher, the randomizer, translations and mods need the USA disc.</p>
+  <p>The port is built and measured against the USA release (<code>SCUS-94254</code>). The French, German, Italian and Spanish discs also play (<a href="#pal-disc">details</a>). The ROM patcher, the randomizer, translations and mods need the USA disc.</p>
 
   <h3 id="get-disc" data-search="where to get the ROM, ISO, is it legal">Can I download the disc image?</h3>
   <p>Not from this project. The game belongs to Sony, so the site and the releases contain none of it, and the project does not say where to find a copy. Use a disc that you own and make the image from it, as below.</p>
@@ -23,7 +23,7 @@
     <tbody>
       <tr><td>A 2048-byte <code>.iso</code></td><td>Make the image again as a raw <code>.bin</code>. An <code>.iso</code> leaves out the movies and voices.</td></tr>
       <tr><td><code>.chd</code>, <code>.pbp</code>, ECM or a zip, 7z or rar</td><td>Unpack it to a <code>.bin</code> first (<code>chdman extractcd</code> for <code>.chd</code>).</td></tr>
-      <tr><td>A French, German, Italian or Spanish disc</td><td>Accepted, as an <a href="#pal-disc">experiment</a>. See <a href="../reference/pal-builds.html">PAL builds</a> for what has been checked.</td></tr>
+      <tr><td>A French, German, Italian or Spanish disc</td><td>Accepted (<a href="#pal-disc">details</a>). See <a href="../reference/pal-builds.html">PAL builds</a> for what has been checked.</td></tr>
       <tr><td>The English European disc, or a Japanese one</td><td>These do not play. Legaia Explorer can still open other releases for browsing.</td></tr>
       <tr><td>A randomized or translated copy of the USA disc</td><td>Accepted. Choose its <code>.bin</code> or <code>.cue</code> with <em>Choose disc</em>, as you would the original; it does not go on the <em>Mods</em> page. The launcher then names the language or says <em>patched</em>.</td></tr>
       <tr><td>A translated copy of the French, German, Italian or Spanish disc</td><td>Accepted when the patch keeps the size of the game program, as the Brazilian Portuguese translation of the Spanish disc does. Otherwise the launcher says that the patch changed it.</td></tr>
@@ -219,8 +219,8 @@
   <p>While a pack is on, press Select in the pause menu to open its Journal. See <a href="playing-expansion-packs.html">Playing an expansion pack</a> and <a href="making-expansion-packs.html">Making expansion packs</a>.</p>
 
   <h3 id="pal-disc">Can I play with a European (PAL) disc, in French, German, Italian or Spanish?</h3>
-  <p>The French, German, Italian and Spanish discs play as an experiment in the desktop game, Legaia Explorer and the browser. All the text, the name-entry letters and the battle commands are in the disc's language, and battles give the PAL game's rewards against its unboosted enemies.</p>
-  <p>The opening, the first town, its pause menu and a battle have been checked on all four discs, and so have the shops, the inn and the five minigames. The story has not been played from end to end on any of them, and chests are not checked. <a href="../reference/pal-builds.html#what-works">PAL builds</a> lists what has been checked.</p>
+  <p>The French, German, Italian and Spanish discs play in the desktop game, Legaia Explorer and the browser. All the text, the name-entry letters and the battle commands are in the disc's language, and battles give the PAL game's rewards against its unboosted enemies.</p>
+  <p>An automated player has finished the story on each of the four discs, from New Game to the credits, and every chest, shop and inn gives and charges what it does on the USA disc. The port's own menus, such as the launcher and the <code>F12</code> settings, are in English. <a href="../reference/pal-builds.html#what-works">PAL builds</a> lists what has been checked.</p>
   <p>The game runs at the USA disc's speed by default. The <em>PAL speed (50 Hz)</em> setting, shown while a PAL disc is in use, plays at the PAL game's slower 50&nbsp;Hz pace.</p>
   <p>The English European and Japanese discs do not play. The randomizer, the ROM patcher, translations and mods need the USA disc, so to combine one of those languages with them, use a USA disc and a translation.</p>
 

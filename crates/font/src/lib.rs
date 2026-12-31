@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 
 pub mod accent_font;
 pub mod builtin;
+pub mod button_pictures;
 pub mod cell_text;
 mod disc_source;
 pub mod escape_icons;
@@ -136,6 +137,9 @@ pub struct Font {
     /// ([`Font::with_escape_icons`]), indexed by escape operand. Empty until
     /// attached, in which case an escape lays out as nothing.
     escapes: Vec<Option<EscapeCell>>,
+    /// How many of [`Self::escapes`] are the disc's; the rest are the drawn
+    /// buttons of [`button_pictures`].
+    disc_escapes: usize,
     /// Menu sprite cells appended below the glyphs
     /// ([`Font::with_sprite_cells`]) - the fixed-width numerals and the list
     /// pager pieces retail draws as sprites rather than as font glyphs - by
@@ -415,6 +419,7 @@ impl Font {
             atlas_w,
             atlas_h,
             escapes: Vec::new(),
+            disc_escapes: 0,
             sprite_cells: Default::default(),
             dialog_face: None,
         })
@@ -462,6 +467,7 @@ impl Font {
             atlas_w,
             atlas_h,
             escapes: Vec::new(),
+            disc_escapes: 0,
             sprite_cells: Default::default(),
             dialog_face: None,
         }
@@ -490,6 +496,7 @@ impl Font {
             atlas_w: COLS * GLYPH_W,
             atlas_h: ROWS * GLYPH_H,
             escapes: Vec::new(),
+            disc_escapes: 0,
             sprite_cells: Default::default(),
             dialog_face: None,
         })
@@ -517,8 +524,12 @@ impl Font {
     pub fn with_escape_icons(mut self, icons: &escape_icons::EscapeIcons) -> Self {
         let (aw, base_h) = (self.atlas_w, self.atlas_h);
         let (mut x, mut y, mut row_h) = (0u32, base_h, 0u32);
-        let mut cells = Vec::with_capacity(icons.icons.len());
-        for icon in &icons.icons {
+        // The other makers' buttons go after the disc's own cells.
+        let drawn = icons.get(0).map(button_pictures::drawn_icons);
+        let drawn: Vec<_> = drawn.into_iter().flatten().map(Some).collect();
+        self.disc_escapes = icons.icons.len();
+        let mut cells = Vec::with_capacity(icons.icons.len() + drawn.len());
+        for icon in icons.icons.iter().chain(&drawn) {
             let Some(icon) = icon.as_ref().filter(|i| i.w > 0 && i.w <= aw) else {
                 cells.push(None);
                 continue;
@@ -629,9 +640,16 @@ impl Font {
     }
 
     /// The atlas cell of escape operand `index`, when the sprites are
-    /// attached ([`Font::with_escape_icons`]).
+    /// attached ([`Font::with_escape_icons`]): the disc's sprite, or for a pad
+    /// button the picture [`button_pictures::set_button_pictures`] names.
     pub fn escape_cell(&self, index: u8) -> Option<EscapeCell> {
-        self.escapes.get(index as usize).copied().flatten()
+        let own = (usize::from(index) < self.disc_escapes).then_some(usize::from(index))?;
+        let at = button_pictures::cell_index(index, self.disc_escapes);
+        self.escapes
+            .get(at)
+            .copied()
+            .flatten()
+            .or_else(|| self.escapes.get(own).copied().flatten())
     }
 
     /// Try to load from `extracted/`, falling back to a placeholder font
@@ -843,6 +861,7 @@ pub fn synthetic_for_tests() -> Font {
         atlas_w,
         atlas_h,
         escapes: Vec::new(),
+        disc_escapes: 0,
         sprite_cells: Default::default(),
         dialog_face: None,
     }

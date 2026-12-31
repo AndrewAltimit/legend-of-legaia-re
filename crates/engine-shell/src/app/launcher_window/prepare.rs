@@ -146,14 +146,21 @@ fn parse_progress(line: &str) -> Option<u8> {
 }
 
 /// The preparing process: `legaia-engine prepare-graphics`.
-pub(crate) fn run(needs: &str) -> Result<()> {
-    std::thread::spawn(|| {
-        // Nothing is ever written to it: this returns when the launcher
-        // stops the preparation, or has gone.
-        let _ = std::io::stdin().read(&mut [0u8; 1]);
-        // Leaves the driver before the process ends, and keeps the cache.
+pub(crate) fn run(needs: Option<&str>) -> Result<()> {
+    if needs.is_some() {
+        std::thread::spawn(|| {
+            // Nothing is ever written to it: this returns when the launcher
+            // stops the preparation, or has gone.
+            let _ = std::io::stdin().read(&mut [0u8; 1]);
+            // Leaves the driver before the process ends, and keeps the cache.
+            crate::window::exit_process(0);
+        });
+    }
+    let Some(needs) = needs else {
+        let n = legaia_engine_render::Renderer::prepare_every_pipeline()?;
+        println!("prepared {n} pipelines");
         crate::window::exit_process(0);
-    });
+    };
     let mut shown = None;
     legaia_engine_render::Renderer::prepare_pipelines(needs, |built, total| {
         let percent = built * 100 / total.max(1);

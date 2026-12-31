@@ -22,6 +22,7 @@ See docs/tooling/walk-film.md, "Picture films".
 """
 
 import argparse
+import concurrent.futures
 import csv
 import gzip
 import hashlib
@@ -464,6 +465,7 @@ def main():
     ap.add_argument("--keep", action="store_true", help="keep the engine's frames")
     ap.add_argument("--worst", type=int, default=0, help="write the N worst passes as retail | engine | difference")
     ap.add_argument("--env", action="append", default=[], help="K=V for the engine child")
+    ap.add_argument("--jobs", type=int, default=1, help="engine films at once")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--cues", action="store_true", help="compare the sound cues of --audio recordings, no pictures")
     ap.add_argument("--propose", type=Path, help="write the scores as a baseline here")
@@ -490,8 +492,8 @@ def main():
     if a.check and not (a.baseline.exists() and a.retail.exists()):
         print("[skip] motion-films: no committed baseline or no recording on this machine")
         return 0
-    scores = {}
-    for f in films:
+    def one(f):
+        """Film `f` and read it: its score, or `None` on `--cues`, and what to print."""
         out = (a.out / f["name"]).resolve()
         if not a.no_engine:
             run_engine(f, a.retail / f["name"], out, dict(e.split("=", 1) for e in a.env))
@@ -500,15 +502,21 @@ def main():
             show = lambda side: " ".join(f"{v}:{cue:#x}" for v, cue in c[side])
             verdict = f"the same {len(c['retail'])}, engine {min(c['apart'], default=0)}.." \
                       f"{max(c['apart'], default=0)} vsyncs on" if c["same"] else "DIFFER"
-            print(f"{f['name']:<24} {verdict}\n  retail {show('retail')}\n  engine {show('engine')}", flush=True)
             (out / "frames.raw").unlink()
-            continue
-        s = scores[f["name"]] = measure(f, a.retail / f["name"], out, a.worst)
-        print(f"{f['name']:<24} {s['passes']:>4} passes  exact {s['exact']:.4f}  step {s['step']:.4f}  "
-              f"worst {s['worst']:.4f} (vsync {s['worst_vsync']})  identical {s['identical']}  "
-              f"alone R{s['retail_alone']} E{s['engine_alone']}  words off {s['words_off']}", flush=True)
+            return None, f"{f['name']:<24} {verdict}\n  retail {show('retail')}\n  engine {show('engine')}"
+        s = measure(f, a.retail / f["name"], out, a.worst)
         if not a.keep:
             (out / "frames.raw").unlink()
+        return s, (f"{f['name']:<24} {s['passes']:>4} passes  exact {s['exact']:.4f}  step {s['step']:.4f}  "
+                   f"worst {s['worst']:.4f} (vsync {s['worst_vsync']})  identical {s['identical']}  "
+                   f"alone R{s['retail_alone']} E{s['engine_alone']}  words off {s['words_off']}")
+
+    scores = {}
+    with concurrent.futures.ThreadPoolExecutor(max(1, a.jobs)) as pool:
+        for f, (s, line) in zip(films, pool.map(one, films)):
+            print(line, flush=True)
+            if s is not None:
+                scores[f["name"]] = s
     if a.propose:
         a.propose.write_text(json.dumps({"films": scores}, indent=1, sort_keys=True) + "\n")
     if a.check:

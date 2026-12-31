@@ -283,6 +283,9 @@ pub struct DoorFieldInit {
     pub overlay_swap: bool,
     /// The player pack is not resident ([`DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS`]).
     pub player_pack_read: bool,
+    /// The pack's read on a drive that takes time to seek, in thousandths of a
+    /// vsync ([`door_player_pack_vsyncs`]); `None` on PCSX-Redux's.
+    pub player_pack_seek: Option<u32>,
     /// The scene change comes out of a movie, whose overlay stands where the
     /// field's does ([`DOOR_FIELD_INIT_ZERO_PAST_MOVIE_VSYNCS`]).
     pub field_overlay_read: bool,
@@ -632,12 +635,30 @@ pub fn door_field_init_mode2_vsyncs(door: DoorFieldInit) -> u16 {
     } else {
         0
     };
-    let player_pack = if door.player_pack_read {
-        DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS
-    } else {
-        0
+    door_player_pack_vsyncs(door) + floor_end + close + poll
+}
+
+/// Vsyncs a door's field init spends on the player pack ahead of its counter
+/// zero: `0` where the pack is resident, [`DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS`]
+/// on PCSX-Redux, and on a drive that seeks the read
+/// ([`DoorFieldInit::player_pack_seek`]) and the unpacking behind it, which
+/// runs in the share of PCSX-Redux's time that the battle return's decode does.
+///
+/// Frame-stepped on Mednafen through the opening, `opurud` -> `map01` issues the
+/// read `3` vsyncs into mode `2`, has the pack resident (`0x8007B9C4`) at `60`
+/// and holds the mode for `254`: `12` past the `45` that PCSX-Redux takes,
+/// where the head comes back from the scene's own block, `33 600` sectors away.
+///
+/// REF: FUN_801D6704, FUN_8001E890 (0x8001E900..0x8001E944)
+pub fn door_player_pack_vsyncs(door: DoorFieldInit) -> u16 {
+    if !door.player_pack_read {
+        return 0;
+    }
+    let Some(read) = door.player_pack_seek else {
+        return DOOR_FIELD_INIT_PLAYER_PACK_VSYNCS;
     };
-    player_pack + floor_end + close + poll
+    let unpack = u64::from(movie_door_gap::PLAYER_PACK_TAIL) * seeking_gap::DECODE_PER_MILLE / 1000;
+    whole_vsyncs(read + unpack as u32)
 }
 
 /// The gaps between the reads of a field init behind a movie on PCSX-Redux,
@@ -1123,8 +1144,11 @@ pub const BATTLE_RETURN_TRACK_READ_VSYNCS: u16 = 55;
 /// REF: FUN_801D6704 (the return arm), FUN_800243F0 (`0x80024518..0x80024590`, the track latch)
 pub fn battle_return_mode2_vsyncs(reads: BattleReturnReads) -> u16 {
     if let Some(drive) = reads.seeking {
-        let milli = drive.to_ramp(reads.decode_steps) + drive.past_ramp(reads.pack_walk_cycles);
-        return u16::try_from((milli + 500) / 1000).unwrap_or(u16::MAX);
+        return whole_vsyncs(
+            drive.to_ramp(reads.decode_steps)
+                + battle_return_lead_past_vsyncs(reads.departing_step) * 1000
+                + drive.past_ramp(reads.pack_walk_cycles),
+        );
     }
     if let Some(drive) = reads.pcsx.filter(|_| !reads.player_pack_read) {
         return whole_vsyncs(
@@ -1922,6 +1946,7 @@ mod tests {
                 decode_steps: 0,
                 overlay_swap: false,
                 player_pack_read: false,
+                player_pack_seek: None,
                 field_overlay_read: false,
                 block_read_vsyncs: 0,
                 seeking: false,
@@ -1949,6 +1974,7 @@ mod tests {
             decode_steps: 0,
             overlay_swap: false,
             player_pack_read: false,
+            player_pack_seek: None,
             field_overlay_read: false,
             block_read_vsyncs: 0,
             seeking: false,
@@ -2017,6 +2043,16 @@ mod tests {
             };
             assert!(door_field_init_mode2_vsyncs(d).abs_diff(measured) <= 1);
         }
+        // `opurud` -> `map01` on Mednafen, the pack `33 600` sectors away:
+        // `60` vsyncs to the counter zero where a door without it takes `3`.
+        let pack = DoorFieldInit {
+            seeking: true,
+            player_pack_read: true,
+            player_pack_seek: Some(48_100),
+            ..door(false, true, 2, 0)
+        };
+        assert_eq!(door_player_pack_vsyncs(pack), 57);
+        assert_eq!(door_player_pack_vsyncs(door(false, true, 2, 0)), 0);
         // The measured doors' mode-2 vsyncs (PCSX-Redux, per vsync).
         for (d, measured) in [
             (door(false, false, 3, 0), 240), // juui1 -> rugi

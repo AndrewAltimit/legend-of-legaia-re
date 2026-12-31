@@ -328,6 +328,11 @@ pub struct SceneTransitionHold {
     /// retail's load timing sets it from the chunk's size
     /// ([`chunk_stream_vsyncs`]).
     pub stream_vsyncs: u32,
+    /// The sectors of that chunk, whose interrupts the frames under the read
+    /// take ([`Self::chunk_read`]).
+    pub stream_sectors: u16,
+    /// Vsyncs since state 2 issued the read, `None` ahead of it.
+    read_age: Option<i32>,
     /// Vsyncs of the issued chunk read still to run.
     stream_left: u32,
     /// The CD-XA drive word `_DAT_8007BC20` reads non-zero
@@ -420,6 +425,8 @@ impl SceneTransitionHold {
             request,
             ticks: 0,
             stream_vsyncs: 0,
+            stream_sectors: 0,
+            read_age: None,
             stream_left: 0,
             start_gate: false,
             waits_next_walk: false,
@@ -457,6 +464,28 @@ impl SceneTransitionHold {
         self.stream_left = self.stream_left.max(vsyncs + 1);
     }
 
+    /// The chunk read as the game frame opening on this vsync meets it, ahead
+    /// of the actor's tick: its sectors and the vsyncs since the frame that
+    /// issued it, `0` on that frame. The driver counts the sectors in from
+    /// the CD interrupt (`FUN_8005DAB0` into `FUN_8003EF14`) while the
+    /// departing scene runs on.
+    ///
+    /// REF: FUN_80021934, FUN_8005DAB0, FUN_8003EF14
+    pub fn chunk_read(&self) -> Option<(u16, i32)> {
+        if self.stream_sectors == 0 {
+            return None;
+        }
+        match self.read_age {
+            Some(age) => (self.stream_left > 0).then_some((self.stream_sectors, age + 1)),
+            None => (self.actor.state == 2).then_some((self.stream_sectors, 0)),
+        }
+    }
+
+    /// Vsyncs the drive still has to run.
+    pub fn stream_left(&self) -> u32 {
+        self.stream_left
+    }
+
     /// Seat the chunk read as still running for `vsyncs` (a harness standing
     /// the hold on a state saved while the actor waits on the CD queue).
     pub fn seat_stream_left(&mut self, vsyncs: u32) {
@@ -472,6 +501,7 @@ impl SceneTransitionHold {
     pub fn tick(&mut self, dt: u8) -> bool {
         self.ticks += 1;
         self.stream_left = self.stream_left.saturating_sub(u32::from(dt));
+        self.read_age = self.read_age.map(|a| a + i32::from(dt));
         self.step_actor(dt)
     }
 
@@ -486,6 +516,7 @@ impl SceneTransitionHold {
     pub fn tick_vsync(&mut self, frame_step: Option<u8>) -> bool {
         self.ticks += 1;
         self.stream_left = self.stream_left.saturating_sub(1);
+        self.read_age = self.read_age.map(|a| a + 1);
         match frame_step {
             Some(_) if self.waits_next_walk => {
                 self.waits_next_walk = false;
@@ -511,6 +542,7 @@ impl SceneTransitionHold {
             .any(|e| matches!(e, SceneTransitionEffect::StreamChunkByIndex { .. }))
         {
             self.stream_left = self.stream_vsyncs;
+            self.read_age = Some(0);
         }
         out.iter()
             .any(|e| matches!(e, SceneTransitionEffect::EnterGameMode(_)))
@@ -779,6 +811,26 @@ mod tests {
         assert_eq!(run(chunk_stream_vsyncs(163)), Some(84));
         assert_eq!(run(chunk_stream_vsyncs(143)), Some(76));
         assert_eq!(run(chunk_stream_vsyncs(97)), Some(72));
+    }
+
+    /// The chunk read runs from the frame that issues it to its last sector,
+    /// a vsync older each tick.
+    #[test]
+    fn a_departures_chunk_read_ages_until_it_lands() {
+        let mut h = SceneTransitionHold::new(HeldTransition::Portal(0, 0));
+        h.stream_vsyncs = 10;
+        assert_eq!(h.chunk_read(), None, "no sectors, no read");
+        h.stream_sectors = 97;
+        let mut ages = Vec::new();
+        for _ in 0..40 {
+            ages.extend(h.chunk_read().map(|(n, age)| {
+                assert_eq!(n, 97);
+                age
+            }));
+            h.tick(1);
+        }
+        assert_eq!(ages, (0..=10).collect::<Vec<_>>());
+        assert_eq!(h.stream_left(), 0);
     }
 
     /// Ticked a vsync at a time, the actor steps only on the vsyncs that open

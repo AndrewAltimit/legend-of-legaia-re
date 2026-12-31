@@ -193,7 +193,7 @@
     /* Load `ids` (in the player's order) as the set that is on: one pack as
      * it is, several composed into one. Refused, the running set stays and
      * the status line names each clash. Returns whether it loaded. */
-    async function loadSet(ids, from) {
+    async function loadSet(ids, from, had) {
       const rt = api.runtime();
       const Ctor = rt && rt.constructor;
       if (!ids.length) return false;
@@ -202,7 +202,7 @@
       const labels = [];
       for (const id of ids) {
         let b = null;
-        try { b = await bytesOf(id); } catch (e) { b = null; }
+        try { b = (had && had[id]) || await bytesOf(id); } catch (e) { b = null; }
         if (!b) { api.status(`${id} is no longer stored in this browser.`, true); return false; }
         parts.push(b);
         const rec = (await get(id)) || builtin(id);
@@ -239,6 +239,7 @@
       let party = null;
       for (const id of order) {
         const i = ids.indexOf(id);
+        if (i >= 0 && !(await read(parts[i]))) return false;
         const sum = i >= 0 ? inspect(parts[i]) : null;
         if (sum && sum.ok && sum.summary.party) party = sum.summary.party;
       }
@@ -269,6 +270,16 @@
       }
       return ok;
     }
+
+    /* Have the engine read `bytes` in slices, so that what asks for them next
+     * finds them read. False when another pack, or none, was asked for
+     * meanwhile. */
+    const read = async (bytes) => !api.read || api.read(bytes);
+
+    /* One after another: a button pressed while a pack is still loading works
+     * on the set that load leaves. */
+    let last = Promise.resolve();
+    const inTurn = (f) => (...a) => { last = last.then(() => f(...a), () => f(...a)); return last; };
 
     /* Read `bytes` through the engine's import gates: the summary, or the
      * refusal worded for the player. */
@@ -405,12 +416,13 @@
       const b = builtin(id);
       if (!b) return false;
       api.status(`Opening ${b.name} ...`);
-      try { await builtinBytes(b); } catch (e) {
+      let bytes = null;
+      try { bytes = await builtinBytes(b); } catch (e) {
         api.status(`${b.name} could not be opened: ${e && e.message ? e.message : e}`, true);
         return false;
       }
       const ids = enabled.includes(id) ? enabled.slice() : enabled.concat([id]);
-      const ok = await loadSet(ids, ids.length > 1 ? null : b.name);
+      const ok = await loadSet(ids, ids.length > 1 ? null : b.name, memBytes[id] || await get(id) ? null : { [id]: bytes });
       await render();
       return ok;
     }
@@ -460,10 +472,10 @@
       if (n < 0) return [];
       const out = [];
       if (enabled.length > 1) {
-        out.push(el('button', { type: 'button', title: `Load ${name} earlier (a pack another one requires always loads first)`, onclick: () => move(id, -1) }, 'Up'));
-        out.push(el('button', { type: 'button', title: `Load ${name} later`, onclick: () => move(id, 1) }, 'Down'));
+        out.push(el('button', { type: 'button', title: `Load ${name} earlier (a pack another one requires always loads first)`, onclick: () => inTurn(move)(id, -1) }, 'Up'));
+        out.push(el('button', { type: 'button', title: `Load ${name} later`, onclick: () => inTurn(move)(id, 1) }, 'Down'));
       }
-      out.push(el('button', { type: 'button', title: `Turn ${name} off; the other packs stay on`, onclick: () => disable(id) }, 'Disable'));
+      out.push(el('button', { type: 'button', title: `Turn ${name} off; the other packs stay on`, onclick: () => inTurn(disable)(id) }, 'Disable'));
       return out;
     }
 
@@ -507,7 +519,7 @@
             el('div', { class: 'play-lib-name' }, b.name),
             el('div', { class: 'play-lib-by' }, b.by + onLabel(b.id))),
           el('div', { class: 'play-lib-actions' },
-            ...(isOn ? onButtons(b.id, b.name) : [el('button', { type: 'button', title: `Turn on ${b.name} (experimental, incomplete), from this site, together with any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => playBuiltin(b.id) }, 'Enable')]))));
+            ...(isOn ? onButtons(b.id, b.name) : [el('button', { type: 'button', title: `Turn on ${b.name} (experimental, incomplete), from this site, together with any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => inTurn(playBuiltin)(b.id) }, 'Enable')]))));
       }
       if (!packs.length) {
         mount.append(el('div', { class: 'play-lib-empty' }, 'No packs installed in this browser yet.'));
@@ -530,8 +542,8 @@
             el('div', { class: 'play-lib-name' }, p.name, ' ', el('span', { class: 'play-lib-ver' }, p.version)),
             el('div', { class: 'play-lib-by' }, (by ? by.slice(4) : p.id) + onLabel(p.id))),
           el('div', { class: 'play-lib-actions' },
-            ...(isOn ? onButtons(p.id, p.name) : [el('button', { type: 'button', title: `Turn on ${p.name} together with any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => play(p.id) }, 'Enable')]),
-            el('button', { type: 'button', title: `Remove ${p.name} from this browser (your saves keep its progress)`, onclick: () => drop(p.id, p.name) }, 'Remove')));
+            ...(isOn ? onButtons(p.id, p.name) : [el('button', { type: 'button', title: `Turn on ${p.name} together with any packs already on: its maps and custom game modes join the Scenes list and New Game plays with it`, onclick: () => inTurn(play)(p.id) }, 'Enable')]),
+            el('button', { type: 'button', title: `Remove ${p.name} from this browser (your saves keep its progress)`, onclick: () => inTurn(drop)(p.id, p.name) }, 'Remove')));
         const lines = depLines(lastReport[p.id], byId, p.id);
         if (p.party && p.party.line) {
           const dropped = isOn && setReport && (setReport.warnings || []).some((w) => w.startsWith('only one party applies') && w.endsWith(`replaces ${p.id}'s`));
@@ -607,7 +619,7 @@
       }
       if (!rec || !rec.bytes || !live) { notice('Reload pack: no expansion pack is loaded'); return false; }
       const bytes = rec.bytes instanceof Uint8Array ? rec.bytes : new Uint8Array(rec.bytes);
-      const r = live.reload(bytes, `${rec.name} ${rec.version}`);
+      const r = await live.reload(bytes, `${rec.name} ${rec.version}`);
       if (r && r.ok) {
         notice(`Reload pack: ${rec.id} ${rec.version} (${r.totalMs} ms)`);
       } else if (r && r.busy) {
@@ -632,6 +644,7 @@
      * pack already installed under the same id is replaced: the library
      * holds one version of each pack. */
     async function install(bytes, from) {
+      if (!(await read(bytes))) return false;
       const info = inspect(bytes);
       if (!info.ok) {
         api.status(`${from} was not installed: ${info.error.message}`, true);
@@ -674,7 +687,7 @@
     }
 
     render();
-    return { install, loadId, playBuiltin, reloadActive, deactivate, render };
+    return { install: inTurn(install), loadId: inTurn(loadId), playBuiltin: inTurn(playBuiltin), reloadActive, deactivate, render };
   }
 
   window.LegaiaPackLibrary = { list, get, put, remove, active, setActive, recordFor, attach, BUILTIN };

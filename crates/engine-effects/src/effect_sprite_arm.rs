@@ -262,6 +262,51 @@ pub fn sprite_arm_vram_mesh(s: &ActorState) -> Option<legaia_tmd::mesh::VramMesh
     Some(mesh)
 }
 
+thread_local! {
+    /// Sheets the frame before is through with ([`reuse_sheet`]).
+    static SHEETS: std::cell::RefCell<Vec<legaia_tmd::mesh::VramMesh>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Sheets kept for the next frame at most, and the corners of the largest
+/// kept: a quad split into sixteen triangles.
+const SHEETS_KEPT: usize = 256;
+const SHEET_CORNERS: usize = 48;
+
+/// Give back the mesh of a [`sprite_arm_draws`] draw a host has uploaded: a
+/// keyframe-mesh node's sheets are copied into these from then on. The mist
+/// on the overworld is some forty sheets, rebuilt every frame.
+pub fn reuse_sheet(mesh: legaia_tmd::mesh::VramMesh) {
+    if (1..=SHEET_CORNERS).contains(&mesh.positions.capacity()) {
+        SHEETS.with_borrow_mut(|kept| {
+            if kept.len() < SHEETS_KEPT {
+                kept.push(mesh);
+            }
+        });
+    }
+}
+
+/// A copy of `sheet`, in the storage of one given back if there is one.
+fn sheet_like(sheet: &legaia_tmd::mesh::VramMesh) -> legaia_tmd::mesh::VramMesh {
+    let mut m = SHEETS.with_borrow_mut(Vec::pop).unwrap_or_default();
+    // Every field named, so that a new one is not left as the last user had it.
+    let legaia_tmd::mesh::VramMesh {
+        positions,
+        uvs,
+        cba_tsb,
+        indices,
+        normals,
+        colors,
+    } = &mut m;
+    positions.clone_from(&sheet.positions);
+    uvs.clone_from(&sheet.uvs);
+    cba_tsb.clone_from(&sheet.cba_tsb);
+    indices.clone_from(&sheet.indices);
+    normals.clone_from(&sheet.normals);
+    colors.clone_from(&sheet.colors);
+    m
+}
+
 /// The sprite-arm draw of a part, in the same `(world_pos, rot)` form a
 /// ribbon or a mesh part takes ([`crate::effect_ribbon::RibbonDraw`]).
 ///
@@ -353,7 +398,7 @@ pub fn sprite_arm_draws_row(
     s: &ActorState,
     row: legaia_render_kernels::shatter::ShatterRow,
 ) -> Vec<crate::effect_ribbon::RibbonDraw> {
-    let Some(base) = sprite_arm_draw_row(s, row) else {
+    let Some(mut base) = sprite_arm_draw_row(s, row) else {
         return Vec::new();
     };
     if s.move_submode != 6 {
@@ -368,7 +413,8 @@ pub fn sprite_arm_draws_row(
     let k = f32::from(s.field_72) / 4096.0;
     // One copy of the rest corners, shared by every posed object.
     let rest: std::sync::Arc<[[f32; 3]]> = base.mesh.positions.as_slice().into();
-    legaia_engine_vm::move_vm::keyframe_pose_entries(s)
+    let sheet = std::mem::take(&mut base.mesh);
+    let draws = legaia_engine_vm::move_vm::keyframe_pose_entries(s)
         .iter()
         .map(|entry| {
             let t = legaia_actor_formats::player_anm::BoneTransform::decode(entry);
@@ -376,6 +422,7 @@ pub fn sprite_arm_draws_row(
             let (sy, cy) = ((t.r_y as f32) * A).sin_cos();
             let (sz, cz) = ((t.r_z as f32) * A).sin_cos();
             let mut d = base.clone();
+            d.mesh = sheet_like(&sheet);
             d.pose = Some(crate::effect_ribbon::ObjectPose {
                 entry: (
                     [t.t_x as i16, t.t_y as i16, t.t_z as i16],
@@ -397,7 +444,9 @@ pub fn sprite_arm_draws_row(
             }
             d
         })
-        .collect()
+        .collect();
+    reuse_sheet(sheet);
+    draws
 }
 
 #[cfg(test)]

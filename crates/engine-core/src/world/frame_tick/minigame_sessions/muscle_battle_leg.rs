@@ -55,18 +55,67 @@ impl World {
         }
     }
 
+    /// [`Self::choose_muscle_course`] ahead of a host's own launch
+    /// ([`Self::request_host_minigame_warp`]), which gives the flags back.
+    pub fn choose_host_muscle_course(&mut self, course: usize) {
+        self.hold_minigame_story_flags();
+        self.choose_muscle_course(course);
+    }
+
     /// A host's own launch of a minigame (the native window's minigame
     /// keys, the browser play page's picker): the mode-24 warp the door
     /// requests, preceded for the arena by the course pick the `koin1`
     /// course menu would have made - Beginner, unless a pick already
     /// stands ([`Self::choose_muscle_course`]).
+    ///
+    /// Coins, points, records and the arena's prize are kept, as from a door.
+    /// The story flags are not ([`Self::hold_minigame_story_flags`]).
     pub fn request_host_minigame_warp(&mut self, sub_id: u8) {
+        self.hold_minigame_story_flags();
         if sub_id == legaia_engine_mode::minigame_entry::MinigameSubId::MuscleDome.sub_id()
             && self.chosen_muscle_course().is_none()
         {
             self.choose_muscle_course(0);
         }
         self.request_minigame_warp(sub_id);
+    }
+
+    /// Why a host may not start a minigame, a game mode or the card screen
+    /// now, as a sentence for the player; `None` when it may. Retail starts
+    /// each of them from the field, by a door whose script has nothing else
+    /// open. A launch over an open box left the box on top of the minigame,
+    /// with the pad; one from a slot machine lost what the machine held; one
+    /// from a fight ended the fight; and one over a scripted scene could not
+    /// be left, because the script holds the pad.
+    pub fn host_launch_refusal(&self) -> Option<&'static str> {
+        self.door_launch_refusal().or_else(|| {
+            (!self.host_save_allowed() || self.host_save_mid_script())
+                .then_some("Wait for the scene to finish first.")
+        })
+    }
+
+    /// [`Self::host_launch_refusal`] but for a scene script that holds the
+    /// player. A capture's `--key-script` stands in for retail's door, whose
+    /// warp is the last op of just such a script.
+    pub fn door_launch_refusal(&self) -> Option<&'static str> {
+        match self.mode {
+            SceneMode::Battle => return Some("Finish the fight first."),
+            SceneMode::Menu => return Some("Close the menu first."),
+            SceneMode::Dance
+            | SceneMode::Fishing
+            | SceneMode::SlotMachine
+            | SceneMode::BakaFighter
+            | SceneMode::MuscleDome
+            | SceneMode::Expansion => return Some("Leave this game first."),
+            _ => {}
+        }
+        if self.dialogue_owns_input() {
+            Some("Finish the conversation first.")
+        } else if self.shops.shop_open || self.shops.prize_exchange_open {
+            Some("Leave the shop first.")
+        } else {
+            None
+        }
     }
 
     /// The course the menu last picked: the one course flag set, or `None`

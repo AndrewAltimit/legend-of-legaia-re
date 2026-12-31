@@ -160,7 +160,7 @@ impl Renderer {
         crate::profile::background_thread();
         let (format, adapter) = pipes::split_needs(needs).context("unknown screen format")?;
         let parts = pollster::block_on(surface::open_offscreen(format))?;
-        if parts.adapter_line != adapter {
+        if !adapter.is_empty() && parts.adapter_line != adapter {
             log::info!("pipelines: {} is not {adapter}", parts.adapter_line);
             return Ok(false);
         }
@@ -176,6 +176,17 @@ impl Renderer {
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
+    }
+
+    /// [`Self::prepare_pipelines`] on this machine's own card at the usual
+    /// screen format, and the pipelines no player's start builds ahead too
+    /// (an instrument's picture mode, the viewers). A run of many windowed
+    /// processes starts with it: each would compile what the cache lacks.
+    /// Returns how many there are.
+    pub fn prepare_every_pipeline() -> Result<usize> {
+        let format = wgpu::TextureFormat::Bgra8Unorm;
+        let parts = pollster::block_on(surface::open_offscreen(format))?;
+        Ok(Self::from_parts(parts, false).pipe_keeper.build_all())
     }
 
     /// The renderer on an opened device; `warm_pipelines` as in

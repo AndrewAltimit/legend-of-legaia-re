@@ -364,7 +364,10 @@ On a drive whose head takes time to travel (a console's or Mednafen's timing, lo
 `3` holds for the way from the head's place to the clip's file, and the drive word is held through the
 line's seek, its read and the `Pause` behind it (`World::field_xa_seeking_span`). Frame-stepped on
 Mednafen from `garmel_zeto_threshold`, Zeto's `534`-vsync line starts `22` vsyncs after its seek goes out
-from the music block, and the drive word clears `542` vsyncs after the op.
+from the music block, and the drive word clears `542` vsyncs after the op. The parked head's own seek is
+part of that: it waits `618 976` cycles for the drive to start again from its pause (half of
+`READ_RESTART_CYCLES`, the drive being at single speed there). The script's `36 FF FF` reads the word once
+a frame, so one vsync more or less can move the page of text behind it by a whole frame.
 
 Measured on PCSX-Redux (`autorun_seek_ahead_hold.lua` from
 `chapter2_garmel_pre_zeto`), `garmel` `P2[12]`'s seek at `+0x3EE` waits five passes at frame step `2`: the four passes of the stages and one more in which stage 3's wait returned `1`. The engine holds four, so the beat's voice line

@@ -216,6 +216,16 @@ pub(crate) fn encode_dir_frame(
     frame[0x7F] = frame[..0x7F].iter().fold(0u8, |acc, &b| acc ^ b);
 }
 
+/// Give a directory frame another filename, keeping its state, size and
+/// chain link, and restamp its checksum.
+pub(crate) fn rename_dir_frame(frame: &mut [u8], name: &str) {
+    let field = &mut frame[10..30];
+    field.fill(0);
+    let n = name.len().min(field.len());
+    field[..n].copy_from_slice(&name.as_bytes()[..n]);
+    frame[0x7F] = frame[..0x7F].iter().fold(0u8, |acc, &b| acc ^ b);
+}
+
 /// Directory frames (in block 0) that hold the broken-sector list - frames
 /// `16..=35`, after the fifteen per-block frames.
 const BROKEN_SECTOR_FRAMES: std::ops::RangeInclusive<usize> = 16..=35;

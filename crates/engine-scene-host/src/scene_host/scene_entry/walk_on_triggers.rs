@@ -3,6 +3,27 @@
 
 use super::*;
 
+/// Add to `tiles` each tile whose first record, in the order
+/// [`legaia_engine_field::field_warp_tile::walk_on_kind1`] looks it up, has a
+/// gate, in that order. One pass: it runs ahead of every field tick.
+fn first_gated_tiles(
+    primary: &[legaia_engine_field::field_regions::TileTrigger],
+    fallback: &[legaia_engine_field::field_regions::TileTrigger],
+    tiles: &mut Vec<(u8, u8)>,
+) {
+    let mut seen = [0u64; 0x400];
+    for t in primary.iter().chain(fallback) {
+        let at = usize::from(t.tile_x) << 8 | usize::from(t.tile_z);
+        let bit = 1 << (at & 63);
+        if seen[at >> 6] & bit == 0 {
+            seen[at >> 6] |= bit;
+            if t.gate != 0 {
+                tiles.push((t.tile_x, t.tile_z));
+            }
+        }
+    }
+}
+
 impl SceneHost {
     /// Spawn the partition-2 record referenced by a gate-1 kind-1 tile
     /// trigger at the arrival tile - the retail walk-on dispatch
@@ -142,21 +163,7 @@ impl SceneHost {
         let mut tiles = std::mem::take(&mut self.world.npcs.walk_on_spawn_tiles);
         tiles.clear();
         if matches!(self.world.mode, legaia_engine_mode::mode::SceneMode::Field) {
-            let tables = self.walk_on_tables();
-            for t in self
-                .field_triggers
-                .0
-                .iter()
-                .chain(self.field_triggers.1.iter())
-            {
-                let tile = (t.tile_x, t.tile_z);
-                if !tiles.contains(&tile)
-                    && legaia_engine_field::field_warp_tile::walk_on_kind1(tile, &tables)
-                        .is_some_and(|k| k.gate != 0)
-                {
-                    tiles.push(tile);
-                }
-            }
+            first_gated_tiles(&self.field_triggers.0, &self.field_triggers.1, &mut tiles);
         }
         self.world.npcs.walk_on_spawn_tiles = tiles;
         self.world.npcs.walk_on_last_tile = self.last_trigger_tile;
@@ -481,5 +488,50 @@ mod tests {
         // With no game-tick clock every tick is a frame.
         w.clock.game_tick_live = false;
         assert!(repoll_due(&w));
+    }
+}
+
+#[cfg(test)]
+mod first_gated_tiles_tests {
+    use super::first_gated_tiles;
+    use legaia_engine_field::field_regions::TileTrigger;
+    use legaia_engine_field::field_warp_tile::{WalkOnTables, walk_on_kind1};
+
+    #[test]
+    fn a_tile_is_listed_when_its_lookup_has_a_gate() {
+        let mut seed = 7u32;
+        let mut next = |n: u32| {
+            seed = seed.wrapping_mul(0x41C6_4E6D).wrapping_add(0x3039);
+            (seed >> 16) % n
+        };
+        for _ in 0..200 {
+            let mut table = || -> Vec<TileTrigger> {
+                (0..next(20))
+                    .map(|_| TileTrigger {
+                        tile_x: 252 + next(4) as u8,
+                        tile_z: next(3) as u8,
+                        gate: next(2) as u8,
+                        record: 0,
+                    })
+                    .collect()
+            };
+            let (primary, fallback) = (table(), table());
+            let tables = WalkOnTables {
+                kind1: (&primary, &fallback),
+                kind0: (&[], &[]),
+            };
+            let mut plain = Vec::new();
+            for t in primary.iter().chain(&fallback) {
+                let tile = (t.tile_x, t.tile_z);
+                if !plain.contains(&tile)
+                    && walk_on_kind1(tile, &tables).is_some_and(|k| k.gate != 0)
+                {
+                    plain.push(tile);
+                }
+            }
+            let mut fast = Vec::new();
+            first_gated_tiles(&primary, &fallback, &mut fast);
+            assert_eq!(fast, plain);
+        }
     }
 }

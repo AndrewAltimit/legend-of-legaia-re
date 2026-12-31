@@ -180,6 +180,12 @@ impl ActorLooks {
         }
     }
 
+    /// Cycles the pool's next walk spends on the looks' ramps
+    /// ([`RampScheduler::walk_cycles`]).
+    pub fn walk_cycles(&self, speed: u8) -> u32 {
+        self.ramps.as_ref().map_or(0, |p| p.walk_cycles(speed))
+    }
+
     /// One frame of the ramp pool at frame step `speed`
     /// (`FUN_80036D80`'s halfword store); `0` on a tick between two game
     /// frames, which steps nothing.

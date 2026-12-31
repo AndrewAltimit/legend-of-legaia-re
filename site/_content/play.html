@@ -816,7 +816,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       <input type="file" id="play-file" accept=".bin">
       <span class="play-status" id="play-status">
         No disc loaded. Choose a <code>.bin</code> image of your own copy: the USA release, or the French,
-        German, Italian or Spanish one (<a href="guides/faq.html#pal-disc">experimental</a>).
+        German, Italian or Spanish one (<a href="guides/faq.html#pal-disc">details</a>).
         <a href="guides/desktop-apps.html#disc-image">How to make an image</a>. The file is read in your
         browser and never uploaded. If you already loaded a disc on another page here, this page uses it.
       </span>
@@ -936,6 +936,14 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
           <label class="play-volume" title="How far a controller's left stick must move before it walks or moves a cursor. Raise it if a worn stick drifts. Remembered for your next visit.">
             Stick dead zone <input type="range" id="play-stick-dead-zone" min="20" max="80" step="10" value="50">
             <span id="play-stick-dead-zone-value">50%</span>
+          </label>
+          <label class="play-volume" title="Whose buttons the game's hints show. Automatic: your controller's own if the game is sure of it, and PlayStation buttons if not (many controllers say they are an Xbox 360 one). No enhancements shows PlayStation buttons. Remembered for your next visit.">
+            Controller buttons <select id="play-button-pictures">
+              <option value="Automatic">Automatic</option>
+              <option value="PlayStation">PlayStation</option>
+              <option value="Xbox">Xbox</option>
+              <option value="Nintendo">Nintendo</option>
+            </select>
           </label>
         </div>
         <div class="play-btn-row play-touch-look" id="play-touch-look"
@@ -1073,6 +1081,10 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
           <label class="play-dev-menu"
                  title="Cast speed controls (on by default): during a magic cast, Cross doubles its speed and Triangle skips to the hit and then to the next turn. Damage and results are the same. No enhancements turns it off. Remembered for your next visit.">
             <input type="checkbox" id="play-cast-speed" checked> Cast speed controls
+          </label>
+          <label class="play-dev-menu"
+                 title="Walk in scenes (on by default): your character walks when a scene moves them. Off: they slide in a standing pose, as in the original. No enhancements turns it off. Remembered for your next visit.">
+            <input type="checkbox" id="play-script-walk" checked> Walk in scenes
           </label>
           <label class="play-dev-menu"
                  title="Photosensitivity guard: softens flashing colours, so that scenes like the Sol Tower dance floor (koin3) do not strobe. Off shows the original's full flashes. Remembered for your next visit.">
@@ -2625,11 +2637,35 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     try { return !!(runtime && typeof runtime.installed_party_json === 'function' && JSON.parse(runtime.installed_party_json())); } catch (e) { return false; }
   }
 
+  /* Counts what was asked of the pack that is on: a load, a reload, turning it
+   * off. One still being read when the count moves is dropped. */
+  let packSeq = 0;
+
+  /* Read `bytes` ahead of `loadExpansionBytes`, in slices with the page live in
+   * between. False when something else was asked for meanwhile. */
+  async function readPack(bytes) {
+    const rt = runtime, seq = ++packSeq;
+    if (!rt) return true;
+    for (const _ of LegaiaUtil.readPackSlices(rt, bytes, false, () => 10)) {
+      await LegaiaUtil.nextTask();
+      if (seq !== packSeq || rt !== runtime) return false;
+    }
+    return true;
+  }
+
+  /* `loadExpansionBytes` with the reading in slices: the engine's answer. */
+  async function loadPackInSlices(bytes, from, setLabel) {
+    if (!(await readPack(bytes))) return { ok: false, errors: ['another choice was made'] };
+    await loadExpansionBytes(bytes, from, setLabel);
+    return lastExpansionInfo;
+  }
+
   /* The engine's answer to the last load (`load_expansion`'s JSON). A pack
    * with no party sets it before the first await, so a caller that reads it
    * straight after the call sees the outcome. */
   let lastExpansionInfo = null;
   async function loadExpansionBytes(bytes, from, setLabel) {
+    packSeq++;
     lastExpansionInfo = { ok: false, errors: ['no engine'] };
     if (!runtime || typeof runtime.load_expansion !== 'function') {
       expansionMsg('This build of the engine has no expansion-pack support.', true);
@@ -2741,7 +2777,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     if (carryPack) {
       const keep = carryPack;
       carryPack = null;
-      await loadExpansionBytes(keep.bytes, keep.name);
+      await loadPackInSlices(keep.bytes, keep.name);
       renderModsLine();
       return;
     }
@@ -2764,7 +2800,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
         return;
       }
       const bytes = rec.bytes instanceof Uint8Array ? rec.bytes : new Uint8Array(rec.bytes);
-      await loadExpansionBytes(bytes, `${rec.id || 'the workbench pack'}.lxpack`);
+      await loadPackInSlices(bytes, `${rec.id || 'the workbench pack'}.lxpack`);
     }
     /* `&map=<id>` (the workbench's Play here): straight onto that map,
      * at `&spawn=<id>` or its first spawn. */
@@ -2790,7 +2826,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     };
     let hasScene = false;
     try { hasScene = JSON.parse(runtime.play_pack_modes_json()).modes.length > 0; } catch (e) { hasScene = false; }
-    if (hasScene && view && !loading) { showStage(); seat(); return; }
+    if (hasScene && view && !loading && !slicing) { showStage(); seat(); return; }
     /* The pack's games are listed as soon as it is on, before the map is in,
      * and an entry clears the seat: seat the game once the entry is over. */
     if (map) whenEntered(expansionEnterMap(map, ''), seat);
@@ -2804,6 +2840,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     supersedeStarts();
     const m = pickerPack && pickerPack.maps.find((x) => x.id === id);
     const name = (m && m.name) || id;
+    if (mayEnterInSlices()) return expansionEnterInSlices(name, id, spawn);
     return enterWith(name, (v) => v.enterExpansionMap(id, spawn || ''), {
       place: (m && m.name) || '',
       steps: (v) => v.expansionMapSteps(id, spawn || ''),
@@ -2811,26 +2848,120 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     });
   }
 
+  /* Whether a pack map's entry goes in slices although no loading window
+   * covers it: with the window turned off (retail mode, *Skip loading pauses*
+   * off) the page would stand still for the whole build. In one call for an
+   * automated browser, whose frames are the test, in VR, whose loop ticks the
+   * game itself, in a multiplayer room, and in the workbench's preview, which
+   * reads the map back from this call and has `expansionOpenMap` for slices. */
+  function mayEnterInSlices() {
+    if (/[?&]xwpreview=1\b/.test(location.search)) return false;
+    if (!window.LegaiaPlayLoading || window.LegaiaPlayLoading.allowed(runtime)) return false;
+    return maySlice();
+  }
+  function maySlice() {
+    if (navigator.webdriver || (view && view.vr && view.vr.isActive())) return false;
+    return !JSON.parse(runtime.play_net_state_json()).joined;
+  }
+
+  /* Hot-reload the running pack from `bytes` in slices. The game plays on
+   * while the new version is prepared, and stands still from the moment the
+   * running map goes until the new one is in. Answers the engine's report;
+   * `left` in it when something else was started or the pack turned off
+   * meanwhile; undefined where it has to go in one call. */
+  async function expansionReloadInSlices(bytes) {
+    const v = view, rt = runtime;
+    if (!maySlice() || loading || slicing || typeof v.reloadExpansionSlices !== 'function') return undefined;
+    const pack = ++packSeq;
+    let start = -1;
+    const holds = () => start === loadSeq && rt === runtime && view === v;
+    const left = { ok: false, left: true, reentered: false, errors: ['something else was started meanwhile'] };
+    try {
+      const slices = v.reloadExpansionSlices(bytes, false, () => 16);
+      for (;;) {
+        const { value, done } = slices.next();
+        if (done) return value;
+        if (value && start < 0) {
+          start = loadSeq;
+          slicing = true;
+          v.stop();
+          v.holdPad(true);
+        }
+        await LegaiaUtil.nextTask();
+        /* An entry begun since has the engine until it is through. */
+        while (start < 0 && (loading || slicing) && pack === packSeq) await new Promise((r) => { setTimeout(r, 50); });
+        if (start < 0 ? pack !== packSeq || rt !== runtime || view !== v : !holds()) return left;
+      }
+    } finally {
+      if (start >= 0 && holds()) {
+        slicing = false;
+        v.holdPad(false);
+        v.resyncClock();
+        v.start();
+      }
+    }
+  }
+
+  /* A start came to nothing over a game that was running: it plays on, with
+   * the music and the door or cutscene the start had cut short. */
+  function keepPlaying() {
+    try { if (typeof runtime.play_keep_playing === 'function') runtime.play_keep_playing(); } catch (e) { console.warn('keep playing', e); }
+  }
+
+  async function expansionEnterInSlices(name, id, spawn) {
+    statusEl.textContent = `Entering ${name}…`;
+    showStage();
+    ensureView();
+    let mine = true;
+    try {
+      /* Replaces what was starting before it returns, so what this entry
+       * holds is taken after. */
+      const entry = expansionOpenMap(id, spawn, () => {}, true);
+      slicing = true;
+      view.holdPad(true);
+      mine = await entry;
+      return mine;
+    } catch (err) {
+      keepPlaying();
+      statusEl.textContent = `${name}: ${err.message || err}`;
+      window.__playState = null;
+      console.warn(err);
+      return false;
+    } finally {
+      /* A start that took over has let go of the pad (`dropLoad`). */
+      if (mine) {
+        slicing = false;
+        view.holdPad(false);
+      }
+    }
+  }
+
   /* Enter map `id` in slices with the page's thread free in between, for
    * the workbench's 3D preview, whose editor runs on it too. `progress` hears
    * `(what, done, total)`. The old map's last frame stays up until the new
-   * one is drawn. Throws what the engine threw. */
-  async function expansionOpenMap(id, spawn, progress) {
+   * one is drawn. Throws what the engine threw. `yields`: a later start takes
+   * over, and this one then answers `false`; the workbench sends one thing at
+   * a time and waits for each. */
+  async function expansionOpenMap(id, spawn, progress, yields) {
     supersedeStarts();
     const m = pickerPack && pickerPack.maps.find((x) => x.id === id);
-    const opening = view;
+    const opening = view, rt = runtime, seq = loadSeq;
+    const alive = () => !yields || (seq === loadSeq && rt === runtime && view === opening);
     opening.stop();
     try {
       const slices = opening.expansionMapSlices(id, spawn || '');
       for (;;) {
         const { value, done } = slices.next();
-        if (done) { sceneEntered((m && m.name) || id, value, true); return; }
+        if (done) { sceneEntered((m && m.name) || id, value, true); return true; }
         progress(...value);
         await LegaiaUtil.nextTask();
+        if (!alive()) return false;
       }
     } finally {
-      opening.resyncClock();
-      opening.start();
+      if (alive()) {
+        opening.resyncClock();
+        opening.start();
+      }
     }
   }
 
@@ -2846,6 +2977,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     },
     enterMap: expansionEnterMap,
     openMap: expansionOpenMap,
+    reloadMap: expansionReloadInSlices,
     status: expansionMsg,
     /* A hot reload took: these are the bytes a rebuilt engine reloads. */
     adopted: (bytes) => { expansionBytes = bytes; },
@@ -2856,7 +2988,8 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * remove it. */
   const packLibrary = window.LegaiaPackLibrary ? window.LegaiaPackLibrary.attach({
     runtime: () => runtime,
-    load: async (bytes, from, setLabel) => { await loadExpansionBytes(bytes, from, setLabel); return lastExpansionInfo; },
+    load: loadPackInSlices,
+    read: readPack,
     status: expansionMsg,
     /* The last pack of a set turned off: the card's Disable. */
     unload: () => expansionUnload(),
@@ -2865,7 +2998,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
 
   async function expansionInstall(bytes, from) {
     if (packLibrary) await packLibrary.install(bytes, from);
-    else await loadExpansionBytes(bytes, from);
+    else await loadPackInSlices(bytes, from);
   }
 
   expansionInput.addEventListener('change', async () => {
@@ -2900,7 +3033,13 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * the disc again (asked first: the game in progress ends). */
   async function expansionUnload() {
     if (!runtime) return;
-    const onPackMap = !!activePackMap;
+    /* A map still being entered goes with its pack: the scene behind it plays
+     * on, unless the engine has left it already. */
+    const entering = slicing;
+    if (entering) supersedeStarts();
+    let onPackMap = !!activePackMap;
+    if (entering) { try { onPackMap = !!JSON.parse(runtime.state_json()).expansion_map; } catch (e) { onPackMap = true; } }
+    packSeq++;
     try { runtime.unload_expansion(); } catch (e) { console.warn(e); }
     expansionBytes = null;
     expansionShow(null);
@@ -2908,6 +3047,12 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
     if (onPackMap) {
       supersedeStarts();
       if (view) { try { view.stop(); } catch (e) {} }
+      statusEl.textContent = 'The pack\'s map is gone with it. Enter a scene to play on.';
+    } else if (entering && view) {
+      keepPlaying();
+      view.resyncClock();
+      view.start();
+      if (statusScene) statusEl.textContent = runningStatus(statusScene);
     }
     let partyNote = '';
     if (partyInstalled()) {
@@ -3192,11 +3337,17 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   /* The load under way; a later start replaces it (`dropLoad`). */
   let loadSeq = 0;
   let loading = false;
+  /* A pack map's entry in slices, with no window (`expansionEnterInSlices`). */
+  let slicing = false;
   function dropLoad() {
     loadSeq++;
-    if (!loading) return;
-    loading = false;
-    try { runtime.play_load_cut_audio(300, true); runtime.play_load_dismiss(); } catch (e) { /* a trapped engine */ }
+    if (!loading && !slicing) return;
+    const behindWindow = loading;
+    loading = slicing = false;
+    try {
+      if (behindWindow) runtime.play_load_cut_audio(300, true);
+      runtime.play_load_dismiss();
+    } catch (e) { /* a trapped engine */ }
     /* The next start may open no window, and so never hand the pad back. */
     if (view) view.holdPad(false);
   }
@@ -3372,6 +3523,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       lastEntryMs = performance.now() - t0;
       sceneEntered(label, st);
     } catch (err) {
+      if (view && view.raf) keepPlaying();
       statusEl.textContent = `${label}: ${err.message || err}`;
       window.__playState = null;
       console.warn(err);
@@ -5875,8 +6027,18 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * wherever the movement box is (a rebuild, No enhancements, a preset). */
   const castSpeedEl = document.getElementById('play-cast-speed');
   castSpeedEl.addEventListener('change', () => { rtCall('set_cast_speed_controls', !!castSpeedEl.checked); canvas.focus(); });
+  const scriptWalkEl = document.getElementById('play-script-walk');
+  scriptWalkEl.addEventListener('change', () => { rtCall('set_script_walk', !!scriptWalkEl.checked); canvas.focus(); });
+  const buttonPicturesEl = document.getElementById('play-button-pictures');
+  buttonPicturesEl.addEventListener('change', () => { rtCall('set_button_pictures', buttonPicturesEl.value); canvas.focus(); });
   function syncPreciseMove() {
     const rt = window.__playRuntime;
+    if (rt && typeof rt.script_walk === 'function') {
+      try { scriptWalkEl.checked = !!rt.script_walk(); } catch (e) {}
+    }
+    if (rt && typeof rt.button_pictures === 'function') {
+      try { buttonPicturesEl.value = rt.button_pictures(); } catch (e) {}
+    }
     if (rt && typeof rt.cast_speed_controls === 'function') {
       try { castSpeedEl.checked = !!rt.cast_speed_controls(); } catch (e) {}
     }
@@ -6406,7 +6568,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
   /* Any other setting box moved: the preset may now read Custom. */
   document.addEventListener('change', (e) => {
     if (e.target !== lookEl && e.target.closest &&
-        e.target.closest('#play-visuals, #play-gameplay-tweaks, #play-battle-tuning, #play-battle-tools, #play-precise-move, #play-cast-speed, #play-reduce-flashing')) {
+        e.target.closest('#play-visuals, #play-gameplay-tweaks, #play-battle-tuning, #play-battle-tools, #play-precise-move, #play-cast-speed, #play-script-walk, #play-reduce-flashing')) {
       setTimeout(syncLookAndFeel, 0);
       if (e.target !== pictureEl) setTimeout(syncPicture, 0);
     }
@@ -6588,11 +6750,24 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
    * session that opens is the one the door installs. Fishing enters
    * directly (`play_fishing_start`), as the native window's `L` does. */
   const mgWarpEl = document.getElementById('play-mg-warp');
+  /* True, with the reason on the status line, when the game is not on the
+   * field with nothing open: a conversation, a shop, a fight, a scripted
+   * scene or another game (`World::host_launch_refusal`). */
+  const launchRefused = (rt) => {
+    if (!rt || typeof rt.play_launch_refusal !== 'function') return false;
+    const why = rt.play_launch_refusal();
+    if (why) {
+      saveMsg(why, true);
+      canvas.focus();
+    }
+    return !!why;
+  };
   mgWarpEl.addEventListener('change', () => {
     const howTo = mgWarpEl.value === 'howto';
     const sub = parseInt(mgWarpEl.value, 10);
     mgWarpEl.value = '';
     const rt = window.__playRuntime;
+    if (launchRefused(rt)) return;
     /* The dance tutorial enters off the hall's overlay, as the native U
      * key does, not through the door warp (whose floor the story flags pick). */
     if (rt && howTo && typeof rt.play_mg_dance_how_to === 'function') {
@@ -6642,6 +6817,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       canvas.focus();
       return;
     }
+    if (launchRefused(rt)) return;
     let err = '';
     try {
       err = id === 'picker'
@@ -6692,6 +6868,7 @@ if (/[?&](embed|xwpreview)=1(&|$)/.test(location.search)) document.documentEleme
       canvas.focus();
       return;
     }
+    if (launchRefused(rt)) return;
     const ok = !!rt.play_cards_open(screen);
     saveMsg(ok ? 'Card screen open. Start leaves.'
                : 'You can open the card screen in the field or the overworld, with a pack that has cards.', !ok);

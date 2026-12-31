@@ -38,10 +38,10 @@ pub enum DiscVersion {
 pub enum Support {
     /// Everything: extraction, viewing, patching, the engine.
     Full,
-    /// Extraction and viewing work, and the engine starts on the disc through
-    /// a measured relocation map ([`crate::build_map`]); play is not verified
-    /// against the build's own behaviour.
-    Experimental,
+    /// Extraction and viewing work, and the engine plays the disc through a
+    /// measured relocation map ([`crate::build_map`]). The patcher does not
+    /// write to it.
+    Playable,
     /// Extraction and viewing work (the containers are the USA ones). The
     /// engine does not start: nothing maps the build's executable onto the
     /// addresses the engine reads.
@@ -148,7 +148,7 @@ impl DiscVersion {
     pub fn support(self) -> Support {
         match self {
             Self::Usa => Support::Full,
-            v if crate::build_map::BuildMap::for_version(v).is_some() => Support::Experimental,
+            v if crate::build_map::BuildMap::for_version(v).is_some() => Support::Playable,
             Self::Japan => Support::Unsupported,
             _ => Support::ExtractOnly,
         }
@@ -157,7 +157,7 @@ impl DiscVersion {
     /// Whether the engine starts on this build: the USA disc, or a build
     /// with a measured relocation map.
     pub fn plays(self) -> bool {
-        matches!(self.support(), Support::Full | Support::Experimental)
+        matches!(self.support(), Support::Full | Support::Playable)
     }
 
     /// One sentence on what works with this build, for a host to show beside
@@ -166,10 +166,10 @@ impl DiscVersion {
         let what = format!("the {} release ({})", self.name(), self.executable());
         match self.support() {
             Support::Full => format!("This is {what}, the build the engine is written against."),
-            Support::Experimental => format!(
-                "This is {what}. Support for it is experimental: the engine reads it through a \
-                 relocation map onto the USA layout, in the disc's own language and with its \
-                 battle rewards, at the USA disc's pace."
+            Support::Playable => format!(
+                "This is {what}. The engine plays it through a relocation map onto the USA \
+                 layout, in the disc's own language and with its battle rewards, at the USA \
+                 disc's pace. The port's own menus are in English, and patches need the USA disc."
             ),
             Support::ExtractOnly => format!(
                 "This is {what}. Its files extract and view like the USA disc's, but the engine \

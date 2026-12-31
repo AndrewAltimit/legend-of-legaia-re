@@ -484,9 +484,9 @@ impl DiscInfo {
     }
 
     /// `true` for a build the engine runs through a relocation map rather
-    /// than natively: experimental, and not a base for USA disc patches.
-    pub fn is_experimental(&self) -> bool {
-        self.version().support() == legaia_prot::Support::Experimental
+    /// than natively. It is not a base for USA disc patches.
+    pub fn is_mapped_build(&self) -> bool {
+        self.version().support() == legaia_prot::Support::Playable
     }
 }
 
@@ -2062,6 +2062,11 @@ pub enum OptionRow {
     /// Cross speeds a long cast up, Triangle skips it
     /// (`OptionsState::cast_speed_controls`).
     CastSpeed,
+    /// The player walks while a script slides them
+    /// (`OptionsState::script_walk`).
+    ScriptWalk,
+    /// Whose buttons the hints show (`OptionsState::button_pictures`).
+    ButtonPictures,
     MasterVolume,
     /// Every sound off (`OptionsState::muted`, the play window's `F2`).
     Mute,
@@ -2117,7 +2122,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 68] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 70] = [
     (Some("Start here"), OptionRow::Preset),
     (None, OptionRow::Picture),
     (Some("Window"), OptionRow::Fullscreen),
@@ -2147,6 +2152,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 68] = [
     (Some("Camera and motion"), OptionRow::CameraDistance),
     (None, OptionRow::SeeThroughWalls),
     (None, OptionRow::SmoothMotion),
+    (None, OptionRow::ScriptWalk),
     (None, OptionRow::EntryPulse),
     (Some("Play"), OptionRow::PreciseMovement),
     (None, OptionRow::ActionMovement),
@@ -2159,6 +2165,7 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 68] = [
     (None, OptionRow::ReduceFlashing),
     (None, OptionRow::PauseOnFocusLoss),
     (None, OptionRow::StickDeadZone),
+    (None, OptionRow::ButtonPictures),
     (Some("Gameplay tweaks"), OptionRow::ShinySeru),
     (None, OptionRow::FleeExp),
     (None, OptionRow::BonusDrop),
@@ -2517,6 +2524,7 @@ const PROBLEM_WORDS: [(&[&str], &[OptionRow]); 11] = [
             OptionRow::PreciseMovement,
             OptionRow::InstantControls,
             OptionRow::StickDeadZone,
+            OptionRow::ButtonPictures,
         ],
     ),
     (
@@ -2890,9 +2898,12 @@ impl OptionRow {
     /// the sound levels, which are the player's machine and not a look.
     pub fn in_preset(self) -> bool {
         // The layout file is the player's own content, as a pack is, and
-        // no preset chooses or clears it.
-        !matches!(self, Self::Preset | Self::UiLayoutFile)
-            && (self.overridden_by_retail() || matches!(self, Self::PsxRender | Self::Retail))
+        // no preset chooses or clears it. Whose buttons the hints show goes
+        // with the controller in the player's hands, not with the look.
+        !matches!(
+            self,
+            Self::Preset | Self::UiLayoutFile | Self::ButtonPictures
+        ) && (self.overridden_by_retail() || matches!(self, Self::PsxRender | Self::Retail))
     }
 
     /// The row's label.
@@ -2936,6 +2947,8 @@ impl OptionRow {
             Self::PauseOnFocusLoss => "Pause when not focused",
             Self::AutoQuality => "Automatic quality",
             Self::CastSpeed => "Cast speed controls",
+            Self::ScriptWalk => "Walk in scenes",
+            Self::ButtonPictures => "Controller buttons",
             Self::StickDeadZone => "Stick dead zone",
             Self::TouchControls => "On-screen controls",
             Self::TouchReturn => "Show them on touch",
@@ -3084,6 +3097,12 @@ impl OptionRow {
             Self::TouchOpacity => "How see-through the on-screen buttons are.",
             Self::TouchSize => "How big the on-screen buttons are. They shrink on a small screen.",
             Self::TouchVibration => "A short vibration when you press an on-screen button.",
+            Self::ScriptWalk => {
+                "Your character walks when a scene moves them. Off: they slide in a standing pose, as in the original."
+            }
+            Self::ButtonPictures => {
+                "Whose buttons the hints show. Automatic: your controller's, if the game is sure of it."
+            }
             Self::CastSpeed => {
                 "During magic, Cross plays it at double speed and Triangle skips it. Damage does not change."
             }
@@ -3344,6 +3363,8 @@ impl OptionRow {
             Self::MonoDownmix => on_off(opts.downmix_mono),
             Self::PauseOnFocusLoss => on_off(opts.pause_on_focus_loss),
             Self::CastSpeed => on_off(opts.cast_speed_controls),
+            Self::ScriptWalk => on_off(opts.script_walk),
+            Self::ButtonPictures => opts.button_pictures.label().to_string(),
             Self::StickDeadZone => format!("{}%", opts.stick_dead_zone),
             Self::TouchControls => opts.touch_controls.label().to_string(),
             Self::TouchReturn => on_off(opts.touch_return),
@@ -3629,6 +3650,8 @@ impl OptionRow {
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss = o.pause_on_focus_loss,
             Self::AutoQuality => opts.auto_quality = o.auto_quality,
             Self::CastSpeed => opts.cast_speed_controls = o.cast_speed_controls,
+            Self::ScriptWalk => opts.script_walk = o.script_walk,
+            Self::ButtonPictures => opts.button_pictures = o.button_pictures,
             Self::StickDeadZone => opts.stick_dead_zone = o.stick_dead_zone,
             Self::TouchControls => opts.touch_controls = o.touch_controls,
             Self::TouchReturn => opts.touch_return = o.touch_return,
@@ -3771,6 +3794,8 @@ impl OptionRow {
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss ^= true,
             Self::AutoQuality => opts.auto_quality ^= true,
             Self::CastSpeed => opts.cast_speed_controls ^= true,
+            Self::ScriptWalk => opts.script_walk ^= true,
+            Self::ButtonPictures => opts.button_pictures = opts.button_pictures.stepped(dir),
             Self::StickDeadZone => opts.step_stick_dead_zone(dir),
             Self::TouchControls => opts.touch_controls = opts.touch_controls.step(dir),
             Self::TouchReturn => opts.touch_return ^= true,
@@ -5442,6 +5467,8 @@ mod tests {
             MonoDownmix => "play-downmix-mono",
             PauseOnFocusLoss => "play-pause-on-blur",
             CastSpeed => "play-cast-speed",
+            ScriptWalk => "play-script-walk",
+            ButtonPictures => "play-button-pictures",
             StickDeadZone => "play-stick-dead-zone",
             EntryPulse => "play-entry-pulse",
             SmartMonsters => "play-smart-monsters",
@@ -5933,7 +5960,7 @@ mod tests {
                 Ok(i) => {
                     assert_eq!(i.path, p);
                     assert_eq!(i.version().executable(), i.executable);
-                    assert_eq!(i.is_experimental(), i.executable != USA_EXECUTABLE);
+                    assert_eq!(i.is_mapped_build(), i.executable != USA_EXECUTABLE);
                     eprintln!("[ran] {} -> {}", p.display(), i.bin.display());
                 }
                 Err(e @ DiscProblem::WrongDisc { .. }) => eprintln!("[ran] refused: {e}"),
@@ -5948,11 +5975,11 @@ mod tests {
         }
     }
 
-    /// A French, German or Italian disc validates as an experimental build,
+    /// A French, German or Italian disc validates as a mapped build,
     /// its dialog font builds, and it is no base for a USA disc patch
     /// (disc-gated: skips and passes without `LEGAIA_PAL_DISC_BIN`).
     #[test]
-    fn a_mapped_pal_disc_validates_as_experimental() {
+    fn a_mapped_pal_disc_validates() {
         let Some(disc) = std::env::var_os("LEGAIA_PAL_DISC_BIN")
             .map(PathBuf::from)
             .filter(|p| p.is_file())
@@ -5962,7 +5989,7 @@ mod tests {
         };
         let info = validate_disc(&disc).expect("a mapped PAL disc validates");
         assert_ne!(info.executable, USA_EXECUTABLE);
-        assert!(info.is_experimental());
+        assert!(info.is_mapped_build());
         assert!(info.version().is_pal());
         assert!(info.version().support_note().contains(&info.executable));
         let font = disc_font(&disc).expect("the PAL dialog font builds from the disc");

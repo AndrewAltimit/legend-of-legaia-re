@@ -132,7 +132,7 @@ has the full commands and a table of file types.
 | USA, `SCUS-94254` | Everything. The project is built and measured against this disc. |
 | A randomized or translated copy of the USA disc | Plays like the USA disc. |
 | A translation patch (`.ppf`, `.xdelta`) or language pack (`.yaml`) | Applied by the launcher to a copy of your disc ([Playing in another language](installing-mods.md#playing-in-another-language)). |
-| French, German, Italian or Spanish, `SCES-01944` to `SCES-01947` | Extracts and views like the USA disc. Plays experimentally in the desktop game, Legaia Explorer and the browser. |
+| French, German, Italian or Spanish, `SCES-01944` to `SCES-01947` | Extracts and views like the USA disc. Plays in the desktop game, Legaia Explorer and the browser. |
 | English European or Japanese | Recognised by name, but does not play. |
 
 The French, German, Italian and Spanish discs play in their own language with
@@ -164,7 +164,7 @@ check at the start of an extraction. A known USA image prints:
 ```
 
 Known French, German, Italian and Spanish images print the same line with
-their own release and serial, marked `(experimental)`. Other results:
+their own release and serial. Other results:
 
 - `[damaged]`, with the number of bad sectors and the first file they are in.
   [Make the image again](#making-the-disc-image).

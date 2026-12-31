@@ -607,6 +607,11 @@ impl World {
             self.battle.leaf_terms_diag = leaf_terms;
             self.battle.grounded_diag = grounded_diag;
             self.battle.parts_priced = Some(self.priced_parts());
+            // The pass's draws run behind the ticks priced above.
+            if let Some(units) = self.battle.derived_units {
+                let [lit, dark] = units.grounded.tinted_nodes;
+                self.battle.dark_nodes = self.battle.dark_nodes & !lit | dark;
+            }
         }
         // A command surface's frame draws the surface's own windows, rows
         // and cursors through the battle template's tick (`FUN_8004DA00`),
@@ -676,14 +681,22 @@ impl World {
         } else {
             None
         };
+        // PCSX-Redux's: the line was fitted on frames with no read under them,
+        // and the grounded table holds the read itself.
+        let end_read = self
+            .end_read_in_frame()
+            .filter(|_| !derived && !self.escape_exit_on_table());
         let with_me = |w: u16| {
             use legaia_engine_battle_loop::console_cost as cc;
             let mut w = with_me(w);
             if births > 0 {
                 w = cc::with_added_work(w, births);
             }
-            if let Some(first) = sectors {
-                w = cc::with_read_sectors(w, first);
+            if let Some(read) = end_read {
+                w = read.lengthen(w);
+            }
+            if let Some((first, count)) = sectors {
+                w = cc::with_read_sectors(w, first, count);
             }
             w
         };
@@ -1054,27 +1067,17 @@ impl World {
     /// packets (`hud_packets`, negative where the census holds no surface
     /// count: a strike's HUD), the pass's `"ME"` decodes and the scanline
     /// wash.
-    /// Whether this pass starts one of the battle end's data reads
-    /// (`frame_clock::battle_end_read_starts`), advancing the track.
-    fn battle_end_read_starts_now(&mut self, state: u8, passes: u8) -> bool {
-        use legaia_engine_battle::victory::VictoryPhase as P;
-        let stage = match self.battle.victory.as_ref() {
-            Some(v) => match v.phase {
-                P::Loading { .. } if !v.stream_cleared => 2,
-                P::Loading { .. } => 3,
-                P::Results { .. } => 4,
-                P::Exit { .. } => 5,
-            },
-            None if state == 0x51 && passes == 0 => 1,
-            None if state == 0x51 => self.battle.end_read_track.stage.min(1),
-            None => 0,
-        };
-        let step = self.battle_frame_step();
-        legaia_engine_battle_loop::frame_clock::battle_end_read_starts(
-            &mut self.battle.end_read_track,
-            stage,
-            step,
-        )
+    /// Whether this pass starts one of the battle end's data reads: the Done
+    /// band's side-band read on its first pass, then every read the results
+    /// sequencer issues (`BattleState::end_read`).
+    fn battle_end_read_starts_now(&self, state: u8, passes: u8) -> bool {
+        match self.battle.victory {
+            Some(_) => self
+                .battle
+                .end_read
+                .is_some_and(|r| r.at == self.clock.display_frames),
+            None => state == 0x51 && passes == 0,
+        }
     }
 
     /// The action state whose arm the pass being priced ran. The push stands
@@ -1096,7 +1099,9 @@ impl World {
         }
     }
 
-    /// Whether this pass is an escape's exit priced on the grounded table
+    /// Whether this pass is a run action's (`0x64..=0x67`: the party turning
+    /// and running, whose frames hold no strike the line was fitted on) or an
+    /// escape's exit priced on the grounded table
     /// ([`WorldToggles::battle_escape_exit_table`](crate::world::WorldToggles::battle_escape_exit_table)):
     /// its cycles are PCSX-Redux's, so on that timing alone.
     fn escape_exit_on_table(&self) -> bool {
@@ -1104,7 +1109,10 @@ impl World {
         self.toggles.battle_escape_exit_table
             && self.toggles.battle_cd_timing
                 == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
-            && self.battle_end_frame() == Some(EndFrame::Escape)
+            && match self.battle_end_frame() {
+                Some(end) => end == EndFrame::Escape,
+                None => matches!(self.battle_ctx.action_state, 0x64..=0x67),
+            }
     }
 
     /// The battle's end as the grounded table prices it, once the signal is
@@ -1136,14 +1144,37 @@ impl World {
         let parts = self.priced_parts();
         let party = u32::from(self.party.party_count);
         let (mut actors, mut living, mut drawn) = (0, 0, 0u32);
+        // The colour a seat's last draw tick left on its node is zero.
+        let node_dark = |i: usize| {
+            1u16.checked_shl(i as u32)
+                .is_some_and(|bit| self.battle.dark_nodes & bit != 0)
+        };
         for (i, a) in self.actors.iter().enumerate().filter(|(i, a)| {
             a.tmd_binding.is_some() && (a.battle_monster_id.is_some() || (*i as u32) < party)
         }) {
             let shown = self.battle_body_drawn(i);
             actors += 1;
             drawn += u32::from(shown);
-            living += u32::from(shown || a.battle.hp > 0);
+            // A monster seat's tick leaves at its head on a zero node colour
+            // (`FUN_80047430` `0x800474D4..0x800474E0`), a party seat's never,
+            // fallen or not (`0x80047484`).
+            // The colour is the one the last draw tick left.
+            let dark = a.battle_monster_id.is_some() && node_dark(i);
+            living += u32::from(shown || (i as u32) < party || (a.battle.hp > 0 && !dark));
         }
+        let creature = self
+            .casting
+            .summon_actor_slot
+            .map(usize::from)
+            .filter(|&s| {
+                self.actors
+                    .get(s)
+                    .is_some_and(|a| a.active && a.tmd_binding.is_some())
+            })
+            .map_or([false; 2], |s| {
+                let shown = self.battle_body_drawn(s);
+                [shown || !node_dark(s), shown]
+            });
         // Parts already up on a fight's first priced pass were not born on it.
         let before = self.battle.parts_priced.unwrap_or(parts);
         let gw = gc::GroundedWorld {
@@ -1156,6 +1187,7 @@ impl World {
             party,
             living,
             drawn: drawn.min(7),
+            creature,
             parts: u32::from(parts),
             ticked: u32::from(before),
             // The grounded pricing's walk is noted a frame ahead of the births
@@ -1183,7 +1215,7 @@ impl World {
             // The side-band applier's stage (`ctx[+0x276]`) with no clip
             // holding its read back (`tick_sideband_token`).
             side_band_read: self.battle_ctx.menu_open != 0 && self.audio.battle_xa_busy_frames == 0,
-            side_band_slot: self.side_band_slot_in_frame(),
+            side_band_slot: self.side_band_slot_in_frame().or(self.end_read_in_frame()),
             table_words: match self.battle.waited_table_words {
                 // A fight's first priced pass stands on its own table.
                 0 => gc::table_words(units),
@@ -1210,7 +1242,7 @@ impl World {
     /// (`grounded_cost::SELECTOR_SEEK_CYCLES`,
     /// `WorldToggles::battle_selector_seek_cost`), a cued clip's own
     /// (`grounded_cost::CLIP_SEEK_ISSUE_CYCLES`) and a battle end's data
-    /// read (`frame_clock::battle_end_read_starts`: the stream request, the
+    /// read (`BattleState::end_read`: the stream request, the
     /// teardown staging and its streamer's reads), which is the same three
     /// commands a side-band slot's issue is
     /// (`grounded_cost::SIDE_BAND_ISSUE_CYCLES`) and is left to the slot
@@ -1230,6 +1262,7 @@ impl World {
         let end_read = if self.battle.end_read_issue
             && self.toggles.battle_sideband_sector_cost
             && self.side_band_slot_in_frame().is_none()
+            && self.end_read_priced().is_none()
         {
             gc::SIDE_BAND_ISSUE_CYCLES
         } else {
@@ -1298,8 +1331,7 @@ impl World {
     ///
     /// REF: FUN_8001698C (`0x80016A1C..0x80016A38`), FUN_8002614C
     fn note_level_change(&mut self) {
-        let rest = self.audio.levels.configured_level;
-        let level = self.battle.audio_level_live.unwrap_or(rest) >> 1;
+        let level = self.live_audio_level() >> 1;
         let applied = self.battle.audio_level_applied.replace(level);
         // The voices a one-vsync pass marked are written by the blank this
         // pass opens on, ahead of its start.
@@ -1344,16 +1376,54 @@ impl World {
         });
         Some(legaia_engine_battle_loop::grounded_cost::SideBandSlot {
             second_sector,
+            sectors: legaia_engine_battle_loop::grounded_cost::SIDE_BAND_SLOT_SECTORS as u32,
             issues: st.issue == Some(start),
         })
+    }
+
+    /// The battle end's read against the pass being priced, on PCSX-Redux's
+    /// drive ([`Self::side_band_slot_in_frame`]'s law).
+    fn end_read_in_frame(&self) -> Option<legaia_engine_battle_loop::grounded_cost::SideBandSlot> {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if self.toggles.battle_cd_timing != CdTiming::PcsxRedux {
+            return None;
+        }
+        let read = self.end_read_priced()?;
+        // The sequencer's passes are priced on their own first tick; the
+        // frame starts the action SM notes stand still under the signal.
+        let start = self.clock.display_frames;
+        Some(legaia_engine_battle_loop::grounded_cost::SideBandSlot {
+            second_sector: Some(
+                (read.at as i64 - start as i64) * cd::PCSX_VSYNC_CYCLES as i64
+                    + (read.sent + cd::PCSX_READ_SECOND_SECTOR_CYCLES) as i64,
+            ),
+            sectors: read.sectors,
+            issues: read.at == start,
+        })
+    }
+
+    /// The latest read of the end sequence, while one runs.
+    fn end_read_priced(&self) -> Option<legaia_engine_battle_loop::frame_clock::EndRead> {
+        self.battle
+            .end_read
+            .filter(|_| self.battle.victory.is_some() && self.toggles.battle_sideband_sector_cost)
     }
 
     /// Where the first sector of the side-band slot in flight stands against
     /// the pass being priced, in cycles past its start, on a drive that takes
     /// time to seek (a console's, Mednafen's). `None` with no slot being read
     /// and behind a sounding clip, which sends the read back to its request.
-    fn console_slot_first_sector(&self) -> Option<i64> {
+    fn console_slot_first_sector(&self) -> Option<(i64, u64)> {
         use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if let Some(read) = self.end_read_priced() {
+            let (head, lba) = read.place?;
+            let start = self.clock.display_frames;
+            return Some((
+                (read.at as i64 - start as i64) * cd::CONSOLE_VSYNC_CYCLES as i64
+                    + cd::seeking_first_sector_cycles(head, lba) as i64,
+                u64::from(read.sectors),
+            ));
+        }
         let st = self.casting.sideband_turn_passes?;
         if !self.toggles.battle_sideband_sector_cost
             || self.battle_ctx.menu_open == 0
@@ -1362,10 +1432,11 @@ impl World {
             return None;
         }
         let (head, read, start) = (st.head?, st.issue?, self.battle.frame_start_ticks[0]?);
-        Some(
+        Some((
             (read as i64 - start as i64) * cd::CONSOLE_VSYNC_CYCLES as i64
                 + cd::seeking_first_sector_cycles(head, st.lba) as i64,
-        )
+            legaia_engine_battle_loop::grounded_cost::SIDE_BAND_SLOT_SECTORS,
+        ))
     }
 
     fn derived_battle_work(
@@ -5643,6 +5714,123 @@ mod tests {
         assert_eq!(w.battle.me_decode_cycles, 0, "the push takes it");
     }
 
+    /// A hidden monster's animation tick leaves at its head only once a draw
+    /// tick has written its node's colour as zero: one the camera drops as it
+    /// is hidden keeps its last colour and ticks in full, and so does one on
+    /// the very pass that darkens it.
+    #[test]
+    fn a_hidden_monster_ticks_until_its_node_goes_dark() {
+        use legaia_engine_battle_loop::derived_cost::DerivedUnits;
+        use legaia_engine_battle_loop::grounded_cost::GroundedCounts;
+        use legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 1;
+        w.toggles.battle_poly_frame_cost = true;
+        for i in 0..2 {
+            w.actors[i].active = true;
+            w.actors[i].tmd_binding = Some(0);
+            w.actors[i].battle.hp = 10;
+            w.actors[i].battle.render_flag = RENDER_FLAG_HIDDEN;
+            w.actors[i].battle.render_color = 0;
+        }
+        w.actors[1].battle_monster_id = Some(1);
+        let mut living = |tinted_nodes: [u16; 2]| {
+            w.note_linked_polys(100);
+            w.note_derived_units(DerivedUnits {
+                grounded: GroundedCounts {
+                    tinted_nodes,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            w.push_frame_cost(None);
+            w.battle.grounded_diag.expect("recorded").2.living
+        };
+        assert_eq!(living([0, 0]), 2, "dropped by the dispatcher");
+        assert_eq!(living([0, 0b11]), 2, "the pass that darkens both");
+        assert_eq!(living([0, 0]), 1, "the monster's node stays dark");
+        assert_eq!(living([0b10, 0]), 1);
+        assert_eq!(living([0, 0]), 2, "lit again");
+    }
+
+    /// A fallen party seat's tick runs in full, hidden or not: the head tests
+    /// the seat before the colour and never reads the hit points.
+    #[test]
+    fn a_fallen_party_seat_still_ticks() {
+        use legaia_engine_battle_loop::derived_cost::DerivedUnits;
+        use legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 2;
+        w.toggles.battle_poly_frame_cost = true;
+        for i in 0..3 {
+            w.actors[i].active = true;
+            w.actors[i].tmd_binding = Some(0);
+            w.actors[i].battle.hp = 0;
+            w.actors[i].battle.render_flag = RENDER_FLAG_HIDDEN;
+            w.actors[i].battle.render_color = 0;
+        }
+        w.actors[2].battle_monster_id = Some(1);
+        w.note_linked_polys(100);
+        w.note_derived_units(DerivedUnits::default());
+        w.push_frame_cost(None);
+        let gw = w.battle.grounded_diag.expect("recorded").2;
+        assert_eq!((gw.actors, gw.living), (3, 2), "the two party seats");
+    }
+
+    /// A cast's creature ticks beside the seats, off the monsters' rule: its
+    /// tick runs hidden, and leaves once a draw tick wrote its node dark.
+    #[test]
+    fn a_casts_creature_ticks_with_the_seats() {
+        use legaia_engine_battle_loop::derived_cost::DerivedUnits;
+        use legaia_engine_battle_loop::grounded_cost::{GroundedCounts, TICK_PASS_CYCLES};
+        use legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN;
+        let mut w = World::new();
+        w.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        w.party.party_count = 1;
+        w.toggles.battle_poly_frame_cost = true;
+        w.actors[0].active = true;
+        w.actors[0].tmd_binding = Some(0);
+        w.actors[0].battle.hp = 10;
+        let slot = 9;
+        let price = |w: &mut World, tinted_nodes: [u16; 2]| {
+            w.note_linked_polys(100);
+            w.note_derived_units(DerivedUnits {
+                grounded: GroundedCounts {
+                    tinted_nodes,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            w.push_frame_cost(None);
+            let (_, terms, gw) = w.battle.grounded_diag.expect("recorded");
+            (terms.ticks, gw.creature)
+        };
+        let (bare, none) = price(&mut w, [0, 0]);
+        assert_eq!(none, [false; 2]);
+        w.actors[slot].active = true;
+        w.actors[slot].tmd_binding = Some(0);
+        // A field actor left on the slot is no creature.
+        assert_eq!(price(&mut w, [0, 0]), (bare, [false; 2]));
+        w.seat_summon_actor(slot);
+        w.actors[slot].battle.render_flag = 0;
+        let t = TICK_PASS_CYCLES;
+        assert_eq!(
+            price(&mut w, [0, 0]),
+            (bare + u64::from(t.live + t.drawn), [true; 2])
+        );
+        w.actors[slot].battle.render_flag = RENDER_FLAG_HIDDEN;
+        w.actors[slot].battle.render_color = 0;
+        assert_eq!(
+            price(&mut w, [0, 1 << slot]),
+            (bare + u64::from(t.live), [true, false])
+        );
+        assert_eq!(price(&mut w, [0, 0]), (bare, [false; 2]));
+        w.seat_summon_actor(slot);
+        assert!(price(&mut w, [0, 0]).1[0], "a new creature's node is lit");
+    }
+
     /// The grounded pricing takes the census's units in place of the fitted
     /// leaves and ahead of the derived table, an art's decode in its cycles,
     /// and records its terms whichever pricing the push took.
@@ -5674,6 +5862,8 @@ mod tests {
                 shadow_builds: 4,
                 ghost_draws: 0,
                 part_walk_cycles: 0,
+                dark_ticks: [0; 2],
+                tinted_nodes: [0; 2],
             },
             ..Default::default()
         };
@@ -5859,7 +6049,7 @@ mod tests {
             w.score_voices = 20;
             w.note_level_change();
             if change {
-                w.battle.audio_level_live = Some(150);
+                w.audio.live_level.store(150);
             }
             w.note_level_change();
             w.battle.frame_start_ticks = [Some(100 + vsyncs), Some(100), None];

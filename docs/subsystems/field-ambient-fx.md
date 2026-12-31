@@ -587,7 +587,11 @@ the scene's own record offsets (`World::rebase_part_vm_seeds`). The retail compa
 reads them (`retail_stashed_part_vm`). The child process writes them over its new tree
 on the first field frame after the return (`LEGAIA_DIAG_RETURN_PART_VM`,
 `World::seat_ambient_part_vm`): the program words, and for a mode-3 cycler its adds,
-rates, white and gate, which the torch rows use. With this the `rugi_flee` battle-end
+rates, white and gate, which the torch rows use. A part the new tree has no twin for, such
+as a mist sheet that a spent record launched, is stood up whole from the saved words and its
+move buffer (`LEGAIA_DIAG_RETURN_PARTS`, `LEGAIA_DIAG_RETURN_PART_KEYFRAMES`), the parts take the saved angles, and a part of
+the new tree whose record the saved pool does not hold is retired
+(`World::retire_unparked_ambient_parts`). With this the `rugi_flee` battle-end
 film's field state reads `.992`, with rock and purple flames on both sides.
 
 ### The VRAM-rect scroller (render mode 4)
@@ -666,6 +670,17 @@ runs it too. PROT 0903's fire tunnel (the Gimard summon's attack) sets one up on
 its inner layer samples on page `(448, 0)` through CLUT `(208, 476)`. In
 `gimard_burning_attack` the part is on the effect list with `+0xCE = 1`, and the band is
 rotated compared with the copy at the start of the summon.
+
+A strip with an odd number of texels ends in a half-filled 32-bit word. PCSX-Redux
+answers that word's `StoreImage` read with `0x0400` instead of the texel, and the
+`LoadImage` puts it back at the rect's far corner. Queen Twister's ray texture
+(`63` texels wide, one row a vsync) gets a wrong halfword on each pass that spans three
+vsyncs, and the rays that sample it differ by a pixel here and there. The evolved Cort's
+arena rect `(832, 0, 63, 191)` ends up with `0x0400` in its whole last column. Mednafen
+states of the same arena keep their texels there, so this is the emulator's read and not
+the game's. The port keeps the texel, and repeats the loss only when it is compared with
+a PCSX-Redux capture (`vram_scroll::set_pcsx_odd_readback`, under
+`LEGAIA_PSX_CAPTURE_RASTER`).
 
 The engine runs the same integrator over every live part of the battle effect scenes
 (`World::queue_battle_part_scrolls`, after each scene's tick). It applies the resulting

@@ -403,7 +403,9 @@ impl Sequencer {
             if !owned {
                 continue;
             }
-            // `FUN_80067480`: the held mark drops at once.
+            // `FUN_80067480`: the held mark drops at once. A voice released
+            // before keeps its record and is found and released again.
+            self.vsync_walks.released += 1;
             self.voice_held &= !(1 << voice);
             let before = self.active.len();
             self.active.retain(|a| a.voice as usize != voice);
@@ -506,14 +508,14 @@ impl Sequencer {
     /// past the last voice.
     pub(super) fn alloc_voice(&mut self, spu: &mut Spu, req_prio: u8) -> Option<u8> {
         let n = spu.voices.len().min(crate::spu::NUM_VOICES);
-        let (chosen, steal) = choose_voice(
+        let ((chosen, steal), cycles) = scan_voices(
             self.voice_held,
             &self.voice_env[..n],
             &self.voice_prio[..n],
             &self.voice_age[..n],
             req_prio,
         );
-        self.vsync_walks.scanned += chosen.unwrap_or(n) as u32;
+        self.vsync_walks.scan_cycles += cycles;
         // No idle voice and no steal candidate: every sounding voice outranks
         // the request, so the note is dropped (retail returns the out-of-range
         // voice count).
@@ -552,7 +554,7 @@ impl Sequencer {
 /// age, the challenger's age read signed and the incumbent's as it was
 /// taken (zero-extended where a priority or envelope win took it).
 ///
-/// PORT: FUN_80066B00 (the scan, `0x80066B3C..0x80066C80`)
+/// REF: FUN_80066B00
 pub fn choose_voice(
     held: u32,
     env: &[u16],
@@ -560,6 +562,28 @@ pub fn choose_voice(
     age: &[u16],
     req_prio: u8,
 ) -> (Option<usize>, Option<usize>) {
+    scan_voices(held, env, prio, age, req_prio).0
+}
+
+/// [`choose_voice`], with what the voices the scan passes cost on
+/// PCSX-Redux's recompiler (`2` cycles an instruction, `1` a load):
+/// `62` for a held voice above the threshold (`0x80066B40..0x80066C60`),
+/// `13` more to read a free one's envelope (`0x80066B6C`), `30` to take a
+/// lower priority (`0x80066BBC`) and, on an equal one, `21` for a louder
+/// voice, `30` for a quieter one (`0x80066C0C`) and `38` where the ages
+/// decide (`0x80066C28`), `4` more to take it. `retail-exec frame-cost
+/// --marks 80066B4C,80066C50` on an `uru` film state reads `92`, `62` and
+/// `83`.
+///
+/// PORT: FUN_80066B00 (the scan, `0x80066B3C..0x80066C80`)
+pub(super) fn scan_voices(
+    held: u32,
+    env: &[u16],
+    prio: &[u8],
+    age: &[u16],
+    req_prio: u8,
+) -> ((Option<usize>, Option<usize>), u32) {
+    let mut cycles = 0;
     let mut threshold = req_prio as i32;
     let mut steal: Option<usize> = None;
     // Initial best-envelope sentinel is 0xFFFF, above any real ADSR level,
@@ -571,30 +595,37 @@ pub fn choose_voice(
         let e = u32::from(env[v]);
         if !reserved && e == 0 {
             // First idle voice: taken immediately, scan stops.
-            return (Some(v), steal);
+            return ((Some(v), steal), cycles);
         }
+        cycles += if reserved { 62 } else { 62 + 13 };
         let pr = prio[v] as i32;
         if pr < threshold {
+            cycles += 30;
             threshold = pr;
             steal = Some(v);
             steal_env = e;
             steal_age = age[v] as i32;
         } else if pr == threshold {
             if e < steal_env {
+                cycles += 30;
                 steal = Some(v);
                 steal_env = e;
                 steal_age = age[v] as i32;
             } else if e == steal_env {
+                cycles += 38;
                 // Retail signedness quirk kept verbatim: the incumbent age
                 // is zero-extended, the challenger sign-extended, compared
                 // as i32 - an age >= 0x8000 can defend but never attack.
                 let a = age[v] as i16 as i32;
                 if steal_age < a {
+                    cycles += 4;
                     steal = Some(v);
                     steal_age = a;
                 }
+            } else {
+                cycles += 21;
             }
         }
     }
-    (None, steal)
+    ((None, steal), cycles)
 }

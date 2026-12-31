@@ -12,7 +12,7 @@
     <a class="card" href="guides/desktop-apps.html"><span class="card-title">Desktop app</span><span class="card-body">Download, unpack and double-click <em>Legend of Legaia</em>. It asks for your disc once.</span></a>
     <a class="card" href="tooling/rom-patcher.html"><span class="card-title">On an emulator or console</span><span class="card-body">Patch a copy of your USA disc in the browser with the randomizer, fixes and difficulty settings.</span></a>
   </div>
-  <p>The USA release (<code>SCUS-94254</code>) works everywhere. The French, German, Italian and Spanish discs play in the browser and the desktop app <a href="guides/faq.html#pal-disc">as an experiment</a>. The patcher, the randomizer and mods need the USA disc (<a href="guides/getting-started.html#which-disc">supported discs</a>).</p>
+  <p>The USA release (<code>SCUS-94254</code>) works everywhere. The French, German, Italian and Spanish discs play in the browser and the desktop app, in their own language (<a href="guides/faq.html#pal-disc">details</a>). The patcher, the randomizer and mods need the USA disc (<a href="guides/getting-started.html#which-disc">supported discs</a>).</p>
   <p>The browser version and the desktop app both work with a <a href="guides/faq.html#controller">controller</a> (Xbox, PlayStation, Switch and others, by USB or Bluetooth) as well as a keyboard. Connect it at any time; in the browser, press a button on it once so that the page can see it.</p>
   <p>The <a href="viewer.html">asset viewer</a> and <a href="media.html">media browser</a> also run in the browser. Every page on this site reads your disc image locally and never uploads it.</p>
 </section>
@@ -64,7 +64,7 @@ cargo test --workspace --profile release-test</code></pre>
   <p>Check the disc image, then extract it:</p>
 <pre><code>./disc-extract verify "/path/to/Legend of Legaia (USA).bin"
 ./legaia-extract "/path/to/Legend of Legaia (USA).bin" --out extracted</code></pre>
-  <p>The check compares every sector with its checksum and says <code>[ok]</code> or <code>[damaged]</code>. Then it prints <code>[ok]</code> for a known USA image, and <code>[ok]</code> marked <code>(experimental)</code> for a known French, German, Italian or Spanish one. Any other image prints <code>[unknown]</code> with its hash. It still extracts, but the offsets, fingerprints and patches are for the USA disc.</p>
+  <p>The check compares every sector with its checksum and says <code>[ok]</code> or <code>[damaged]</code>. Then it prints <code>[ok]</code> for a known USA, French, German, Italian or Spanish image. Any other image prints <code>[unknown]</code> with its hash. It still extracts, but the offsets, fingerprints and patches are for the USA disc.</p>
   <p>The extraction takes about five seconds and writes roughly 900&nbsp;MB, in eight steps:</p>
   <ol>
     <li>Copy the disc's files (an ISO9660 file system).</li>

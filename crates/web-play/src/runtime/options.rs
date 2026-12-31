@@ -87,6 +87,10 @@ impl LegaiaRuntime {
         // hosts also re-assert on every tick (`BootSession::apply_option_knobs`).
         self.apply_option_knobs();
         self.apply_pal_clock();
+        crate::pad_bindings::set_button_pictures(
+            self.options_state.button_pictures,
+            self.options_pins.retail(),
+        );
     }
 
     /// Park the audio output node at the master volume, or zero under the

@@ -107,7 +107,9 @@ way. On a machine with the disc, a test whose other input is missing
 [`scripts/ci/run-disc-tests.sh`](../../scripts/ci/run-disc-tests.sh) runs the
 workspace tests with every test's captured output kept, and
 [`scripts/ci/disc-test-tally.py`](../../scripts/ci/disc-test-tally.py) reads
-the log:
+the log. It runs the test programs side by side
+([how](build-and-test-speed.md#where-a-test-run-goes)). A skip is counted by its
+program and test name, because two programs can have a test of the same name.
 
 - A test that skipped because the disc is missing fails the run. The image is
   present, so the test is looking in the wrong place.
@@ -128,3 +130,16 @@ The suite runs through this script in two places: the `disc-test` job of
 `disc-nightly.yml`, which runs it on a schedule and skips a night when `main`
 has not moved since the last run that passed. The log holds output derived
 from the disc and stays on the runner.
+
+The nightly job extracts the disc first, because about 1,500 tests read
+`extracted/` and a CI checkout has none.
+[`scripts/ci/extract-for-tests.sh`](../../scripts/ci/extract-for-tests.sh) keeps
+the tree in a cache folder on the runner and links the checkout's `extracted` to
+it. The folder's name contains a hash of the image and a hash of the extractor's
+binary, so a change to either makes a new tree and deletes the old one. The files
+are never uploaded, and the extractor's own output, which lists files of the disc,
+goes to a log in the cache folder. The save library, the captures and the function
+dumps are not in the runner's checkout, so the tests that read those still skip
+there, the ladder's parts B and C among them. The job allows 300 such skips,
+which is above what those inputs account for and well below what a missing tree
+would add.

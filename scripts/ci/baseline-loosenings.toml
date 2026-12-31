@@ -4312,13 +4312,6 @@ changes = [
 ]
 
 [[loosening]]
-file = "scripts/ci/audio-pcm-baseline.json"
-reason = "The fight's music starts 0.15 s further from the recording's than before. What moved it is not traced; the sound itself scores as it did."
-changes = [
-  ["states/noa_levelup_fight_pre/mix_lag", 0.1, 0.25],
-]
-
-[[loosening]]
 file = "scripts/ci/retail-compare-baseline.json"
 reason = "The port plays this fight from its start on its own rolls to the matching moment, and the battle timing changes moved that course. A dozen pixels of 71680 differ; the film taken from the same state is retail's in every frame."
 changes = [
@@ -4346,4 +4339,129 @@ reason = "The Conkram ceremony still fell when the fog took the camera of its ow
 changes = [
   ["floors/stills/field/unexplained", 4762, 10238],
   ["floors/stills/unexplained", 15912, 21328],
+]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "Field frames priced by the arm a record op takes put one frame just under the edge of a vsync (251 to 257 hblanks against retail's 264) in two talks that end up one step apart; the third is the same frame in another record. Over the whole set the openings sum to 109 vsyncs from 137 and the closings to 182 from 249."
+changes = [
+  ["talks/concnow_room_30_104:59/close", 0, 2],
+  ["talks/concnow_room_30_104:59/open", 0, 2],
+  ["talks/koin2@nivora_cutscene_delilas_intro^001a:59/close", 0, 2],
+  ["talks/koin2@nivora_cutscene_delilas_intro^001a:59/open", 0, 2],
+  ["talks/ropeway@jou_field_card_walk^001a:52/close", 0, 2],
+  ["talks/ropeway@jou_field_card_walk^001a:52/open", 0, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "Retail does not repeat this talk: two recordings part, and the port now plays the second one's."
+changes = [
+  ["talks/geremi_field_door_hop:85/close", 0, 2],
+  ["talks/geremi_field_door_hop:85/open", 0, 2],
+  ["talks/geremi_field_door_hop:85/parts", 0, 1],
+]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "Frames of 499 to 514 hblanks stand on the edge of the second vsync (511), where a few hblanks either way move a talk by one step. The port's price is within 5 of retail's on them."
+changes = [
+  ["talks/koin1_field_route_walk:19/open", 0, 1],
+  ["talks/kor4_field_route_walk:14/close", 0, 2],
+  ["talks/kor5_field_card_boot:12/close", 0, 3],
+  ["talks/kor@v0_1_pre_battle_tetsu^0403:28/close", 0, 2],
+  ["talks/retockin@jou_field_card_walk^0357:34/open", 1, 2],
+  ["talks/retona_field_card_boot:22/open", 0, 2],
+  ["talks/son@chitei2_field_card_boot^001a:12/close", 0, 2],
+  ["talks/son@chitei2_field_card_boot^001a:12/open", 0, 1],
+]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "One frame of each talk costs less in the port than in retail (489 to 503 hblanks against 511 and 542). The work it lacks is not identified; the older price hid it with an error of the other sign."
+changes = [
+  ["talks/koin1_field_route_walk:20/close", 0, 3],
+  ["talks/retona_field_card_boot:16/close", 0, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/npc-talks-baseline.json"
+reason = "The first three frames behind the film's seat cost 700 hblanks in retail and 730 in the port."
+changes = [
+  ["talks/tunnelc_field_route_walk:11/open", 0, 1],
+  ["talks/tunnelc_field_route_walk:12/close", 0, 2],
+  ["talks/tunnelc_field_route_walk:12/open", 1, 2],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The equal random word was a coincidence: the draws were off by one and by minus two from the fifth arm on and cancelled. They are retail's through the ninth arm now, and the port draws eight too many from the tenth on: the film seeds the burning body's leftover 8 off, and the port runs one pass more at step 4 there. With both put right every pass sheds what retail's does."
+changes = [
+  ["films/gaza2_s81_kill/states/end_gate/rand", 1, 0],
+  ["films/gaza2_s81_kill/states/stream_hold/rand", 1, 0],
+]
+
+[[loosening]]
+file = "scripts/ci/played-sound-baseline.json"
+reason = "The return to the field lands on retail's vsync, where it stood 0.10 s late. One second scored full before because it matched at a lag of 3.60 s."
+changes = [
+  ["films/gimard_capture/aligned", 1.0, 0.966],
+]
+
+[[loosening]]
+file = "scripts/ci/cutscene-story-baseline.json"
+reason = "Two vsyncs of a shot whose frames cost 716 to 728 hblanks, on the edge of the fourth vsync, since record ops are priced by arm. On retail's own steps the camera is never off."
+changes = [
+  ["films/conc3_ceremony/camera", 1172, 1174],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "A report-only value that stayed at its old reading when the row it belongs to (`cast_corr`, 0.453) was accepted: on the port's own frame price Zenoir's cues stand up to 4 vsyncs from the Mednafen recording's, the edge of the search each half second gets. On the recording's frame steps both read 0.998 and above."
+changes = [
+  ["states/zenoir_summon_mid_cast/piece_cast_core_corr", 0.9998, 0.2097],
+  ["states/zenoir_summon_mid_cast/piece_cast_corr", 0.9983, 0.2103],
+]
+
+[[loosening]]
+file = "scripts/ci/battle-end-baseline.json"
+reason = "The frame price counts two things retail's frame runs and it left out: the tick of a cast's creature, and a fallen member's. The frames of the Neo Star Slash are 5 to 7 hblanks nearer retail's for it, and one of them now stands at 241, where the step change asks for sixteen under 241 and retail's dearest reads 239 to 240 over six recordings. The old price passed by being 4 too low. The change to the lower step comes late, so the fight ends out of step; on retail's own steps every frame of the film is retail's."
+changes = [
+  ["films/gaza2_s81_kill/states/end_gate/image", 1.0, 0.9607],
+  ["films/gaza2_s81_kill/states/exit_fade/cam_tr", 6, 9],
+  ["films/gaza2_s81_kill/states/exit_fade/cam_yaw", 2, 3],
+  ["films/gaza2_s81_kill/states/exit_fade/image", 0.9998, 0.9631],
+  ["films/gaza2_s81_kill/states/load_hold/image", 0.9917, 0.9445],
+  ["films/gaza2_s81_kill/states/results_hold/cam_tr", 12, 13],
+  ["films/gaza2_s81_kill/states/results_hold/cam_yaw", 8, 9],
+  ["films/gaza2_s81_kill/states/results_hold/image", 0.9764, 0.9485],
+  ["films/gaza2_s81_kill/states/stream_hold/image", 0.9951, 0.949],
+]
+
+[[loosening]]
+file = "scripts/ci/cue-differential-baseline.json"
+reason = "The pass reads one state per formation, the first by name, and a newer state of each formation now comes first (`battle_map01_gobu_gobu_block_m4`, `battle_map03_grude_block_m104`). Both compare the same number of rows, all alike."
+changes = [
+  ["battle/battle_map01_party_noa_1243_vs_4/differing", 0, "absent"],
+  ["battle/battle_map03_grude_strike/differing", 0, "absent"],
+]
+
+[[loosening]]
+file = "scripts/ci/cost-baseline.json"
+reason = "New code in the page's bundle: packs read and opened in steps, the VR panel, European saves, the button pictures."
+changes = [
+  ["counts/bundle/gzip_bytes", 8577188, 8625050],
+  ["counts/bundle/play_gzip_bytes", 6406236, 6456711],
+]
+
+[[loosening]]
+file = "scripts/ci/minigame-sound-baseline.json"
+reason = "The way out of the dance hall and of a contest is a field scene on the port's own frame price, and two corrections of that price move it 1 to 5 vsyncs: a hidden animated prop costs its scale test alone, and a departure's read and a track's stop interrupt the frames under them. Both are read from the disassembly and measured on retail states, and the talk, cutscene and door sets improve with them. The frames of these three films were not priced one by one. The contests' clips come 2 vsyncs nearer."
+changes = [
+  ["films/dance_leave/cues/spread", 10, 13],
+  ["films/dance_leave/track/spread", 4, 7],
+  ["films/hub_lost/cues/spread", 2, 5],
+  ["films/hub_lost/track/spread", 149, 154],
+  ["films/hub_won/cues/spread", 3, 4],
+  ["films/hub_won/track/spread", 148, 151],
 ]

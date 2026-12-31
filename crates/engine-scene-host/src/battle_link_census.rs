@@ -36,6 +36,7 @@ use std::sync::Arc;
 use crate::leaf_walks;
 use glam::{Mat3, Mat4, Vec3};
 use legaia_engine_battle_loop::derived_cost::{DerivedUnits, PrimTally};
+use legaia_engine_battle_loop::grounded_cost::LeafPath;
 use legaia_engine_core::world::World;
 use legaia_engine_system::gpu_draw_cost::{
     Faces, GHOST_BUCKETS, LinkedPacket, PolyKind, TexWords, link_bucket,
@@ -99,6 +100,10 @@ impl PrimGpu {
 /// One TMD object's vertices and primitives.
 #[derive(Debug, Clone, Default)]
 pub struct LinkObject {
+    /// What [`HeldTally`] knows this object's geometry by: unique to each
+    /// object read off a TMD, `0` for one whose vertices were staged since,
+    /// which is counted afresh every time.
+    id: u64,
     pub(crate) verts: Vec<[f32; 3]>,
     pub(crate) prims: Vec<LinkPrim>,
     /// The object's primitive groups, each one a pass of the dispatcher's
@@ -106,6 +111,8 @@ pub struct LinkObject {
     pub(crate) groups: u32,
     /// Those of kinds 18 and 19.
     gouraud_textured_groups: u32,
+    /// Whether any of its primitives carries no texture.
+    untextured: bool,
 }
 
 /// A TMD's primitives, object by object, as the census walks them.
@@ -117,10 +124,7 @@ pub struct LinkMesh {
 impl LinkMesh {
     /// Whether any primitive carries no texture.
     pub(crate) fn has_untextured(&self) -> bool {
-        self.objects
-            .iter()
-            .flat_map(|o| &o.prims)
-            .any(|p| !p.gpu.textured)
+        self.objects.iter().any(|o| o.untextured)
     }
 
     /// The mesh at `tmd`'s corners: a part whose morph lanes are armed hands
@@ -131,6 +135,7 @@ impl LinkMesh {
     fn at_corners_of(&self, tmd: &legaia_tmd::Tmd) -> Self {
         let mut out = self.clone();
         for (o, m) in out.objects.iter_mut().zip(&tmd.objects) {
+            o.id = 0;
             if o.verts.len() == m.vertices.len() {
                 for (v, w) in o.verts.iter_mut().zip(&m.vertices) {
                     *v = [w.x, w.y, w.z].map(f32::from);
@@ -197,7 +202,10 @@ impl LinkMesh {
                     }
                 }
             }
+            static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
             out.objects.push(LinkObject {
+                id: NEXT_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+                untextured: prims.iter().any(|p: &LinkPrim| !p.gpu.textured),
                 verts,
                 prims,
                 groups,
@@ -377,9 +385,58 @@ pub struct LinkScratch {
     /// The bodies' and ghosts' linked packets this count, in link order, at their GTE
     /// corners ([`battle_body_packets`]).
     packets: Vec<LinkedPacket>,
+    /// Buckets the packets being collected stand behind their own: a ghost's.
+    deeper: u32,
+    /// The objects this count tallied, in order, and the count before it
+    /// with its packets.
+    tallies: Vec<HeldTally>,
+    held: Vec<HeldTally>,
+    held_packets: Vec<LinkedPacket>,
+    /// The last ground grid walked, by its camera.
+    grid: Option<(
+        legaia_engine_camera::projection::BattleCamPose,
+        legaia_engine_battle_vm::battle_ground_grid::GridWalk,
+    )>,
+}
+
+/// Everything an object's tally is a function of.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct TallyKey {
+    object: u64,
+    bone: Option<Bone>,
+    rotate: bool,
+    /// The clip transform's bits.
+    m: [u32; 16],
+    faces: Faces,
+    offscreen_reject: bool,
+    retail_rules: bool,
+    bank: LeafBank,
+    split: bool,
+    collect: Option<bool>,
+    deeper: u32,
+}
+
+/// One object's tally and where its packets stand in the count that made it.
+/// The game steps every two vsyncs or more and the census runs on each, so
+/// most counts find the camera, the placements and the poses where the last
+/// one left them.
+#[derive(Debug, Clone, Copy)]
+struct HeldTally {
+    key: TallyKey,
+    tally: PrimTally,
+    packets: (usize, usize),
 }
 
 impl LinkScratch {
+    /// Open a count: the last one's tallies and packets become the held ones.
+    fn begin(&mut self) {
+        self.bodies.clear();
+        std::mem::swap(&mut self.held, &mut self.tallies);
+        std::mem::swap(&mut self.held_packets, &mut self.packets);
+        self.tallies.clear();
+        self.packets.clear();
+    }
+
     /// The packets the drawn bodies linked on the last count, in link
     /// order, at their GTE corners: the bodies' share of the frame's table
     /// as retail's leaves build it, every face whose `NCLIP` is zero among
@@ -413,6 +470,60 @@ pub fn body_key(world: &World, slot: usize) -> Option<u32> {
 /// topology and fate: the linked primitives, those the off-screen reject
 /// drops, and those the near floor or the winding test drops before it.
 fn tally_object(
+    obj: &LinkObject,
+    bone: Option<&([i16; 3], [i16; 3])>,
+    rotate: bool,
+    m: &[f32; 16],
+    faces: Faces,
+    offscreen_reject: bool,
+    scratch: &mut LinkScratch,
+) -> PrimTally {
+    let key = TallyKey {
+        object: obj.id,
+        bone: bone.copied(),
+        rotate,
+        m: m.map(f32::to_bits),
+        faces,
+        offscreen_reject,
+        retail_rules: scratch.retail_rules,
+        bank: scratch.bank,
+        split: scratch.split,
+        collect: scratch.collect,
+        deeper: scratch.deeper,
+    };
+    let from = scratch.packets.len();
+    // The count before walked the same objects in the same order, but for a
+    // body that came or went.
+    let held = scratch
+        .held
+        .get(scratch.tallies.len())
+        .filter(|h| obj.id != 0 && h.key == key);
+    let tally = match held {
+        Some(h) => {
+            let (a, b) = h.packets;
+            scratch
+                .packets
+                .extend_from_slice(&scratch.held_packets[a..b]);
+            h.tally
+        }
+        None => {
+            let t = tally_afresh(obj, bone, rotate, m, faces, offscreen_reject, scratch);
+            for p in &mut scratch.packets[from..] {
+                p.bucket += scratch.deeper;
+            }
+            t
+        }
+    };
+    scratch.tallies.push(HeldTally {
+        key,
+        tally,
+        packets: (from, scratch.packets.len()),
+    });
+    tally
+}
+
+/// [`tally_object`]'s count itself.
+fn tally_afresh(
     obj: &LinkObject,
     bone: Option<&([i16; 3], [i16; 3])>,
     rotate: bool,
@@ -598,6 +709,97 @@ pub(crate) struct LinkSinks<'a> {
     pub pages: Option<&'a mut crate::draw_mode_walk::DrawModeWalk>,
 }
 
+/// What a leaf's loop pass costs by the way a primitive leaves it: the lines
+/// of `grounded_cost::leaf_pass_cycles` (or bank 0's) for one leaf, read once
+/// a run of primitives of one kind.
+#[derive(Clone, Copy, Default)]
+struct PassCosts {
+    winding: u32,
+    near: u32,
+    /// Dropped by the off-screen test: fixed, and an instruction of the test.
+    off: (u32, u32),
+    /// Linked past the test, the same.
+    tested: (u32, u32),
+    /// Linked by a leaf that runs no test.
+    untested: u32,
+    /// Over those three, a quad its second half kept.
+    half: u32,
+}
+
+impl PassCosts {
+    fn of(pass: impl Fn(LeafPath, bool) -> u32) -> Self {
+        let line = |at: &dyn Fn(u32) -> LeafPath| {
+            let fixed = pass(at(0), false);
+            (fixed, pass(at(1), false) - fixed)
+        };
+        let untested = pass(LeafPath::Linked { test: None }, false);
+        Self {
+            winding: pass(LeafPath::Winding, false),
+            near: pass(LeafPath::Near, false),
+            off: line(&|test| LeafPath::OffScreen { test }),
+            tested: line(&|test| LeafPath::Linked { test: Some(test) }),
+            untested,
+            half: pass(LeafPath::Linked { test: None }, true) - untested,
+        }
+    }
+
+    fn pass(&self, path: LeafPath, second_half: bool) -> u32 {
+        let half = if second_half { self.half } else { 0 };
+        match path {
+            LeafPath::Winding => self.winding,
+            LeafPath::Near => self.near,
+            LeafPath::OffScreen { test } => self.off.0 + self.off.1 * test + half,
+            LeafPath::Linked { test: Some(test) } => self.tested.0 + self.tested.1 * test + half,
+            LeafPath::Linked { test: None } => self.untested + half,
+        }
+    }
+}
+
+/// One kind's leaf in a bank: how it culls, where its passes are tallied and
+/// what they cost.
+#[derive(Clone, Copy)]
+struct LeafRun {
+    kind: u8,
+    quad: bool,
+    leaf: RetailLeaf,
+    /// The row of `PrimTally::leaves` its fates are counted on.
+    tallied: Option<usize>,
+    /// Its passes, `None` for a kind the table lacks.
+    costs: Option<PassCosts>,
+    /// The leaf bank 1 would run the kind on, where bank 2 runs another.
+    bank_1: Option<PassCosts>,
+}
+
+impl LeafRun {
+    fn of(kind: u8, quad: bool, bank: LeafBank) -> Self {
+        use legaia_engine_battle_loop::derived_cost::leaf_row;
+        use legaia_engine_battle_loop::grounded_cost::{leaf_pass_cycles, plain_leaf_pass_cycles};
+        let bank2 = bank == LeafBank::Flat;
+        let row = leaf_row(kind, bank2);
+        // Bank 0's two leaves run on a console within a dozen cycles of what
+        // the flat triangle's and the cued quad's do, which stand in there.
+        let tallied = leaf_row(kind, bank2 || (bank == LeafBank::Plain && kind == 18));
+        Self {
+            kind,
+            quad,
+            leaf: RetailLeaf::of(kind, quad),
+            tallied,
+            costs: row.map(|row| {
+                PassCosts::of(|path, half| {
+                    match bank {
+                        LeafBank::Plain => plain_leaf_pass_cycles(kind, path, half),
+                        _ => None,
+                    }
+                    .unwrap_or_else(|| leaf_pass_cycles(row, path, half))
+                })
+            }),
+            bank_1: leaf_row(kind, false)
+                .filter(|&one| bank2 && Some(one) != row)
+                .map(|one| PassCosts::of(|path, half| leaf_pass_cycles(one, path, half))),
+        }
+    }
+}
+
 /// [`tally_object`] by the leaves' own decisions on the GTE's integer
 /// corners: the winding test on `NCLIP` (with a double-sided word's
 /// `0x7FFFFFFF` mask, so a degenerate half still decides a strict quad),
@@ -607,6 +809,9 @@ pub(crate) struct LinkSinks<'a> {
 /// in the leaf's order. `quad_off_screen` is the word's `0x40` bit, set on
 /// the backdrop's draws. A corner at or behind the eye is not dropped as
 /// such: it projects as the GTE saturates it.
+///
+/// Every corner is one [`gte_corner`] (or `RTPS`) lands: a screen pair in
+/// `-0x400..=0x3FF` and an `SZ` in `0..=0xFFFF`, so the products fit `i32`.
 pub(crate) fn tally_retail(
     obj: &LinkObject,
     corners: &[(i32, i32, i32)],
@@ -616,9 +821,7 @@ pub(crate) fn tally_retail(
     split: bool,
     mut sinks: LinkSinks,
 ) -> PrimTally {
-    use legaia_engine_battle_loop::grounded_cost::{
-        LeafPath, leaf_pass_cycles, off_screen_test, plain_leaf_pass_cycles,
-    };
+    use legaia_engine_battle_loop::grounded_cost::{off_screen_test, split_quad_pass_cycles};
     let bank2 = bank == LeafBank::Flat;
     let mut t = PrimTally {
         groups: obj.groups,
@@ -635,149 +838,118 @@ pub(crate) fn tally_retail(
     // counter-clockwise turn in NDC (y up), which is a negative `NCLIP` on
     // the screen (y down).
     let (sign, mask) = match faces {
-        Faces::Both => (1i64, 0x7FFF_FFFFu32),
-        Faces::Ccw => (-1, 0xFFFF_FFFF),
-        Faces::Cw => (1, 0xFFFF_FFFF),
+        Faces::Both => (1i32, 0x7FFF_FFFFi32),
+        Faces::Ccw => (-1, -1),
+        Faces::Cw => (1, -1),
     };
     let nclip = |a: (i32, i32, i32), b: (i32, i32, i32), c: (i32, i32, i32)| -> i32 {
-        let (ax, ay, bx, by, cx, cy) = (
-            i64::from(a.0),
-            i64::from(a.1),
-            i64::from(b.0),
-            i64::from(b.1),
-            i64::from(c.0),
-            i64::from(c.1),
-        );
-        let v = sign * (ax * by + bx * cy + cx * ay - ax * cy - bx * ay - cx * by);
-        ((v as i32 as u32) & mask) as i32
+        (sign * ((b.0 - a.0) * (c.1 - a.1) - (c.0 - a.0) * (b.1 - a.1))) & mask
     };
+    // The primitives of a topology by fate: linked, off screen, culled.
+    let mut fates = [[0u32; 3]; 2];
+    let mut run: Option<LeafRun> = None;
     for p in &obj.prims {
-        let k = if p.quad { 4 } else { 3 };
-        let c: [(i32, i32, i32); 4] =
-            std::array::from_fn(|i| corners[usize::from(p.v[i.min(k - 1)])]);
-        let leaf = RetailLeaf::of(p.kind, p.quad);
-        let first = nclip(c[0], c[1], c[2]);
+        let run = match run {
+            Some(r) if r.kind == p.kind && r.quad == p.quad => r,
+            _ => *run.insert(LeafRun::of(p.kind, p.quad, bank)),
+        };
+        let at = |i: usize| corners[usize::from(p.v[i])];
+        let (c0, c1, c2) = (at(0), at(1), at(2));
+        let c3 = if p.quad { at(3) } else { c2 };
+        let first = nclip(c0, c1, c2);
         // A quad whose first half fails runs the second half's test.
-        let (faced, second_half) = match leaf {
+        let (faced, second_half) = match run.leaf {
             RetailLeaf::Tri { .. } => (first >= 0, false),
             RetailLeaf::QuadStrict { .. } if first > 0 => (true, false),
-            RetailLeaf::QuadStrict { .. } => (nclip(c[1], c[2], c[3]) < 0, true),
+            RetailLeaf::QuadStrict { .. } => (nclip(c1, c2, c3) < 0, true),
             RetailLeaf::QuadLoose if first >= 0 => (true, false),
-            RetailLeaf::QuadLoose => (nclip(c[1], c[2], c[3]) <= 0, true),
+            RetailLeaf::QuadLoose => (nclip(c1, c2, c3) <= 0, true),
         };
-        let sum: i64 = c[..k].iter().map(|x| i64::from(x.2)).sum();
-        let otz = if p.quad {
-            (0x100 * sum) >> 12
-        } else {
-            (0x155 * sum) >> 12
+        // The corners' `SZ` together, and the `OTZ` the leaf sorts by.
+        let depth = || {
+            let sum = c0.2 + c1.2 + c2.2 + if p.quad { c3.2 } else { 0 };
+            (sum, (if p.quad { 0x100 } else { 0x155 } * sum) >> 12)
         };
-        let near = otz < 0x10;
         // The off-screen test on the corners in the order it reads them: a
         // quad's four as the leaf projects them, a triangle's last (`mfc2
         // s3,0x7000`) ahead of its three.
         let off = || {
-            let xy = |i: usize| (c[i].0, c[i].1);
+            let xy = |c: (i32, i32, i32)| (c.0, c.1);
             off_screen_test(if p.quad {
-                [xy(0), xy(1), xy(2), xy(3)]
+                [xy(c0), xy(c1), xy(c2), xy(c3)]
             } else {
-                [xy(2), xy(0), xy(1), xy(2)]
+                [xy(c2), xy(c0), xy(c1), xy(c2)]
             })
         };
         let (fate, path) = if !faced {
             (Fate::Culled, LeafPath::Winding)
         } else {
-            match leaf {
-                RetailLeaf::QuadLoose => match quad_off_screen.then(off) {
-                    Some((true, test)) => (Fate::OffScreen, LeafPath::OffScreen { test }),
-                    _ if near => {
-                        t.near_culled += 1;
-                        t.near_tris += u32::from(!p.quad);
-                        (Fate::Culled, LeafPath::Near)
-                    }
-                    tested => (
-                        Fate::Linked,
-                        LeafPath::Linked {
-                            test: tested.map(|x| x.1),
-                        },
-                    ),
-                },
+            let (tests, test_first) = match run.leaf {
+                RetailLeaf::QuadLoose => (quad_off_screen, true),
                 RetailLeaf::Tri { off_screen } | RetailLeaf::QuadStrict { off_screen } => {
-                    if near {
-                        t.near_culled += 1;
-                        t.near_tris += u32::from(!p.quad);
-                        (Fate::Culled, LeafPath::Near)
-                    } else {
-                        match off_screen.then(off) {
-                            Some((true, test)) => (Fate::OffScreen, LeafPath::OffScreen { test }),
-                            tested => (
-                                Fate::Linked,
-                                LeafPath::Linked {
-                                    test: tested.map(|x| x.1),
-                                },
-                            ),
-                        }
-                    }
+                    (off_screen, false)
                 }
+            };
+            let near = depth().1 < 0x10;
+            match (tests && (test_first || !near)).then(off) {
+                Some((true, test)) => (Fate::OffScreen, LeafPath::OffScreen { test }),
+                _ if near => {
+                    t.near_culled += 1;
+                    t.near_tris += u32::from(!p.quad);
+                    (Fate::Culled, LeafPath::Near)
+                }
+                tested => (
+                    Fate::Linked,
+                    LeafPath::Linked {
+                        test: tested.map(|x| x.1),
+                    },
+                ),
             }
         };
         if split && p.quad {
-            use legaia_engine_battle_loop::grounded_cost as gc;
             // The leaf's own rejects, the first half's winding and the
             // off-screen test whatever the word, price the quad; the tally
             // keeps the kind-19 reading of it.
-            let dropped = (nclip(c[0], c[1], c[2]) < 0) || off().0;
-            t.path_cycles += gc::split_quad_pass_cycles(dropped);
+            let dropped = first < 0 || off().0;
+            t.path_cycles += split_quad_pass_cycles(dropped);
             t.split_quads += u32::from(!dropped);
-        } else if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, bank2) {
+        } else if let Some(costs) = &run.costs {
             let half = second_half && !matches!(path, LeafPath::Winding | LeafPath::Near);
-            let pass = match bank {
-                LeafBank::Plain => plain_leaf_pass_cycles(p.kind, path, half),
-                _ => None,
-            }
-            .unwrap_or_else(|| leaf_pass_cycles(row, path, half));
+            let pass = costs.pass(path, half);
             t.path_cycles += pass;
             // The same pass on bank 1's leaf, which the kind would run there.
-            if bank2
-                && let Some(one) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, false)
-                && one != row
-            {
-                t.bank2_saved_cycles += leaf_pass_cycles(one, path, half).saturating_sub(pass);
+            if let Some(one) = &run.bank_1 {
+                t.bank2_saved_cycles += one.pass(path, half).saturating_sub(pass);
             }
         }
         if let (Fate::Linked, Some((out, semi))) = (fate, sinks.packets.as_mut()) {
             out.push(LinkedPacket {
-                bucket: link_bucket(sum, p.quad),
-                ..linked_packet(p, &c, bank2, *semi)
+                bucket: link_bucket(i64::from(depth().0), p.quad),
+                ..linked_packet(p, &[c0, c1, c2, c3], bank2, *semi)
             });
         }
         if let Some(w) = sinks.pages.as_mut() {
-            let far = c[..k].iter().map(|x| x.2).max().unwrap_or(0);
+            let link = || {
+                let far = c0.2.max(c1.2).max(c2.2).max(c3.2);
+                (i64::from(depth().1), far)
+            };
             match (fate, p.gpu.textured) {
-                (Fate::Linked, true) => w.link(otz, far, p.gpu.tsb),
+                (Fate::Linked, true) => {
+                    let (otz, far) = link();
+                    w.link(otz, far, p.gpu.tsb);
+                }
                 (_, true) => {}
-                (Fate::Linked, false) => w.untextured(Some((otz, far))),
+                (Fate::Linked, false) => w.untextured(Some(link())),
                 (_, false) => w.untextured(None),
             }
         }
-        // Bank 0's two leaves run on a console within a dozen cycles of what
-        // the flat triangle's and the cued quad's do, which stand in there.
-        let tallied = bank2 || (bank == LeafBank::Plain && p.kind == 18);
-        if let Some(row) = legaia_engine_battle_loop::derived_cost::leaf_row(p.kind, tallied) {
-            t.leaves[row][match fate {
-                Fate::Linked => 0,
-                Fate::OffScreen => 1,
-                Fate::Culled => 2,
-            }] += 1;
+        if let Some(row) = run.tallied {
+            t.leaves[row][fate as usize] += 1;
         }
-        match (p.quad, fate) {
-            (false, Fate::Linked) => t.tris_linked += 1,
-            (false, Fate::OffScreen) => t.tris_off_screen += 1,
-            (false, Fate::Culled) => t.tris_culled += 1,
-            (true, Fate::Linked) => t.quads_linked += 1,
-            (true, Fate::OffScreen) => t.quads_off_screen += 1,
-            (true, Fate::Culled) => t.quads_culled += 1,
-        }
+        fates[usize::from(p.quad)][fate as usize] += 1;
     }
+    [t.tris_linked, t.tris_off_screen, t.tris_culled] = fates[0];
+    [t.quads_linked, t.quads_off_screen, t.quads_culled] = fates[1];
     t
 }
 
@@ -833,7 +1005,8 @@ impl LeafBank {
     }
 }
 
-/// How a census primitive leaves its leaf.
+/// How a census primitive leaves its leaf, in the order `PrimTally::leaves`
+/// counts them.
 #[derive(Clone, Copy)]
 enum Fate {
     Linked,
@@ -1077,8 +1250,7 @@ pub fn battle_link_count(
     scratch.retail_rules = world.toggles.battle_derived_frame_cost
         || world.toggles.battle_grounded_frame_cost
         || world.toggles.battle_census_retail_culls;
-    scratch.bodies.clear();
-    scratch.packets.clear();
+    scratch.begin();
     let pose = world.battle_cam_pose();
     // The camera the window composes, `cam` (the focus on the scaled stage);
     // the aspect does not move a cull.
@@ -1125,7 +1297,11 @@ pub fn battle_link_count(
     out.stage_tally = units.prims;
     if world.battle_ground_grid_drawn() {
         let cells = legaia_scene_formats::battle_backdrop::GRID_CELLS as i16;
-        let walk = grid::grid_walk(&pose, BATTLE_WORLD_SCALE, cells, cells);
+        let walk = match &scratch.grid {
+            Some((at, walk)) if *at == pose => *walk,
+            _ => grid::grid_walk(&pose, BATTLE_WORLD_SCALE, cells, cells),
+        };
+        scratch.grid = Some((pose, walk));
         out.grid = (walk.kept * grid::QUADS_PER_CELL) as u32;
         units.grid_cells = Some(walk.kept as u32);
         units.grid_walk_cycles = walk.cycles;
@@ -1133,7 +1309,20 @@ pub fn battle_link_count(
     let actor_cam = cam * Mat4::from_scale(Vec3::splat(BATTLE_WORLD_SCALE));
     let outdoor = world.battle.stage_outdoor;
     for (i, a) in world.actors.iter().enumerate() {
-        if a.tmd_binding.is_none() || !world.actor_slot_drawn(i) || world.battle_body_hidden(i) {
+        if a.tmd_binding.is_none() || !world.actor_slot_drawn(i) {
+            continue;
+        }
+        if world.battle_body_hidden(i) {
+            // Off screen on a zero colour word, which its draw tick tests
+            // behind the frame's effect walker.
+            if world.battle_body_node_dark(i)
+                && let Some(plan) =
+                    world.battle_actor_draw_plan(i, Some(&pose), BATTLE_WORLD_SCALE, outdoor)
+                && plan.dispatched
+            {
+                units.grounded.dark_ticks[usize::from((3..7).contains(&plan.seat))] += 1;
+                units.grounded.tinted_nodes[1] |= 1u16.checked_shl(i as u32).unwrap_or(0);
+            }
             continue;
         }
         let Some(key) = body_key(world, i) else {
@@ -1147,8 +1336,13 @@ pub fn battle_link_count(
             continue;
         };
         if !plan.drawn {
+            if plan.dispatched {
+                units.grounded.dark_ticks[usize::from((3..7).contains(&plan.seat))] += 1;
+                units.grounded.tinted_nodes[1] |= 1u16.checked_shl(i as u32).unwrap_or(0);
+            }
             continue;
         }
+        units.grounded.tinted_nodes[0] |= 1u16.checked_shl(i as u32).unwrap_or(0);
         if a.active && casts_shadow(a, &plan) {
             out.shadows += SHADOW_COLUMNS;
             // The disc is a shape-`0` build inside the body draw, linked
@@ -1315,7 +1509,7 @@ pub fn battle_link_count(
             .then_some(true);
         let word = legaia_engine_battle::battle_afterimage::ghost_draw_word(g.color);
         scratch.bank = LeafBank::of(word, 1);
-        let own = scratch.packets.len();
+        scratch.deeper = GHOST_BUCKETS;
         let (n, objects, tally) = count_body(
             mesh,
             Some(&g.pose.bone_outputs),
@@ -1327,9 +1521,7 @@ pub fn battle_link_count(
         );
         scratch.bank = LeafBank::default();
         scratch.collect = None;
-        for p in &mut scratch.packets[own..] {
-            p.bucket += GHOST_BUCKETS;
-        }
+        scratch.deeper = 0;
         // The ghost walk re-draws through the body's node, whose `+0x7A` it
         // leaves alone.
         let shatters = world.toggles.battle_leaf_shatter && world.battle_actor_shatter(i).is_some();
@@ -1530,14 +1722,48 @@ fn count_effects(
         .stage
         .as_ref()
         .map(|_| legaia_render_kernels::gte::PartCameraPose::from_battle(pose));
+    let mut n = 0;
+    let kind4 = world.active_effect_kind4_draws();
+    for k in &kind4 {
+        // A node's mesh holds its quads as triangle pairs, or, under the
+        // tessellating bank, each quad as the sixteen `GT3`s it links.
+        let tris = (k.mesh.indices.len() / 3) as u32;
+        let links = if k.tessellated { tris } else { tris / 2 };
+        tally_kind4_build(k.builder, tris, k.tessellated, units);
+        units.effect_build_cycles += k.build_cycles;
+        // A node with its `+0x7A` up hands the mesh it built to the shatter
+        // renderer (`0x8001BD70`), one object of the builder's quads: Water
+        // Crystals' shell is `8` nodes of `736` quads.
+        if k.shattered && world.toggles.battle_leaf_shatter {
+            units.shatter_objects += 1;
+            units.shatter_quads += tris / 2;
+            leaf_walks::shatter_node(tris / 2, units);
+            n += tris;
+            continue;
+        }
+        // One with its `+0x42` up hands it to the table renderer, as a part.
+        if k.object_effect_kind != 0 && world.toggles.battle_far_arm_parts {
+            units.floor_clip_objects += 1;
+            leaf_walks::table_node(tris / 2, units);
+            continue;
+        }
+        n += links;
+        units.objects += 1;
+        units.prims.groups += 1;
+        units.prims.evicting_groups += u32::from(!k.tessellated);
+        if k.tessellated {
+            units.prims.tris_linked += links;
+        } else {
+            units.prims.quads_linked += links;
+        }
+    }
     // No shadows here: the body pass counts them.
-    let fx = legaia_engine_world_views::effect_draws::effect_model_draws(
+    let fx = legaia_engine_world_views::effect_draws::effect_model_draws_over(
         world,
         part_cam.as_ref(),
-        |_| None,
+        kind4,
     );
     let single = Faces::of_word(BATTLE_BODY_NCLIP);
-    let mut n = 0;
     for p in &fx.parts {
         let Some((_, mesh)) = geom.parts.get(&p.draw.model_index) else {
             continue;
@@ -1600,39 +1826,6 @@ fn count_effects(
         if let Some((_, mesh)) = geom.parts.get(&e.index) {
             let m = *fx_cam * Mat4::from_cols_array(&e.model);
             n += count_mesh(mesh, &m, Faces::Both, false, units, scratch);
-        }
-    }
-    for k in world.active_effect_kind4_draws() {
-        // A node's mesh holds its quads as triangle pairs, or, under the
-        // tessellating bank, each quad as the sixteen `GT3`s it links.
-        let tris = (k.mesh.indices.len() / 3) as u32;
-        let links = if k.tessellated { tris } else { tris / 2 };
-        tally_kind4_build(k.builder, tris, k.tessellated, units);
-        units.effect_build_cycles += k.build_cycles;
-        // A node with its `+0x7A` up hands the mesh it built to the shatter
-        // renderer (`0x8001BD70`), one object of the builder's quads: Water
-        // Crystals' shell is `8` nodes of `736` quads.
-        if k.shattered && world.toggles.battle_leaf_shatter {
-            units.shatter_objects += 1;
-            units.shatter_quads += tris / 2;
-            leaf_walks::shatter_node(tris / 2, units);
-            n += tris;
-            continue;
-        }
-        // One with its `+0x42` up hands it to the table renderer, as a part.
-        if k.object_effect_kind != 0 && world.toggles.battle_far_arm_parts {
-            units.floor_clip_objects += 1;
-            leaf_walks::table_node(tris / 2, units);
-            continue;
-        }
-        n += links;
-        units.objects += 1;
-        units.prims.groups += 1;
-        units.prims.evicting_groups += u32::from(!k.tessellated);
-        if k.tessellated {
-            units.prims.tris_linked += links;
-        } else {
-            units.prims.quads_linked += links;
         }
     }
     // What those nodes' quads cost, each by the way it leaves its leaf, on
@@ -2030,6 +2223,9 @@ fn census_diag() -> bool {
 }
 
 #[cfg(test)]
+mod plain_tally_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -2053,6 +2249,7 @@ mod tests {
     fn quad_object(z: f32, half: f32, centre: [f32; 2]) -> LinkObject {
         let [cx, cy] = centre;
         LinkObject {
+            id: 0,
             // Counter-clockwise in NDC as (v0, v1, v2).
             verts: vec![
                 [(cx - half) * z, (cy - half) * z, z],
@@ -2068,6 +2265,7 @@ mod tests {
             }],
             groups: 1,
             gouraud_textured_groups: 1,
+            untextured: false,
         }
     }
 
@@ -2082,6 +2280,55 @@ mod tests {
             &mut LinkScratch::default(),
         )
         .linked()
+    }
+
+    /// A held tally answers for the object it was made of under the same
+    /// transform, packets and all, and for nothing else.
+    #[test]
+    fn a_held_tally_is_the_count_it_stands_for() {
+        let retail = || LinkScratch {
+            retail_rules: true,
+            collect: Some(true),
+            ..Default::default()
+        };
+        let object = |id: u64, z: f32| LinkObject {
+            id,
+            ..quad_object(z, 0.2, [0.0, 0.0])
+        };
+        let moved = [([4i16, 0, 9], [0i16, 300, 0])];
+        let (near, far) = (object(1, 400.0), object(2, 900.0));
+        let mut held = retail();
+        // Each frame's draws: the object, its bone and how deep it links.
+        type Draw<'a> = (&'a LinkObject, Option<&'a Bone>, u32);
+        let still: [Draw; 3] = [(&near, None, 0), (&far, None, 0), (&near, None, 20)];
+        let posed: [Draw; 3] = [
+            (&near, Some(&moved[0]), 0),
+            (&far, None, 0),
+            (&near, None, 7),
+        ];
+        let fewer: [Draw; 2] = [(&far, None, 0), (&near, None, 20)];
+        for frame in [&still[..], &still, &posed, &posed, &fewer, &still, &fewer] {
+            held.begin();
+            let mut fresh = retail();
+            for &(o, bone, deeper) in frame {
+                (held.deeper, fresh.deeper) = (deeper, deeper);
+                let count =
+                    |s: &mut LinkScratch| tally_object(o, bone, true, &EYE, Faces::Both, false, s);
+                assert_eq!(count(&mut held), count(&mut fresh));
+            }
+            assert_eq!(held.packets, fresh.packets);
+            assert_eq!(held.packets.len(), frame.len());
+        }
+        // The hold is what answers: a doctored tally comes back.
+        held.begin();
+        held.held[0].tally.path_cycles = 1;
+        held.deeper = 0;
+        let mut count = |o: &LinkObject| {
+            tally_object(o, None, true, &EYE, Faces::Both, false, &mut held).path_cycles
+        };
+        assert_eq!(count(&far), 1);
+        // One whose vertices were staged since is counted every time.
+        assert_ne!(count(&object(0, 400.0)), 1);
     }
 
     /// A shattering mesh counts its drawn objects, vertices and shards, and

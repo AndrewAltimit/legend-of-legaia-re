@@ -115,6 +115,38 @@ is scored. The baseline also holds the sets the gate leaves out: `seru-level`, `
 `monster-death`, `enemy-gaps`, `enemy-seats` and the rest of `strike`. The gate prints how many of its films it did
 not run.
 
+### Reusing an earlier run
+
+```bash
+scripts/ci/film-strict.py --gate --out target/films-b --reuse target/films-a
+```
+
+Between two merges, `--reuse DIR` takes a film from an earlier `--out` directory when nothing the
+film is made from has changed, and films the rest. Each film's directory has a `film-key.json` with
+one digest per input ([`film_reuse.py`](../../../scripts/ci/film_reuse.py)):
+
+| Input | How it is compared |
+|---|---|
+| `legaia-engine`, `pcsxr-state` | the binary's bytes |
+| The driver and every script it imports | bytes, with the Python version |
+| The film's line and `--engine-env` | text |
+| `LEGAIA_*`, `WGPU_*` and the graphics driver's variables | text |
+| `scenarios.toml`, the save states the film reads | bytes |
+| The recording and the `--cast-ram` capture | bytes; the raw frames by size, inode, mtime and ctime |
+| The disc image and the extracted tree | size, inode, mtime and ctime; `PROT.DAT`, `SCUS_942.54` and `CDNAME.TXT` by bytes |
+| The graphics driver and the kernel | their version text |
+
+For each film the run prints `taken over`, or `filmed` with the names of the inputs that changed.
+The report has a digest too, so an edited report is not reused. `film-strict.py --self-test` changes
+each input in turn, with its mtime restored, and checks that the film is refused.
+
+A reused score says nothing new about the engine, so the full gate does not pass the flag, and
+`film-strict.py` refuses it together with `--propose`, `--bless` and `--page`.
+
+The engine's binary is the smallest unit the key can use. A list of the code each film ran would
+allow finer reuse, but it would miss a change to a constant, a type's layout, a table or a branch
+that starts to be taken, and each of those can change a film that never ran the edited line.
+
 ## The step agreement table
 
 [`film-step-agreement.py`](../../../scripts/ci/film-step-agreement.py) compares the frame steps

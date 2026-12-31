@@ -82,8 +82,12 @@ fn opening_the_pause_menu_in_a_no_save_scene_greys_the_save_row() {
         }
     }
 
-    // Closing and re-opening re-samples rather than caching a stale gate.
+    // Closing and re-opening re-samples rather than caching a stale gate. The
+    // close also restarts the battle pre-stage's loader, which the menu load
+    // had parked (`DAT_8007B648 = 0` at `0x800243D0`).
+    session.host.world.park_battle_prestage();
     session.close_field_menu();
+    assert!(!session.host.world.battle_prestage_parked());
     session.open_field_menu();
     assert!(
         !session

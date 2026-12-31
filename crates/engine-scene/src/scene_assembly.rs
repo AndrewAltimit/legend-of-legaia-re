@@ -629,7 +629,7 @@ pub fn is_sky_mesh(mesh: &legaia_tmd::mesh::VramMesh) -> bool {
 
 /// Whether a model's vertices reach far enough for [`sky_shell`] to make
 /// anything of a mesh built from it: every arm of that rule asks for 1900
-/// units on a level axis. A scene has hundreds of meshes and at most a few
+/// units on a level axis and more than 600 of height. A scene has hundreds of meshes and at most a few
 /// skies, and the build is what costs.
 pub fn may_be_sky(tmd: &legaia_tmd::Tmd) -> bool {
     let span = |axis: fn(&legaia_tmd::Vector) -> i16| {
@@ -638,7 +638,7 @@ pub fn may_be_sky(tmd: &legaia_tmd::Tmd) -> bool {
             .fold((i32::MAX, i32::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
         i64::from(max) - i64::from(min)
     };
-    span(|v| v.x) >= 1900 || span(|v| v.z) >= 1900
+    span(|v| v.y) > 600 && (span(|v| v.x) >= 1900 || span(|v| v.z) >= 1900)
 }
 
 /// The sky shell of a built mesh, for the reflected copy a view wider than
@@ -726,8 +726,9 @@ mod tests {
         assert!(sky(&[[0, 0, -950], [0, -1200, 950]]));
         assert!(!sky(&[[-950, 0, 0], [949, -1200, 0]]));
         assert!(!sky(&[[0, 0, 0], [0, -4000, 0]]), "height alone is none");
+        assert!(!sky(&[[-4000, 0, 0], [4000, -600, 0]]), "nor width alone");
         assert!(!sky(&[]));
-        assert!(sky(&[[i16::MIN, 0, 0], [i16::MAX, 0, 0]]));
+        assert!(sky(&[[i16::MIN, 0, 0], [i16::MAX, -601, 0]]));
     }
 
     fn draw(rot_x: u16, rot_y: u16, rot_z: u16) -> EnvDraw {

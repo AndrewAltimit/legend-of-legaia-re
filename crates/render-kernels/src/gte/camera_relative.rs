@@ -178,16 +178,40 @@ impl PartCameraPose {
     /// flip undone ([`part_model_place`]), then `R * (p - focus) + tr_unit`
     /// over the base scale.
     pub fn eye_point(&self, p: [f32; 3], frame_flip: bool) -> [f32; 3] {
-        let r = camera_rotation(self.pitch, self.yaw, self.roll);
+        self.eye_view(frame_flip).point(p)
+    }
+
+    /// [`Self::eye_point`] for a run of points: the camera's turn composed
+    /// once.
+    pub fn eye_view(&self, frame_flip: bool) -> PartEyeView<'_> {
+        PartEyeView {
+            cam: self,
+            turn: camera_rotation(self.pitch, self.yaw, self.roll),
+            frame_flip,
+        }
+    }
+}
+
+/// A part camera with its rotation composed ([`PartCameraPose::eye_view`]).
+pub struct PartEyeView<'a> {
+    cam: &'a PartCameraPose,
+    turn: [f32; 16],
+    frame_flip: bool,
+}
+
+impl PartEyeView<'_> {
+    /// [`PartCameraPose::eye_point`] of `p`.
+    pub fn point(&self, p: [f32; 3]) -> [f32; 3] {
+        let (cam, r) = (self.cam, &self.turn);
         let d = [
-            p[0] - self.focus[0],
-            if frame_flip { -p[1] } else { p[1] } - self.focus[1],
-            p[2] - self.focus[2],
+            p[0] - cam.focus[0],
+            if self.frame_flip { -p[1] } else { p[1] } - cam.focus[1],
+            p[2] - cam.focus[2],
         ];
         // Column-major `r[c * 4 + row]`.
         std::array::from_fn(|row| {
             let e = r[row] * d[0] + r[4 + row] * d[1] + r[8 + row] * d[2];
-            (e + self.tr_unit[row]) * self.base_scale
+            (e + cam.tr_unit[row]) * cam.base_scale
         })
     }
 }

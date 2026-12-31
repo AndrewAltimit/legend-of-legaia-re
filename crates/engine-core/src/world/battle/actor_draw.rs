@@ -62,6 +62,10 @@ pub struct BattleActorDrawPlan {
     /// near-plane gate (view depth `>= 0xA1`) and the draw tick's colour /
     /// grey-gate verdict.
     pub drawn: bool,
+    /// Whether the render dispatcher calls the body's draw tick at all: the
+    /// near-plane gate alone. A dispatched body its colour word drops still
+    /// runs the tick's head, the frame's effect walker with it.
+    pub dispatched: bool,
     /// The tint pass's writes (`+0x74` / `+0x78`).
     pub tint: tint::BattleTint,
     /// The colour word the draw sees - the tint's, or the grey stamp.
@@ -623,6 +627,7 @@ impl World {
         let dispatched = tick::dispatch_draws(node_flags, view_z);
         Some(BattleActorDrawPlan {
             drawn: dispatched && verdict.drawn(),
+            dispatched,
             tint: t,
             draw_colour: verdict.colour,
             grey_stamped: verdict.colour != t.colour,
@@ -663,7 +668,10 @@ impl World {
         let row = b
             .shatter_row
             .map_or_else(Default::default, |id| self.shatter_row(id));
-        legaia_render_kernels::shatter::ShatterInput::new(b.shatter as i16, row)
+        legaia_render_kernels::shatter::ShatterInput::new(
+            b.node_shatter.unwrap_or(b.shatter) as i16,
+            row,
+        )
     }
 
     /// Whether battle body `actor_idx` is off screen under a hide: its
@@ -688,6 +696,14 @@ impl World {
             a.battle.render_flag == legaia_engine_battle_vm::battle_target_group::RENDER_FLAG_HIDDEN
                 && a.battle.render_color == 0
         })
+    }
+
+    /// Whether battle body `actor_idx`'s hide is a zero colour word on a node
+    /// the render dispatcher still visits, not a seat with no node yet: its
+    /// draw tick runs its head (`0x800480D8..0x800481CC`) and drops the body.
+    // REF: FUN_800480D8
+    pub fn battle_body_node_dark(&self, actor_idx: usize) -> bool {
+        self.battle_body_hidden(actor_idx) && !self.summon_seat_behind_poll(actor_idx)
     }
 
     /// Whether the smooth battle camera carries the lens through party body

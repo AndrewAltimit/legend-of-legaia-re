@@ -173,10 +173,45 @@ impl Renderer {
     /// those writes and retires the buffers the last frame dropped: a capture
     /// child that skips [`Self::render`] for thousands of frames calls this
     /// instead, or it holds every frame's meshes until its capture.
+    ///
+    /// It opens a frame of the buffer pool as [`Self::render`] does. A pool
+    /// left on one frame takes no dropped mesh buffer back into use: every
+    /// frame makes its buffers anew, and the pool holds the old ones up to its
+    /// cap, a quarter of a gigabyte of graphics memory a child.
     pub fn flush_frame_uploads(&self) {
+        self.mesh_buffers.next_frame();
         self.flush_mesh_rewrites();
         self.submit(std::iter::empty());
         let _ = self.device.poll(wgpu::PollType::Poll);
+    }
+
+    /// Whether [`Self::draw_kept_frame`] stands in for [`Self::render`]: the
+    /// frame draws into the native target, and PSX mode keeps it for the
+    /// frames that build on it ([`Self::set_frame_ring_keep`]).
+    fn keeps_frames_unpresented(&self) -> bool {
+        self.native.is_some()
+            && self.psx_mode.get()
+            && (self.frame_persist.get() || self.frame_ring_keep.get())
+    }
+
+    /// Draw a frame as [`Self::render`] does and keep it for the frames that
+    /// build on it, without showing it: a capture child's window is seen by
+    /// nobody, and its present waits for the display's refresh. Where no frame
+    /// is kept (no native target, or PSX mode off) this is [`Self::render`].
+    pub fn draw_kept_frame(&self, target: RenderTarget<'_>) -> Result<()> {
+        match &self.native {
+            Some(native) if self.keeps_frames_unpresented() => {
+                self.mesh_buffers.next_frame();
+                if self.frame_persist.get() {
+                    self.load_persisted_frame(&native.texture);
+                }
+                self.encode_frame(target, &native.view)?;
+                self.store_persisted_frame();
+                super::super::gpu_time::end_frame(&self.device, &self.queue);
+                Ok(())
+            }
+            _ => self.render(target),
+        }
     }
 
     /// Render one frame into an offscreen texture at the current surface

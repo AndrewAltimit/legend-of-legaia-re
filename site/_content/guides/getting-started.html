@@ -88,7 +88,7 @@
       <tr><td>USA, <code>SCUS-94254</code></td><td>Everything. The project is built and measured against this disc.</td></tr>
       <tr><td>A randomized or translated copy of the USA disc</td><td>Plays like the USA disc.</td></tr>
       <tr><td>A translation patch (<code>.ppf</code>, <code>.xdelta</code>) or language pack (<code>.yaml</code>)</td><td>Applied by the launcher to a copy of your disc (<a href="installing-mods.html#translations">Playing in another language</a>).</td></tr>
-      <tr><td>French, German, Italian or Spanish, <code>SCES-01944</code> to <code>SCES-01947</code></td><td>Extracts and views like the USA disc. Plays experimentally in the desktop game, Legaia Explorer and the browser.</td></tr>
+      <tr><td>French, German, Italian or Spanish, <code>SCES-01944</code> to <code>SCES-01947</code></td><td>Extracts and views like the USA disc. Plays in the desktop game, Legaia Explorer and the browser.</td></tr>
       <tr><td>English European or Japanese</td><td>Recognised by name, but does not play.</td></tr>
     </tbody>
   </table>
@@ -100,7 +100,7 @@
   <p><code>disc-extract verify</code> compares the image's SHA-256 with a short list of known images, and every sector with its own checksum. <code>legaia-extract</code> makes the same check at the start of an extraction. A known USA image prints:</p>
 <pre><code>[ok] all 198433 sectors match their checksums
 [ok] matches: Legend of Legaia (USA) - SCUS-94254 - Mode2/2352 .bin</code></pre>
-  <p>Known French, German, Italian and Spanish images print the same line with their own release and serial, marked <code>(experimental)</code>. Other results:</p>
+  <p>Known French, German, Italian and Spanish images print the same line with their own release and serial. Other results:</p>
   <ul class="bullets">
     <li><code>[damaged]</code>, with the number of bad sectors and the first file they are in. <a href="#make-a-disc-image">Make the image again</a>.</li>
     <li><code>[unknown]</code>, below the image's SHA-256: the image does not match a known one. It may be another release, a copy made by a different program, or a bad read. The extraction tools still run on it, but their fingerprints and offsets and the randomizer's patches are for the USA disc.</li>

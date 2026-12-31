@@ -3,7 +3,10 @@
 #   name, state, seconds, how the engine side plays (film: the walk film's session, child: the still's
 #   child with a pad script), the pad (`A-B:BTN` in vsyncs of the recording, B exclusive, or
 #   `BTN@FROM+EVERY` for a tap of three vsyncs). A `follow` at the end marks a film that plays through
-#   scene loads: the lag of each second is searched about the last one that fitted
+#   scene loads: the lag of each second is searched about the last one that fitted. A `replay` marks a
+#   fight played on retail's own frame steps and random words (`captures/film-retail/played-sound-steps`):
+#   its rolls part from the port's after a turn or two, and the row would score the rolls. The other fights
+#   (party_fight, gimard_capture, levelup, tetsu_fight) run at the port's own pace.
 #
 # Record one with scripts/mednafen/play-record.py. See docs/subsystems/audio/pcm.md, "Played sound".
 house_in door_warp_rim_elm_to_mei_house 30 film 5-120:UP
@@ -18,14 +21,14 @@ menu_close menu_status_town 30 film 80-84:CIRCLE,120-124:CIRCLE,180-184:CIRCLE,2
 levelup_field noa_levelup_field_pre 60 film 5-400:UP,410-800:DOWN,810-1200:UP,1210-1600:DOWN
 credits ending_vignette_rimelm_walkaway 120 film 900-901:L2
 party_fight party_battle_gobu_gobu 120 child CROSS@30+30
-map_fight overworld_battle_bg_angle_a 120 child CROSS@30+30
+map_fight overworld_battle_bg_angle_a 120 child CROSS@30+30 replay
 gimard_capture rim_elm_gimard_seru_capture_before 60 child CROSS@60+40
 levelup noa_levelup_fight_pre 60 child CROSS@60+40
 fishing minigame_fishing 60 child CROSS@60+90
 baka minigame_baka_fighter 60 child CROSS@60+30
 # The state was saved in the debug menu's Muscle Dome, so retail leaves the bout for game modes 0
 # and 1 (the debug menu) at vsync 3344, second 55. The port has no such menu.
-dome minigame_muscle_dome 55 child CROSS@60+40
+dome minigame_muscle_dome 55 child CROSS@60+40 replay
 # The New Game scene from its first shot, the pause menu's screens, a level-up's banner, the ending's
 # banner scene, and the whole credits: their theme loops at 195 s, so the film holds three loop points.
 opening new_game_cutscene_intro_a 180 film 1-2:L2 follow
