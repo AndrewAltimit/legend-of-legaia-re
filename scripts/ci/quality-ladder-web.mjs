@@ -12,6 +12,7 @@
 // and PSX rasterisation never engage it, on a page that does engage with them off; every
 // localStorage key is byte-identical after the ladder fired and after its undo; the option
 // boxes and the engine's options still read the player's choice while the rung is in force.
+// Temporal AA and the ambient occlusion have to outlive every upscale quality and a resize.
 // Without a disc or bundle the page half says it skipped: a skip is not a pass of that half.
 //
 // Exit 1 with every failure listed.
@@ -255,6 +256,37 @@ if (!disc || !fs.existsSync(disc) || !playBundle(site)) {
       if (i === 5) check(steps.join() === 'ssao,lines720,scale75,scale50,shadows', `the rungs from 1080 lines: ${steps.join()}`);
     }
     check(lines.join() === '1920x1080,1280x720,960x540,640x360', `the canvas steps down: ${lines.join()}`);
+    await page.context().close();
+  }
+  {
+    /* The player's own steps: temporal AA and the ambient occlusion stay up through every
+     * *Upscale quality* and a canvas of another size, and a lower step never costs more
+     * ambient occlusion. */
+    const page = await fresh();
+    await enter(page);
+    let least = Infinity;
+    for (const [step, scale] of [['native', 1], ['quality', 1], ['balanced', 1], ['performance', 1], ['performance', 0.75], ['native', 0.75]]) {
+      const got = await page.evaluate(([step, scale]) => {
+        for (const [id, value] of [['play-temporal-aa', 'taa'], ['play-temporal-aa-quality', step]]) {
+          const box = document.getElementById(id);
+          box.value = value;
+          box.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        const v = window.__playView, r = v.renderer;
+        r.canvas.width = 960 * scale;
+        r.canvas.height = 720 * scale;
+        for (let i = 0; i < 3; i++) v._frame();
+        const ao = r._ssaoPass && r._ssaoPass.targets;
+        return { taa: !r._taaBroken && !!v._taaPass && !!v._taaPass.targets, ssao: !r._ssaoBroken && !!ao,
+          rows: r.lastTaa && r.lastTaa[44], texels: ao && ao.aw * ao.ah };
+      }, [step, scale]);
+      const at = `${step} at ${720 * scale} lines (3D at ${got.rows})`;
+      check(got.taa && got.ssao, `temporal AA and ambient occlusion are up: ${at}`);
+      if (scale === 1) {
+        check(got.texels <= least, `no more ambient occlusion than the step before: ${at}, ${got.texels} texels`);
+        least = got.texels;
+      }
+    }
     await page.context().close();
   }
   {

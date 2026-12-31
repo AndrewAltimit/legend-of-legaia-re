@@ -308,7 +308,7 @@ void main() {
       const gl = this.gl;
       if (!this.targets) return;
       const t = this.targets;
-      for (const x of [t.scene, t.motion, t.hist[0], t.hist[1]]) {
+      for (const x of [t.scene, t.hist[0], t.hist[1]]) {
         gl.deleteFramebuffer(x.fbo);
         gl.deleteTexture(x.tex);
       }
