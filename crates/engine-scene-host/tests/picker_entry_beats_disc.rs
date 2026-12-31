@@ -783,3 +783,40 @@ fn held_rows_are_consistent() {
         }
     }
 }
+
+/// A selector visit to a scene whose beat has already played is seated as
+/// any other visit: the beat's own tile can be one only its script walks the
+/// party off (`son`'s, on the far bank of its water).
+#[test]
+fn a_spent_beat_leaves_the_visitor_free_to_walk() {
+    let Some(disc) = disc_path() else {
+        eprintln!("[skip] LEGAIA_DISC_BIN unset");
+        return;
+    };
+    let mut host = SceneHost::open_disc(&disc).expect("open disc host");
+    let index = host.index.clone();
+    let man = scene_man(&index, "son").expect("son MAN");
+    let mf = legaia_scene_formats::man_section::parse(&man).expect("son MAN parses");
+    let beat = PICKER_ENTRY_BEATS
+        .iter()
+        .find(|b| b.scene == "son")
+        .expect("son's row");
+    let (c1, _) = legaia_engine_field::man_field_scripts::partition2_record_gates(
+        &mf,
+        &man,
+        usize::from(beat.record),
+    )
+    .expect("the record's gates");
+    assert!(!c1.is_empty(), "the beat plays once");
+    for f in c1 {
+        host.world.system_flag_set(f);
+    }
+    assert!(host.arm_picker_story_entry("son"));
+    host.enter_field_scene("son", 0).expect("enter son");
+    let seat = host.picker_seat.as_ref();
+    assert!(
+        matches!(seat, Some(PickerSeat::Arrival { .. })),
+        "{}",
+        describe_seat(seat)
+    );
+}
