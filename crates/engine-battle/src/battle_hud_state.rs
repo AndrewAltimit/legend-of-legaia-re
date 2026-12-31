@@ -847,8 +847,8 @@ impl BattleHud {
     /// ring: slot `(cursor + i) & 7` for `i` in `0..8`, from the slot the
     /// next push overwrites (the oldest) to the newest
     /// (`0x801DF700..0x801DF714`, the loop closing at `0x801DFDB8`). Every
-    /// live entry is drawn, several on one actor among them. An entry with
-    /// no ring slot (pushed out of band into [`Self::popups`]) comes first.
+    /// live entry is drawn, several on one actor among them, and a zero one
+    /// is passed over ([`DamagePopup::is_blank`]). An entry with no ring slot (pushed out of band into [`Self::popups`]) comes first.
     ///
     /// REF: FUN_801DF6B8
     pub fn popups_in_ring_order(&self) -> Vec<&DamagePopup> {
@@ -864,6 +864,7 @@ impl BattleHud {
                 out.push(&self.popups[i]);
             }
         }
+        out.retain(|p| !p.is_blank());
         out
     }
 

@@ -902,6 +902,22 @@ fn popups_in_ring_order_walk_every_entry_from_the_cursor() {
     assert_eq!(order, vec![16, 17, 21, 1, 2, 3, 4, 5]);
 }
 
+/// A hit of `0` takes its ring slot and draws nothing (`0x801DF730`).
+#[test]
+fn a_zero_hit_takes_a_ring_slot_and_draws_no_numeral() {
+    let mut hud = BattleHud::new();
+    for amount in 1..=8 {
+        hud.push_damage(3, amount);
+    }
+    hud.push_damage(3, 0);
+    let order: Vec<u16> = hud
+        .popups_in_ring_order()
+        .iter()
+        .map(|p| p.amount)
+        .collect();
+    assert_eq!(order, vec![2, 3, 4, 5, 6, 7, 8]);
+}
+
 #[test]
 fn a_let_go_cluster_opens_the_battle_frame_after_the_release() {
     let mut h = BattleHud::default();
