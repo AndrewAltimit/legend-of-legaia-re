@@ -280,6 +280,40 @@ uses a mode or the card screen, because these take all pad input.
 of the set), findings confirmed and written as replays, strict under
 `LEGAIA_SOAK_STRICT=1`.
 
+### Window runs
+
+The runs above press pad buttons only. A window run
+(`soak_harness/window_runs.rs`) drives the native play window's own frame code
+without a window or a renderer (`HeadlessPlayWindow`), so its input is
+everything a player at a keyboard has:
+
+- keys held, released and tapped, bound or not, the function keys and `Ctrl`
+  chords among them, and opposite directions held together
+- a controller's pad word, which can change on every tick or have every button
+  down
+- the window losing and gaining focus, closing, `Escape`, and pictures drawn at
+  any size
+- rows of the Tools page, jumps from the scene list, a shop and a fight, at any
+  moment
+
+A run has two halves. The first sends this input without looking at the game.
+Then everything is let go, and a player who does look takes the controller. They
+must walk 48 units and open and close the pause menu, through whatever scene,
+fight, menu or front-end screen the first half left. A run that cannot is a
+finding, named after the screen and mode it stopped in. So is a panic, a line
+the engine logs as an error, a value the `value` detector rejects, and a picture
+that stays black for 600 ticks while the player is free to walk.
+
+What this cannot see is what needs a renderer or a sound device: a GPU error, a
+load that holds the game, a sound that never stops. The
+[growth script](#long-sessions)'s `--keys` form covers the GPU.
+
+A finding is saved as a *tape*, a text file with one line a frame (`2x1 +Up tool:5`
+is two frames of one tick, the first pressing Up and picking the sixth row of
+the Tools page). `LEGAIA_SOAK_TAPE` replays one. `soak_window_smoke` runs six
+scenes on fixed seeds in every test run with a disc and accepts no finding.
+Fixed findings are tests in `crates/engine-shell/tests/odd_input_disc.rs`.
+
 ### The scene set
 
 The set has every CDNAME label that resolves to a playable scene (a kingdom
@@ -474,6 +508,12 @@ LEGAIA_SOAK_EXPANSION=1 LEGAIA_SOAK_SEEDS=24 LEGAIA_SOAK_FRAMES=12000 \
 # a long soak (report-only unless LEGAIA_SOAK_STRICT=1)
 LEGAIA_SOAK_SEEDS=30 LEGAIA_SOAK_FRAMES=18000 LEGAIA_SOAK_JOBS=8 LEGAIA_SOAK_TAG=big \
   cargo test -p legaia-engine-shell --profile release-test --test integration soak_harness::soak_long -- --nocapture
+
+# window runs: the long form, then one tape again, reduced into <tape>.reduced
+LEGAIA_SOAK_WINDOW=1 LEGAIA_SOAK_SEEDS=16 LEGAIA_SOAK_FRAMES=20000 LEGAIA_SOAK_TAG=keys \
+  cargo test -p legaia-engine-shell --profile release-test --test integration soak_harness::window_runs::soak_window_long -- --nocapture
+LEGAIA_SOAK_TAPE=$PWD/target/soak/keys/<run>.tape LEGAIA_SOAK_MINIMIZE=300 \
+  cargo test -p legaia-engine-shell --profile release-test --test integration soak_harness::window_runs::soak_window_replay -- --nocapture
 ```
 
 | variable | meaning |
@@ -497,6 +537,8 @@ LEGAIA_SOAK_SEEDS=30 LEGAIA_SOAK_FRAMES=18000 LEGAIA_SOAK_JOBS=8 LEGAIA_SOAK_TAG
 | `LEGAIA_SOAK_NO_ENCOUNTERS` | disarm the random-encounter roll (a triage control: a battle that still starts is scripted) |
 | `LEGAIA_SOAK_RETAIL` | soak under the hosts' retail mode (`--retail`, the play page's retail mode): the options screen's engine knobs pinned (`OptionsState::pin_retail`) and every fidelity toggle pinned (`WorldToggles::pin_retail`), so `retail_deviations` is empty. Each pad word is held for three frames, since the field reads the pad once per game pass |
 | `LEGAIA_SOAK_BARE` | skip the hosts' faithful-play arming and soak a bare `BootSession` (simplified talk, candidate-centre walls, walk-through NPCs) |
+| `LEGAIA_SOAK_WINDOW` | `soak_window_long`: seeds, frames, jobs, scenes and tag as above |
+| `LEGAIA_SOAK_TAPE` | `soak_window_replay`: the tape to play. `LEGAIA_SOAK_TRACE=N` prints where the game stands every N ticks |
 | `LEGAIA_SOAK_EXPANSION` / `LEGAIA_SOAK_PACK` | `soak_expansion`'s long form / the pack its runs activate (default `packs/sample`) |
 | `LEGAIA_SOAK_REDUCE` / `LEGAIA_SOAK_REDUCE_SIG` / `LEGAIA_SOAK_REDUCE_OUT` | `soak_reduce`: reduce a saved replay again, towards that signature (default: its recorded one), into that file |
 | `LEGAIA_SOAK_REDUCE_LIVE` | reduce a softlock with the pad live in its window instead of under the neutral-pad control (below) |
@@ -514,6 +556,34 @@ CARGO_PROFILE_RELEASE_TEST_OVERFLOW_CHECKS=true \
 CARGO_PROFILE_RELEASE_TEST_DEBUG_ASSERTIONS=true \
   cargo test -p legaia-engine-shell --profile release-test --test integration soak_harness::soak_long -- --nocapture
 ```
+
+## Long sessions
+
+Two scripts repeat the same round of play and print what the process holds after
+each round. A figure that climbs from round to round is a leak. One that rises
+and settles is a cache, or memory the allocator keeps.
+
+| script | plays | prints |
+|---|---|---|
+| [`scripts/engine/session-growth.py`](../../scripts/engine/session-growth.py) | the desktop game, in its window | resident memory, GPU memory (`nvidia-smi`), open files, threads, CPU time a frame |
+| [`scripts/engine/session-growth-web.mjs`](../../scripts/engine/session-growth-web.mjs) | the play page in headless Chromium | wasm memory, JS heap, DOM nodes, listeners, live WebGL objects, the browser's processes, script time a frame, page errors |
+
+```bash
+cargo build -p legaia-engine-shell --features test-control --profile dev-fast
+xvfb-run -a -s "-screen 0 2560x1440x24" \
+  python3 scripts/engine/session-growth.py --engine target/dev-fast/legaia-engine --out target/growth --rounds 20
+scripts/ci/build-wasm.sh --fast --only play
+node scripts/engine/session-growth-web.mjs --rounds 40
+```
+
+A round of the desktop script goes through a list of scenes, with the pause menu
+and a save and a load in each and a fight in every second one. It ends with a
+count of what was done and what the game refused. Read it before the figures: a
+round whose fights were all refused measures scene changes only.
+
+`session-growth.py --keys 300 --seed 7` sends random keys and window sizes to the
+real window instead, for that many seconds, and prints every error line the game
+logs.
 
 ## Reproducing and triaging a finding
 
