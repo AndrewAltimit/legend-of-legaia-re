@@ -193,6 +193,12 @@ The `rand()` and length rows of the garmel and ropeway films still differ. Compa
 - The ropeway: the Done band prices a flat `506..510` where retail's entries scatter `498..532` around the same mean. The ring keeps the maximum of sixteen entries, so retail's step stays at `3` while the port's falls to `2` sixty-three vsyncs in. The scatter is not a read, since the `--cd-trace` recording starts none between the band's first pass and the stream request. The retail interpreter with GPU DMA timed (`--mode dma`) prices the same frames `488..496` from a state inside them.
 - `jou_gala_ironhead_kill`: the shout's polled frames (`p_kind` loaded) take their length from the census work under the polls. `11` hblanks less closes one a vsync early (tick `417` against `418`), which moves every later `rand()` draw by a vsync.
 - `gaza2_s81_kill`: the results hold is a vsync short with any pricing, and the recording is the reason. The hold's second pass, the results frame, costs the port `1034` hblanks and takes four vsyncs at the span law's end of `6` (five at `20`). On the cached recording retail's takes five (its ring stores the clamp `0x2BC`) and the hold `256`. On a fresh `--cd-trace` recording (`captures/film-retail/_w75-s2b/gaza2-cd`) the same frame ends its work at `844.6` hblanks and takes four, and the hold reads the port's `255`.
+- The flute items (`0x98`, `0x99`): a frame of the cast prices about `5` hblanks under retail's.
+  States inside `0x99` on Gobu Gobu show the hidden monster's node dark and its tick leaving at its
+  head, as the port prices it. On one of them retail's tick pass and frame driver together take
+  `35442` cycles where the port's `ticks` column holds `14750`. The creature's own tick is among
+  what the column leaves out; the rest is not separated. The films' length does not show it. Grade
+  `capture`.
 - `rugi_flee`: the return load is two vsyncs short, for want of the field's reads in the price.
   Once the run-away succeeds the three monsters have no node, and retail runs the animation tick
   `FUN_80047430` for the three party seats alone. Priced so, the exit's last passes read `502..506`,
