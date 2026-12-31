@@ -9,7 +9,7 @@
 //! them another. Opening the library again asks again. That this happens on a
 //! player's computer is read from gilrs' source and has not been seen.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 /// The pauses before each try to open the library again after a fault.
@@ -64,6 +64,9 @@ pub struct Device {
 pub(crate) struct Reclass {
     /// Tries each controller has had since it was connected.
     tries: HashMap<Device, usize>,
+    /// The controllers whose try is already due: one can come twice in one
+    /// opening, once in the library's list and once by its connect event.
+    waiting: HashSet<Device>,
     due: Option<Instant>,
 }
 
@@ -71,6 +74,9 @@ pub(crate) struct Reclass {
 impl Reclass {
     /// `pad` came, or came back, in the wrong class.
     pub(crate) fn misread(&mut self, pad: Device, now: Instant) {
+        if !self.waiting.insert(pad.clone()) {
+            return;
+        }
         let tries = self.tries.entry(pad).or_default();
         if let Some(pause) = CLASS_AGAIN.get(*tries) {
             *tries += 1;
@@ -82,6 +88,7 @@ impl Reclass {
     /// The player disconnected `pad`: the next connect starts anew.
     pub(crate) fn left(&mut self, pad: &Device) {
         self.tries.remove(pad);
+        self.waiting.remove(pad);
     }
 
     /// Whether to open the library again now. Waits while a button is held,
@@ -89,7 +96,7 @@ impl Reclass {
     pub(crate) fn due(&mut self, now: Instant, button_held: bool) -> bool {
         let due = !button_held && self.due.is_some_and(|at| now >= at);
         if due {
-            self.due = None;
+            self.reopened();
         }
         due
     }
@@ -97,6 +104,7 @@ impl Reclass {
     /// The library was opened again for another reason.
     pub(crate) fn reopened(&mut self) {
         self.due = None;
+        self.waiting.clear();
     }
 }
 
@@ -144,5 +152,29 @@ mod tests {
         c.left(&pad);
         c.misread(pad, t + S * 100);
         assert!(c.due(t + S * 101, false), "plugged in again");
+    }
+
+    /// Windows can announce a controller that the library already listed: it
+    /// is then seen twice in one opening.
+    #[test]
+    fn a_pad_seen_twice_in_one_opening_uses_one_try() {
+        let t = Instant::now();
+        let pad = Device {
+            name: "Xbox".into(),
+            vendor: Some(0x045E),
+            product: Some(0x0B13),
+        };
+        let mut c = Reclass::default();
+        c.misread(pad.clone(), t);
+        c.misread(pad.clone(), t);
+        assert!(c.due(t + S, false), "the first try is after a second");
+        c.reopened();
+        c.misread(pad.clone(), t + S * 2);
+        c.misread(pad.clone(), t + S * 2);
+        assert!(!c.due(t + S * 5, false));
+        assert!(c.due(t + S * 6, false), "and there is a second");
+        c.reopened();
+        c.misread(pad, t + S * 7);
+        assert!(!c.due(t + S * 99, false));
     }
 }

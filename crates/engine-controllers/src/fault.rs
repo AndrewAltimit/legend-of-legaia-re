@@ -25,6 +25,10 @@ thread_local! {
 /// Panics on the library's threads since the program started.
 static THREAD_PANICS: AtomicU32 = AtomicU32::new(0);
 
+/// Held by each test that makes [`THREAD_PANICS`] go up or reads it.
+#[cfg(test)]
+pub(crate) static PANICS_IN_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// For a panic hook: whether this panic is the controller library's. It is
 /// then logged and noted for the [`Reader`](crate::Reader), and the hook has
 /// nothing left to do.
@@ -86,6 +90,7 @@ mod tests {
 
     #[test]
     fn a_library_panic_is_an_error_and_ours_is_not_touched() {
+        let _alone = PANICS_IN_TESTS.lock();
         watch();
         assert_eq!(call(|| 3), Ok(3));
         assert_eq!(call(|| -> i32 { panic!("a library fault") }), Err(Fault));

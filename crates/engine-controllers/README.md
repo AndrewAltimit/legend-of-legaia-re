@@ -28,8 +28,8 @@ as `legaia-engine`'s does. Every build profile of the workspace unwinds, which
 this needs.
 
 `LEGAIA_DIAG_PAD_FAULT` tests this. `thread` and `call` make the library fail
-on its thread or in a call, eight seconds after it opens. `class` makes a
-controller look wrongly classed. `:N` after the word repeats it N times.
+on its thread or in a call, eight seconds after it opens; `start` makes its
+thread fail while it opens. `class` makes a controller look wrongly classed. `:N` after the word repeats it N times.
 
 ## Features
 

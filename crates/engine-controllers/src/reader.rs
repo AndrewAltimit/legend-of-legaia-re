@@ -58,7 +58,7 @@ pub struct Reader {
     library: Library,
     watch: PadWatch,
     now: Vec<(GamepadId, PadState)>,
-    /// [`fault::thread_panics`] when the library was opened.
+    /// [`fault::thread_panics`] before the library was opened.
     panics: u32,
     retry: Retry,
     reclass: Reclass,
@@ -75,15 +75,22 @@ pub struct Reader {
     inject: Inject,
 }
 
-fn open() -> Result<Result<Box<Gilrs>, Box<gilrs::Error>>, Fault> {
+/// The library just opened, or why not, and [`fault::thread_panics`] from
+/// before: its thread is at work, and can fail, ahead of this call's return.
+type Opened = (Result<Result<Box<Gilrs>, Box<gilrs::Error>>, Fault>, u32);
+
+fn open(inject: &mut Inject) -> Opened {
+    let panics = fault::thread_panics();
+    inject.start();
     // Its force feedback off: it writes to idle controllers 20 times a second.
-    fault::call(|| {
+    let library = fault::call(|| {
         gilrs::GilrsBuilder::new()
             .with_force_feedback(false)
             .build()
             .map(Box::new)
             .map_err(Box::new)
-    })
+    });
+    (library, panics)
 }
 
 fn device(gp: &gilrs::Gamepad<'_>) -> Device {
@@ -115,8 +122,9 @@ impl Reader {
             first: None,
             inject: Inject::from_env(),
         };
-        match open() {
-            Ok(Ok(g)) => reader.opened(g, now),
+        let (library, panics) = open(&mut reader.inject);
+        match library {
+            Ok(Ok(g)) => reader.opened(g, panics, now),
             Ok(Err(e)) => {
                 log::warn!("gamepad: controller backend unavailable ({e}); keyboard only");
                 return None;
@@ -128,10 +136,10 @@ impl Reader {
         Some(reader)
     }
 
-    fn opened(&mut self, g: Box<Gilrs>, now: Instant) {
+    fn opened(&mut self, g: Box<Gilrs>, panics: u32, now: Instant) {
         self.library = Library::Open(g);
         self.watch = PadWatch::default();
-        self.panics = fault::thread_panics();
+        self.panics = panics;
         self.retry.opened(now);
         self.reclass.reopened();
         self.back.clear();
@@ -195,9 +203,10 @@ impl Reader {
     }
 
     fn try_open(&mut self, now: Instant, out: &mut Vec<PadEvent>) {
-        match open() {
+        let (library, panics) = open(&mut self.inject);
+        match library {
             Ok(Ok(g)) => {
-                self.opened(g, now);
+                self.opened(g, panics, now);
                 log::info!("gamepad: the controller library is open again");
                 if std::mem::take(&mut self.after_fault) {
                     out.push(PadEvent::Recovered);
@@ -457,11 +466,19 @@ impl Reader {
     }
 }
 
-/// Test switch: make the library fail, or a controller look misread, a few
-/// seconds after each time it is opened. `thread`, `call` or `class`, and
-/// `:N` for how many times (once without it).
+/// Test switch: make the library fail as it is opened (`start`) or a few
+/// seconds after (`thread`, `call`), or a controller look misread (`class`),
+/// and `:N` for how many times (once without it).
 const FAULT_ENV: &str = "LEGAIA_DIAG_PAD_FAULT";
 const FAULT_AFTER: Duration = Duration::from_secs(8);
+
+/// Panic on a thread named as the library names its own.
+fn fail_on_library_thread() {
+    let _ = std::thread::Builder::new()
+        .name(fault::LIBRARY_THREAD.into())
+        .spawn(|| panic!("a fault asked for by {FAULT_ENV}"))
+        .map(std::thread::JoinHandle::join);
+}
 
 #[derive(Default)]
 struct Inject {
@@ -501,13 +518,17 @@ impl Inject {
         self.fires("call", now)
     }
 
-    /// Fail on a thread named as the library names its own.
     fn thread(&mut self, now: Instant) {
         if self.fires("thread", now) {
-            let _ = std::thread::Builder::new()
-                .name(fault::LIBRARY_THREAD.into())
-                .spawn(|| panic!("a fault asked for by {FAULT_ENV}"))
-                .map(std::thread::JoinHandle::join);
+            fail_on_library_thread();
+        }
+    }
+
+    /// The library's thread fails before the call that starts it returns.
+    fn start(&mut self) {
+        if self.kind == "start" && self.left > 0 {
+            self.left -= 1;
+            fail_on_library_thread();
         }
     }
 
@@ -515,5 +536,36 @@ impl Inject {
         let misread = self.kind == "class" && self.left > 0;
         self.left -= u32::from(misread);
         misread
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The library's thread runs before the call that starts it returns, and
+    /// on Windows asks the system about each controller at once.
+    #[test]
+    fn a_thread_that_dies_while_the_library_opens_is_noticed() {
+        let _alone = fault::PANICS_IN_TESTS.lock();
+        // No controllers to read this way here (no udev): nothing to test.
+        let Some(mut reader) = Reader::open() else {
+            return;
+        };
+        reader.inject = Inject {
+            kind: "start".into(),
+            left: 1,
+            at: None,
+        };
+        let mut out = Vec::new();
+        reader.try_open(Instant::now(), &mut out);
+        assert_eq!(out, []);
+        assert_eq!(reader.poll(), [PadEvent::Failed]);
+        let Library::Closed { until } = reader.library else {
+            panic!("not to be opened again");
+        };
+        reader.try_open(until, &mut out);
+        assert_eq!(out, [PadEvent::Recovered]);
+        assert!(!reader.poll().contains(&PadEvent::Failed));
     }
 }
