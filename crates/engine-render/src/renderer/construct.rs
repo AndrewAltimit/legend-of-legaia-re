@@ -24,7 +24,7 @@ pub(in crate::renderer) use mesh::{vram_vertex_attributes, vram_vertex_layout};
 pub(in crate::renderer) use scene::{color_mesh_vertex_attributes, color_mesh_vertex_layout};
 #[cfg(feature = "dlss")]
 pub(in crate::renderer) use surface::{SurfaceParts, configure_surface};
-pub(in crate::renderer) use surface::{device_descriptor, power_preference};
+pub(in crate::renderer) use surface::{device_descriptor, fixed_frame_latency, power_preference};
 
 /// Builds a static-offset uniform bind group: a one-entry `BindGroupLayout`,
 /// a `create_buffer_init` buffer, and the matching one-entry bind group.
@@ -369,6 +369,7 @@ impl Renderer {
             adapter_line,
             surface,
             wait: std::cell::Cell::new(std::time::Duration::ZERO),
+            latency_due: std::cell::Cell::new(false),
             unseen: std::cell::Cell::new(false),
             hidden: std::cell::Cell::new(false),
             window_overlay: std::cell::RefCell::new(None),

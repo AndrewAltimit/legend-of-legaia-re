@@ -115,6 +115,18 @@ pub(crate) fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescript
     }
 }
 
+/// Pictures queued ahead of the display, held for the whole run by
+/// `LEGAIA_DIAG_FRAME_LATENCY=<n>`, which measures one against two
+/// (docs/tooling/frame-bench.md#input-delay).
+pub(in crate::renderer) fn fixed_frame_latency() -> Option<u32> {
+    static FIXED: std::sync::OnceLock<Option<u32>> = std::sync::OnceLock::new();
+    *FIXED.get_or_init(|| {
+        std::env::var("LEGAIA_DIAG_FRAME_LATENCY")
+            .ok()
+            .and_then(|v| v.parse().ok())
+    })
+}
+
 /// How often a start asks the driver for the window's swapchain before it
 /// gives up. A refusal can take the driver five seconds to give, so the last
 /// one comes after half a minute at most.
@@ -207,15 +219,6 @@ async fn first_configure(
     } else {
         wgpu::PresentMode::AutoVsync
     };
-    // Pictures queued ahead of the display. One in place of two shows a press
-    // a refresh sooner, and a frame whose own time and the graphics card's do
-    // not fit one refresh together then misses it, where two let them overlap.
-    // `LEGAIA_DIAG_FRAME_LATENCY=<n>` measures the trade
-    // (docs/tooling/frame-bench.md#input-delay).
-    let queued = std::env::var("LEGAIA_DIAG_FRAME_LATENCY")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(2);
     let config = wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
         format,
@@ -226,7 +229,7 @@ async fn first_configure(
         width: width.max(1),
         height: height.max(1),
         present_mode,
-        desired_maximum_frame_latency: queued,
+        desired_maximum_frame_latency: fixed_frame_latency().unwrap_or(2),
         alpha_mode,
         view_formats: if view_format == format {
             vec![]

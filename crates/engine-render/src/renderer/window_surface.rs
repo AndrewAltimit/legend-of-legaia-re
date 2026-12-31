@@ -73,6 +73,8 @@ pub(crate) struct WindowSurface {
     skipped: Cell<bool>,
     surface: RefCell<Option<wgpu::Surface<'static>>>,
     make: Option<MakeSurface>,
+    /// A picture has been asked of it.
+    asked: Cell<bool>,
     /// Frames until [`Self::current`] tries again after a refusal.
     wait: Cell<u32>,
 }
@@ -85,6 +87,7 @@ impl WindowSurface {
             skipped: Cell::new(false),
             surface: RefCell::new(Some(surface)),
             make: Some(make),
+            asked: Cell::new(false),
             wait: Cell::new(0),
         }
     }
@@ -96,6 +99,7 @@ impl WindowSurface {
             skipped: Cell::new(false),
             surface: RefCell::new(None),
             make: None,
+            asked: Cell::new(false),
             wait: Cell::new(0),
         }
     }
@@ -160,6 +164,11 @@ impl WindowSurface {
         self.skipped.get() || self.held.borrow().is_some()
     }
 
+    /// Whether the window has been asked for a picture yet.
+    pub(crate) fn asked(&self) -> bool {
+        self.asked.get()
+    }
+
     /// Keep what an early acquire got for the coming frame.
     pub(crate) fn hold(&self, frame: Option<wgpu::SurfaceTexture>) {
         self.skipped.set(frame.is_none());
@@ -189,6 +198,7 @@ impl WindowSurface {
         config: &wgpu::SurfaceConfiguration,
     ) -> Option<std::cell::Ref<'_, wgpu::Surface<'static>>> {
         self.make.as_ref()?;
+        self.asked.set(true);
         if self.surface.borrow().is_none() {
             match self.wait.get() {
                 0 => self.configure(instance, device, config),

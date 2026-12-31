@@ -158,6 +158,11 @@ impl Renderer {
 
     /// The display's next picture, or `None` when this frame goes without one.
     fn acquire(&self) -> Result<Option<wgpu::SurfaceTexture>> {
+        // Not beside a compile, which holds the configure up for as long as it
+        // takes (`pipes::driver_lock`), but for a window that shows nothing yet.
+        if self.latency_due.get() && (!self.warming_up() || !self.surface.asked()) {
+            self.configure_surface();
+        }
         let Some(surface) = self
             .surface
             .current(&self.instance, &self.device, &self.config)

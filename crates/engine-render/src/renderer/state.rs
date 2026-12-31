@@ -109,6 +109,9 @@ pub struct Renderer {
     /// Time spent waiting on the display and the graphics card since
     /// [`Renderer::take_wait`].
     pub(super) wait: std::cell::Cell<std::time::Duration>,
+    /// The surface waits to be configured with another
+    /// [`Self::set_frame_latency`].
+    pub(super) latency_due: std::cell::Cell<bool>,
     /// [`Self::set_unseen`].
     pub(super) unseen: std::cell::Cell<bool>,
     /// [`Self::set_hidden`].
@@ -1583,6 +1586,40 @@ impl Renderer {
         self.wait.take()
     }
 
+    /// How many pictures are queued ahead of the display (two until this is
+    /// called). With one, a press is shown a refresh sooner, and a frame
+    /// whose own time and the graphics card's do not fit one refresh together
+    /// misses it; two let them overlap. A driver that insists on more gives
+    /// more. The surface is configured anew when the next picture is asked
+    /// for, with none held, and while the game runs not before the pipelines
+    /// built ahead are done ([`Self::warming_up`]).
+    pub fn set_frame_latency(&mut self, pictures: u32) {
+        let pictures = super::construct::fixed_frame_latency().unwrap_or(pictures);
+        if self.config.desired_maximum_frame_latency != pictures {
+            self.config.desired_maximum_frame_latency = pictures;
+            self.latency_due.set(true);
+        }
+    }
+
+    /// Whether pipelines are being built ahead now, those no loading screen
+    /// counts among them.
+    pub fn warming_up(&self) -> bool {
+        self.pipe_keeper.warming()
+    }
+
+    /// Wait until the graphics card has done everything handed to it, a tenth
+    /// of a second at most. Before [`Self::begin_frame`] with one picture
+    /// queued this costs nothing: that wait ends later.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn finish_frame(&self) {
+        self.waiting(|| {
+            let _ = self.device.poll(wgpu::PollType::Wait {
+                submission_index: None,
+                timeout: Some(std::time::Duration::from_millis(100)),
+            });
+        });
+    }
+
     /// Run `f`, its time counted as waiting ([`Self::take_wait`]).
     pub(super) fn waiting<T>(&self, f: impl FnOnce() -> T) -> T {
         #[cfg(target_arch = "wasm32")]
@@ -1615,6 +1652,7 @@ impl Renderer {
     /// Configure the window's surface as [`Self::config`] says, if there is
     /// one.
     pub(super) fn configure_surface(&self) {
+        self.latency_due.set(false);
         self.surface
             .configure(&self.instance, &self.device, &self.config);
     }
