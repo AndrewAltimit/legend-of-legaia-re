@@ -317,6 +317,18 @@ const FLOWS = {
       await until(`the ${game} again`, on);
       must(!(await again.count()), 'the offer stays');
     }
+    /* The next session at the pond goes on from the points of the last. */
+    const wallet = async () => JSON.parse(await framed(page).evaluate(() => window.__playRuntime.play_mg_wallet_json())).fishing.points;
+    await page.click('[data-game="fishing"]');
+    await until('the pond', async () => (await playing(page)) === 'Fishing');
+    await framed(page).evaluate(() => {
+      const rt = window.__playRuntime;
+      rt.play_fishing_stop();
+      rt.play_mg_set_fishing_record(321, 0, 0, 200, 1, 5, 0);
+    });
+    await again.click();
+    await until('the pond again', async () => (await playing(page)) === 'Fishing');
+    must((await wallet()) === 321, `the pond opens again with ${await wallet()} of 321 points`);
     return page;
   },
 
