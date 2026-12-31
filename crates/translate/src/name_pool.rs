@@ -34,6 +34,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use legaia_game_tables::item_names;
 
 use super::export::{NameRefs, name_table_refs};
+use super::ui;
 
 /// Longest string the span measurement follows.
 const MAX_STRLEN: usize = 512;
@@ -184,9 +185,8 @@ impl NamePool {
             let Some(off) = item_names::file_offset_for_va(scus, va) else {
                 continue;
             };
-            let Some(len) = scus
-                .get(off..)
-                .and_then(|t| t.iter().take(MAX_STRLEN).position(|&b| b == 0))
+            let Some(len) =
+                ui::token_terminator(scus, off, off.saturating_add(MAX_STRLEN)).map(|t| t - off)
             else {
                 continue;
             };
@@ -226,6 +226,11 @@ impl NamePool {
             shared,
             anchor,
         }
+    }
+
+    /// `true` when a name-table slot points at `va`.
+    pub fn is_name(&self, va: u32) -> bool {
+        self.refs.contains_key(&va)
     }
 
     /// `true` when the string at `va` may move (see the module docs).
@@ -279,6 +284,22 @@ impl NamePool {
             .collect()
     }
 
+    /// `(start VA, end VA)` of the whole words after each movable string's
+    /// terminator that read zero in `scus`: what a shorter translation leaves
+    /// behind without any string moving.
+    pub fn zero_tails(&self, scus: &[u8]) -> Vec<(u32, u32)> {
+        self.movable_spans()
+            .into_iter()
+            .filter_map(|(va, off, len)| {
+                let text = ui::token_terminator(scus, off, off + len)? - off;
+                let start = (off + text + 4) & !3;
+                let end = off + len;
+                (start < end && scus[start..end].iter().all(|&b| b == 0))
+                    .then(|| (va + (start - off) as u32, va + len as u32))
+            })
+            .collect()
+    }
+
     /// Plan one compaction of the pools over `scus` as it now reads: each
     /// maximal run of adjacent movable spans is one region, its strings are
     /// re-laid end to end (4-byte aligned, original order), and the strings in
@@ -316,10 +337,7 @@ impl NamePool {
             .flat_map(|(_, _, vas)| vas)
             .map(|&va| {
                 let (off, len) = self.spans[&va];
-                let n = scus[off..off + len]
-                    .iter()
-                    .position(|&b| b == 0)
-                    .unwrap_or(len);
+                let n = ui::token_terminator(scus, off, off + len).map_or(len, |t| t - off);
                 (va, scus[off..off + n].to_vec())
             })
             .collect();

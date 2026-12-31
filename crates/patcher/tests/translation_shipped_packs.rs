@@ -439,6 +439,14 @@ fn shipped_packs_apply_to_a_real_disc() {
             "{name}: only {hits} translated item names visible through ItemNameTable"
         );
 
+        // `{c1:00} Fist` keeps its second word: the token's `0x00` argument is
+        // not the end of the name, and a moved name is copied whole.
+        let fist = items.name(0x1A).expect("the first weapon is named");
+        assert!(
+            fist.split_whitespace().count() > 1,
+            "{name}: item 0x1a reads {fist:?}"
+        );
+
         // Idempotent: re-importing writes nothing.
         let mut again = DiscPatcher::open(patched.clone()).expect("reopen");
         let r2 = import_pack(&mut again, &pack).expect("re-import");

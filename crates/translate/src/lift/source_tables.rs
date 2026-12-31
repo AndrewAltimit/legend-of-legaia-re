@@ -2,6 +2,7 @@
 //! pinned PAL bases, and the pointer-walk locator for an unpinned executable.
 
 use super::super::markup;
+use super::super::ui::token_terminator;
 use legaia_game_tables::{item_names, new_game};
 
 /// Longest string the pooled-name reader follows before calling a pointer bogus.
@@ -169,15 +170,11 @@ pub(super) fn read_ptr(exe: &[u8], va: u32) -> Option<u32> {
 }
 
 /// Read the NUL-terminated string at `va` (raw bytes, no terminator).
+/// Token-aware: the `0x00` argument of `{c1:00}` does not end the string.
 pub(super) fn read_cstr(exe: &[u8], va: u32) -> Option<Vec<u8>> {
     let off = item_names::file_offset_for_va(exe, va)?;
-    let tail = exe.get(off..)?;
-    let len = tail
-        .iter()
-        .take(MAX_STRLEN)
-        .position(|&b| b == 0)
-        .filter(|&l| l > 0)?;
-    Some(tail[..len].to_vec())
+    let end = token_terminator(exe, off, off.saturating_add(MAX_STRLEN))?;
+    (end > off).then(|| exe[off..end].to_vec())
 }
 
 /// `true` when `bytes` reads as a pooled name string: short, and every byte is

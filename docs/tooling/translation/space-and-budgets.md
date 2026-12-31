@@ -178,7 +178,7 @@ The room a moved string can take:
 | Image | Room |
 |---|---|
 | an overlay | its own pools' compaction, and the ledger's translation region in that image (the menu and field overlays have one) |
-| `SCUS_942.54` | its own pools' compaction, and the free runs the name pools' compaction leaves once the names are placed |
+| `SCUS_942.54` | the zero tail of a shortened name when one is long enough and no name has to move; else its own pools' compaction, and the free runs the name pools' compaction leaves once the names are placed |
 
 A string that finds no room keeps its English text and is reported
 `no free run`. Shortening other labels in the same image frees room.
