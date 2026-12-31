@@ -804,7 +804,7 @@ fn lifts_bytes(o: &HashMap<EnvDraw, [f32; 3]>) -> usize {
 
 /// Planes a [`LiftJob`] step sifts ([`EditSearch::sift`]) or searches
 /// ([`PairSearch::step`]): a few milliseconds' worth.
-const JOB_PLANES: usize = 1 << 13;
+const JOB_PLANES: usize = 1 << 12;
 
 /// [`coplanar_draw_offsets`] run in steps, its lifts left in the memo for the
 /// build that asks for them.

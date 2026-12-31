@@ -465,6 +465,46 @@ fn decorations_bake_into_one_cell_mesh_a_tile() {
     assert_eq!(xs.iter().min(), Some(&-50));
 }
 
+/// However small the parts it is built in, the image is the one built at once.
+#[test]
+fn an_image_built_in_steps_is_the_one_built_at_once() {
+    let mut def = def();
+    def.props.clear();
+    let tiles = def.tile_grid().unwrap();
+    for i in 0..(tiles.width * tiles.height) as u16 {
+        let w = tiles.width as u16;
+        (def.decor).push(legaia_expansion_format::map_detail::DecorDef {
+            mesh: PropMesh::Object { object: i % 7 },
+            tile: [i % w, i / w],
+            rotation: [0.0, f32::from(i) * 15.0, 0.0],
+            ..Default::default()
+        });
+    }
+    let grid = def.tile_grid().unwrap();
+    let pack = plate_pack(8);
+    let lib = MeshLibrary::from_base_pack(pack.clone(), &def);
+    let base = BaseInputs {
+        base_map: None,
+        geometry_entry: Some(99),
+        geometry_len: Some(pack.len()),
+        library: Some(&lib),
+    };
+    let built = |bake_bytes| {
+        let (mut job, mut steps) = (FieldImageJob::default(), 1);
+        loop {
+            if let Some(i) = job.step_of(&def, &grid, base, bake_bytes).unwrap() {
+                return (i, steps);
+            }
+            steps += 1;
+        }
+    };
+    let (whole, few) = built(usize::MAX);
+    let (parts, many) = built(1);
+    assert!(many > few + 2, "{many} steps against {few}");
+    assert!(whole == parts);
+    assert!(whole == build_field_image(&def, &grid, base).unwrap());
+}
+
 #[test]
 fn a_decorated_wall_tile_keeps_its_box() {
     let mut def = def();

@@ -336,7 +336,7 @@ fn tile_meshes_in(
 }
 
 /// Terrain tiles meshed a step of [`mesh_library_tiles`].
-const TILES_A_STEP: usize = 256;
+const TILES_A_STEP: usize = 96;
 
 /// Mesh the next [`TILES_A_STEP`] tiles of the map's terrain into `lib`, for
 /// [`super::build_field_image`] to take. `true` while tiles are left; `false`
