@@ -283,6 +283,10 @@ impl Renderer {
         height: u32,
         format: wgpu::TextureFormat,
     ) -> Result<Vec<u8>> {
+        anyhow::ensure!(
+            crate::renderer::construct::reads_as_bytes(format),
+            "a frame of {format:?} is not read back"
+        );
         // copy_texture_to_buffer requires bytes_per_row aligned to 256.
         let bpp = 4u32;
         let unpadded = width * bpp;
