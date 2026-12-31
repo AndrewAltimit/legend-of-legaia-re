@@ -94,7 +94,9 @@ fn two_windows_share_a_town_through_a_local_relay() {
         w[1].display_frame(PadButton::Down.mask(), 1);
         std::thread::sleep(Duration::from_millis(1));
     }
-    assert_ne!(stands(&w[1]), start, "the guest walked");
+    // Past what `near` forgives, or the host's old picture of it would do.
+    let arrived = stands(&w[1]);
+    assert!(!near(Some(start), arrived), "the guest walked: {arrived:?}");
     assert_eq!(stands(&w[0]), home, "and only the guest");
     until(&mut w, &[0, 0], "the host sees the walk", |w| {
         near(other(&w[0]), stands(&w[1]))
