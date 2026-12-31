@@ -436,6 +436,7 @@ impl ApplicationHandler for PlayWindowApp {
                 self.stall_trace_end(trace);
                 self.note_slow_frame(began);
                 self.sample_quality(began);
+                self.pace_frame();
             }
             _ => {}
         }

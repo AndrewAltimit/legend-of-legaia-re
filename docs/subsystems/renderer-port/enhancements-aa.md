@@ -32,7 +32,8 @@ pass never changes what the HUD or the window draw at. The upscale quality
 (`OptionsState::temporal_aa_quality`, `--temporal-aa-quality`) draws the 3D
 half in an *internal rect*, the shown scene rect scaled about the target's
 origin by `UpscaleQuality::ratio` (DLSS's ladder: 1, 1/1.5, 1/1.72, 1/2,
-1/3), inside the same target-sized colour, depth and G-buffer textures; the
+1/3), inside the same target-sized colour and depth textures; the G-buffer and
+the ambient-occlusion targets are only as large as that rect. The
 pixel-space terms the scene shaders derive from the target size (the
 screen-centred pool, the occlusion-fade focus) scale with it. At Native the
 internal rect is the shown one and the pass is plain TAA.
@@ -60,9 +61,10 @@ the unjittered triangle's attributes.
 
 **The passes** (`renderer/temporal_aa.rs`):
 
-1. **prep** - at the internal size: the colour copied out of the internal
-   rect, the motion vectors, and an inverted depth an upscaler can take;
-2. **resolve** - at the shown rect: the current frame's colour - at Native
+1. **prep** - only for an upscaler backend, at the internal size: the colour
+   copied out of the internal rect, the motion vectors and an inverted depth;
+2. **resolve** - at the shown rect, straight from the scene target and the
+   G-buffer: the current frame's colour - at Native
    the pixel itself, whose texel is already the unjittered one; below Native
    a Gaussian-weighted 3x3 gather of the internal pixels around each shown
    pixel (accounting for the jitter: the pixel centre `c` shows the scene
@@ -83,7 +85,10 @@ adjustments move clip `z` and never `w`, so the hardware depth would misplace th
 ground. The previous camera gives the point's old position on screen.
 With SSAO on the G-buffer is wider than the picture
 ([the band](enhancements-filters.md#the-band-past-the-picture)), and the read is offset by
-the band (`TaaUniforms.hist.w`, `u_hist.w`).
+the band (`TaaUniforms.hist.w`, `u_hist.w`). A pixel takes the motion of the nearest
+surface among the five internal pixels about it. While the camera stands still every
+vector is zero, so the resolve reads no depth, a frame without SSAO skips the pre-pass, and
+the history is read at one texel instead of five.
 
 A moving actor's own motion is not in the vectors, because per-draw previous transforms
 would need a velocity attachment on every scene pipeline. Its pixels therefore depend on
@@ -130,17 +135,19 @@ the canvas size.
 
 The scene pass jitters its view-projection by the engine's packet (`play_taa_frame`),
 and the SSAO pre-pass fills the G-buffer (a G-buffer-only packet word when SSAO is off).
-After the fog and bloom the pass blits the frame, builds the motion, resolves into a
+After the fog and bloom the pass blits the frame, resolves into a
 half-float history and copies it back. GL's rows run bottom-up; the page's texel helpers
 flip them so the shared functions work in top-down pixels, and the scene pass hands the
 textured fragment the packet's jitter for its de-jittered texel. The `taa_parity` test
 evaluates `taa_resolve` and `taa_motion` on both hosts through `shader_eval`, with the
 page's mocks flipped, and the native motion against the kernel.
 
-**Cost.** One prep pass and one resolve pass at the shown size (nine colour
-and five motion texel loads, five bilinear history taps per pixel), plus the
-SSAO pre-pass when SSAO is off; below Native the 3D half itself draws
-`ratio^2` of the pixels.
+**Cost.** One resolve pass at the shown size (nine colour and five depth texel
+loads, five bilinear history taps per pixel), plus the SSAO pre-pass when SSAO is off;
+below Native the 3D half itself draws `ratio^2` of the pixels. The resolve costs the same
+at every step, so a step saves graphics time against temporal AA *off* only where the
+3D half costs more than the resolve. A small, unlit room can be too cheap for the first
+steps to save anything ([measuring it](../../tooling/frame-bench.md#native)).
 
 <a id="spatial-post-processing-enhancement-not-retail"></a>
 

@@ -276,6 +276,19 @@ back before the next, so the frame rate of such a run means nothing.
 is pinned to the display refresh interval and the whole cost of a frame falls in
 `acquire`, so a vsync'd run measures the refresh rate, not the engine's own headroom.
 
+<a id="frame-rate"></a>
+
+**The most frames a second.** The window draws one frame per refresh of the display, because
+presenting waits for it. There are cases where it does not wait: a graphics driver set to
+ignore vertical sync, or a display server without a refresh. The loop would then draw as many
+frames as the card can. `FramePace`
+([`frame_pace.rs`](../../crates/engine-shell/src/window/frame_pace.rs)) sleeps after a
+frame so that the average stays within 2% of the display's reported rate, or at 240 when the
+system reports none. A frame that comes early after a late one is not held, so the wait is zero wherever the display
+sets the rate. A minimised window draws nothing and ticks 60 times a second; a game paused by
+*Pause when not focused* draws 30 frames a second, on the play page too. Captures, benchmarks and `LEGAIA_VSYNC=off`
+are not held.
+
 Skinned actors are memoised, not rebuilt. A field NPC's ANM clip is a
 short loop over a fixed set of poses, so the skinned mesh for a given
 `(placement slot, clip frame)` is a constant. `play-window` skins and

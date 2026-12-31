@@ -3047,7 +3047,7 @@ impl OptionRow {
                 "Smooths edges and flickering leaves over several frames. DLSS needs an NVIDIA RTX card. In game: Ins."
             }
             Self::TemporalAaQuality => {
-                "How many pixels the 3D is drawn with before temporal AA enlarges it. Native draws them all; the lower steps run faster."
+                "The 3D is drawn smaller, then enlarged: Quality at 67% of each side, Balanced 58%, Performance 50%, Ultra 33%. Lower runs faster."
             }
             Self::AmbientOcclusion => {
                 "Soft shadows where walls meet floors and under characters. In game: Home."

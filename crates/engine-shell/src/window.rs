@@ -55,6 +55,7 @@ pub mod film_host;
 #[cfg(test)]
 #[path = "window/fog_texture_tests.rs"]
 mod fog_texture_tests;
+mod frame_pace;
 #[path = "window/gamepad.rs"]
 mod gamepad;
 #[path = "window/geometry.rs"]

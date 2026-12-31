@@ -29,6 +29,12 @@ impl Renderer {
     /// * `Texture(t)` - letterboxed quad (Phase 1 TIM viewer).
     /// * `Mesh { mesh, mvp }` - depth-tested 3D mesh draw (Phase 1 TMD viewer).
     pub fn render(&self, target: RenderTarget<'_>) -> Result<()> {
+        if self.hidden.get() {
+            // The meshes re-placed for the frame land all the same.
+            self.mesh_buffers.next_frame();
+            self.flush_mesh_rewrites();
+            return Ok(());
+        }
         self.mesh_buffers.next_frame();
         if !self.surface.is_some() {
             self.flush_mesh_rewrites();

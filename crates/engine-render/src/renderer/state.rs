@@ -111,6 +111,8 @@ pub struct Renderer {
     pub(super) wait: std::cell::Cell<std::time::Duration>,
     /// [`Self::set_unseen`].
     pub(super) unseen: std::cell::Cell<bool>,
+    /// [`Self::set_hidden`].
+    pub(super) hidden: std::cell::Cell<bool>,
     /// What [`Renderer::set_window_overlay`] draws over the finished frame.
     pub(super) window_overlay: std::cell::RefCell<Option<window_overlay::WindowOverlayPass>>,
     pub(super) device: wgpu::Device,
@@ -1558,6 +1560,11 @@ impl Renderer {
     /// [`Self::surface_size`].
     pub fn overlay_size(&self) -> (u32, u32) {
         self.surface_size()
+    }
+
+    /// The window is minimised: [`Self::render`] draws nothing until it is back.
+    pub fn set_hidden(&self, hidden: bool) {
+        self.hidden.set(hidden);
     }
 
     /// Draw the frames from here on into a target nobody sees, leaving the

@@ -70,8 +70,11 @@ controls* section also appears, described in the [Android guide](android.md).
 
 *Upscale quality* has no effect while temporal AA is off. Temporal AA,
 anti-aliasing and the texture filter have no effect with the PlayStation pixel
-look. The choices for *Upscale quality* are Native (Native (DLAA) in a DLSS
-build), Quality, Balanced, Performance and Ultra Performance.
+look. The choices for *Upscale quality*, with the share of each side the 3D
+is drawn at, are Native (Native (DLAA) in a DLSS build; 100%), Quality (67%),
+Balanced (58%), Performance (50%) and Ultra Performance (33%). Each step asks
+less of the graphics card than the one before it. Temporal AA itself has a
+cost, so Native asks more than temporal AA off.
 
 #### Lighting
 
