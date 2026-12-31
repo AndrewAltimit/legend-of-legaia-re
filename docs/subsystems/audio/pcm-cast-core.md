@@ -307,8 +307,9 @@ with both buses open (`LEGAIA_DIAG_AUDIO_WAV_BUS=all`) for as long as the record
 whatever the state leads into with no input: a fight's end and the field's return, a cutscene's
 fade into its next scene, a minigame's front end.
 
-The score and the scene changes are the engine's own, so no waveform lines up with the
-recording's. Each second is compared on its band envelopes (four bands and both sides, twenty a
+The score, the frame steps and the scene changes are the engine's own, so no waveform lines up
+with the recording's. The still's pin on the frame step (`LEGAIA_BATTLE_PARTY_STEP=0`) is dropped:
+under it a fight keeps the capture's step whatever its frames cost, and Noa's ends early. Each second is compared on its band envelopes (four bands and both sides, twenty a
 second) at its own best lag. `mix_within` is the share of seconds within `2.5` dB and `mix_lag`
 the widest lag among them. The envelopes are read every three vsyncs on each side, at retail's
 `59.826` a second and the film's `60`, so a lag is not the two clocks drifting apart.
@@ -320,8 +321,8 @@ driver says so.
 
 | State | `mix_within` | `mix_lag` | What it crosses |
 |---|---|---|---|
-| `noa_levelup_fight_pre` | `0.89` | `0.15` s | the battle score's ramp, the close and the field track's head |
-| `rim_elm_gimard_seru_capture_after` | `0.91` | `0.10` s | the same from a scripted fight, with the river behind it |
+| `noa_levelup_fight_pre` | `0.89` | `0.05` s | the battle score's ramp, the close and the field track's head |
+| `rim_elm_gimard_seru_capture_after` | `1.00` | `0.05` s | the same from a scripted fight, with the river behind it |
 | `noa_levelup_banner` | `0.88` | `0.40` s | the victory theme under the level-up banner, its close and the field track's head; seconds `0`, `1` and `6..8` are outside the tolerance, and from second `2` each second's level is within `1` dB of the recording's |
 | `door_warp_town01_to_map01`, `door_warp_rim_elm_to_mei_house` | `1.00`, `1.00` | `0.00` s | a town's track from mid-score, through the heard walk film ([seats](#seats-of-the-mix-channel)) |
 | `keikoku_chest_open` | `1.00` | `0.00` s | the same, at a chest |

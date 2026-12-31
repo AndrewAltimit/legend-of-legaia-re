@@ -61,7 +61,7 @@ Two channels per state:
            that plays on with no input into something that changes the sound (a
            fight's end and the field's return, a cutscene's fade, a minigame's
            front end), against the same seconds of the recording. The engine's
-           own clock and its own score, so no waveform lines up: each second is
+           own clock, frame steps and score, so no waveform lines up: each second is
            compared on its band envelopes (four bands and both sides, 20 a
            second) at its own best lag, where a neighbouring second shares it.
            `mix_within` is the share of seconds inside `MIX_WITHIN_DB`, `mix_lag`
@@ -1485,7 +1485,8 @@ def main() -> int:
         if label in MIX_FILM_STATES:
             mix = engine_film_wav(exe, label, work / "mix", library, seconds)
         else:
-            mix = engine_cast_wav(exe, label, work / "mix", library, disc, mix_seconds=seconds)
+            # A play session prices its own frames; the still's pin would hold the capture's step.
+            mix = engine_cast_wav(exe, label, work / "mix", library, disc, mix_seconds=seconds, own_step=True)
         return mix_score(wav, mix, opens) if mix else {}
 
     def core_rows(label: str) -> dict:
