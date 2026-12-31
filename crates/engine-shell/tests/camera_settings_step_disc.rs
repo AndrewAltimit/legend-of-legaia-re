@@ -184,11 +184,11 @@ impl Steps {
             if p <= 2.0 * r + STEP {
                 continue;
             }
-            let first = (0..4)
+            let first = (0..DRAWN_OVER)
                 .filter_map(|d| at(k.checked_sub(d + 1)?))
                 .next_back()
                 .expect("the frame before");
-            let last = (0..4)
+            let last = (0..DRAWN_OVER)
                 .filter_map(|d| at(k + d))
                 .next_back()
                 .expect("this one");
@@ -203,6 +203,8 @@ impl Steps {
 /// The most a frame may move the picture past twice retail's own move, in
 /// half-heights.
 const STEP: f32 = 0.05;
+/// The vsyncs the smooth camera draws a jump of the follow camera over.
+const DRAWN_OVER: usize = 8;
 /// A move this far is a cut: a staged shot that turns or swings the view by a
 /// quarter of the picture in one step.
 const CUT: f32 = 0.4;
@@ -548,8 +550,10 @@ fn play(disc: &std::path::Path, e: &Event, look: Look, breaks: Option<Break>) ->
         w.display_frame(if settled > 0 { 0 } else { page(f) }, 1);
         steps.look(&mut w);
     }
+    // A scene whose entry is the shot, and goes on to the next scene (the
+    // ending's).
     if w.session().host.world.active_scene_label != e.scene {
-        return None;
+        return Some(steps);
     }
     if breaks == Some(Break::Load) {
         w.quick_save().expect("a quick save in free roam");
@@ -728,7 +732,7 @@ fn sweep(disc: &std::path::Path, runs: &[(Event, Look, Option<Break>)]) -> Vec<S
 }
 
 #[test]
-#[ignore = "about three minutes: every shot record of the disc, each under two looks"]
+#[ignore = "about two minutes: every shot record of the disc, each under two looks"]
 fn every_shot_of_every_scene() {
     let Some(disc) = disc() else { return };
     let only = std::env::var("LEGAIA_DIAG_CAMERA_STEP_SCENE").unwrap_or_default();
@@ -749,11 +753,39 @@ fn every_shot_of_every_scene() {
     assert!(bad.is_empty(), "{} frames:\n{}", bad.len(), bad.join("\n"));
 }
 
-/// Records of every kind with a shot, as `(scene, partition, record)`.
+/// Records whose shots jumped under a player's settings, as `(scene,
+/// partition, record)`.
 const SAMPLE: &[(&str, usize, usize)] = &[
-    // The house's evening talk, and a talk with a glide of its own.
+    // Shots that glide back to the follow pose in a zone of ease shift `0`.
     ("town01", 1, 32),
+    ("town01", 2, 5),
+    ("town01", 2, 6),
+    ("cave01", 1, 2),
+    ("cave01", 2, 13),
+    ("dolk", 2, 9),
+    ("garmel", 2, 0),
+    ("town0c", 2, 29),
+    ("town0d", 2, 27),
+    ("urudre1", 2, 0),
+    // Talks: a glide of its own, a shot it never hands back, a morph.
     ("town01", 1, 40),
+    ("koin4", 1, 1),
+    ("koin3", 1, 28),
+    ("bubu1", 1, 7),
+    // Shots the settings used to leave in a few frames.
+    ("concnow", 2, 15),
+    ("dohaty", 2, 9),
+    // The player moved or hidden while the camera stands.
+    ("rayman", 2, 16),
+    ("taiku", 2, 12),
+    ("jouinb", 2, 8),
+    ("uru", 2, 35),
+    // Into the overworld, and a shot on it.
+    ("stone", 2, 5),
+    ("tunnelb", 2, 34),
+    ("map01", 2, 40),
+    // A placed object's record.
+    ("vell", 0, 1),
 ];
 
 /// The runs of `records` that stage a shot, `looks` of each.
@@ -785,6 +817,9 @@ fn a_sample_of_shots_under_every_look() {
     assert!(bad.is_empty(), "{} frames:\n{}", bad.len(), bad.join("\n"));
 }
 
+/// Two talks and a timeline with long shots, for [`Break`].
+const BROKEN: &[(&str, usize, usize)] = &[("town01", 1, 40), ("koin4", 1, 1), ("town0d", 2, 27)];
+
 #[test]
 fn a_shot_broken_into() {
     let Some(disc) = disc() else { return };
@@ -795,6 +830,3 @@ fn a_shot_broken_into() {
     let bad = sweep(&disc, &runs);
     assert!(bad.is_empty(), "{} frames:\n{}", bad.len(), bad.join("\n"));
 }
-
-/// A talk and a timeline with long shots, for [`Break`].
-const BROKEN: &[(&str, usize, usize)] = &[("town01", 1, 40), ("koin4", 1, 1)];
