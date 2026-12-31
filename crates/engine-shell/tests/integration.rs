@@ -57,6 +57,7 @@ mod netplay_two_windows;
 mod new_game_title_vram_hosts;
 mod occlusion_fade_sweep_disc;
 mod ocean_anim_real;
+mod odd_input_disc;
 mod opening_hand_on_head;
 mod pack_map_host_vram;
 mod pal_retail_card_disc;

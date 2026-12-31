@@ -85,6 +85,7 @@ mod run_rules_runs;
 mod save_round_trip;
 mod scene_set;
 mod talk_visit;
+mod window_runs;
 
 use driver::*;
 use environment::*;

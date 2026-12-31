@@ -203,6 +203,28 @@ pub(super) const NO_SAVE_LIBRARY: &str = "no save library";
 
 /// The save named `save` on the soak card, lifted into a [`legaia_save::SaveFile`].
 pub(super) fn card_save(save: &str) -> Result<legaia_save::SaveFile, String> {
+    card_block(save, |mounted, block| {
+        let sc = mounted.sc_block(block)?;
+        Some(
+            legaia_save::SaveFile::from_retail_sc_block(sc, legaia_save::RETAIL_SC_PARTY_RECORDS)
+                .map_err(|e| format!("{e:#}")),
+        )
+    })
+}
+
+/// [`card_save`] with the place its player left it, as the card load reads
+/// both.
+pub(super) fn card_save_and_resume(
+    save: &str,
+) -> Result<(legaia_save::SaveFile, legaia_save::SaveResume), String> {
+    card_block(save, |mounted, block| mounted.save_at(block - 1).map(Ok))
+}
+
+/// What `read` makes of the first block whose file name ends in `save`.
+fn card_block<T>(
+    save: &str,
+    read: impl Fn(&legaia_save::emu::MountedCard, u8) -> Option<Result<T, String>>,
+) -> Result<T, String> {
     let lib = saves_library().ok_or_else(|| {
         format!("{NO_SAVE_LIBRARY}: set LEGAIA_SAVES_LIBRARY or check out saves/library")
     })?;
@@ -229,14 +251,9 @@ pub(super) fn card_save(save: &str) -> Result<legaia_save::SaveFile, String> {
         if !name.ends_with(save) {
             continue;
         }
-        let Some(sc) = mounted.sc_block(block) else {
-            continue;
-        };
-        return legaia_save::SaveFile::from_retail_sc_block(
-            sc,
-            legaia_save::RETAIL_SC_PARTY_RECORDS,
-        )
-        .map_err(|e| format!("{e:#}"));
+        if let Some(r) = read(&mounted, block) {
+            return r;
+        }
     }
     Err(format!("{card}: no save named {save}"))
 }
