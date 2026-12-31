@@ -9,14 +9,14 @@
  * the screen-prim layer and the 2D HUD canvas, so the HUD never ghosts:
  *
  * 1. the default framebuffer's colour is blitted into a texture;
- * 2. prep - the motion vectors, from the SSAO pre-pass G-buffer's linear
- *    depth (`w`) and the engine's camera pair (`play_taa_frame`). With no
- *    G-buffer this frame the motion is zero and the neighbourhood clip
- *    alone holds the history to the picture;
- * 3. resolve - a Gaussian 3x3 gather, the history through a five-tap
+ * 2. resolve - a Gaussian 3x3 gather, the history through a five-tap
  *    Catmull-Rom at the reprojected position, clipped to the YCoCg variance
- *    box, blended by motion; into the next history (RGBA16F);
- * 4. present - the history copied onto the frame.
+ *    box, blended by motion; into the next history (RGBA16F). The motion
+ *    comes from the SSAO pre-pass G-buffer's linear depth (`w`) and the
+ *    engine's camera pair (`play_taa_frame`). With no G-buffer this frame it
+ *    is zero and the neighbourhood clip alone holds the history to the
+ *    picture;
+ * 3. present - the history copied onto the frame.
  *
  * Below *Native* upscale quality the 3D half draws at the internal size the
  * engine names (packet [42..45], the native renderer's `internal_size` law)
@@ -24,7 +24,7 @@
  * to the canvas (`in_rect` smaller than `out_rect`), as the native window's
  * TAAU does. At Native the frame draws on the canvas as it always did. DLSS
  * is native-only. GL's rows run bottom-up; the helpers below take
- * top-down pixels, as the native ones do, and `ld_color` / `ld_aux` /
+ * top-down pixels, as the native ones do, and `ld_color` / `ld_depth` /
  * `hist_at` flip the row. Every number arrives from the engine, and the GLSL
  * transcribes the native WGSL function for function - the `taa_parity` test
  * holds the two together. */
@@ -55,8 +55,9 @@ vec4 ld_color(ivec2 p) {
   return texelFetch(u_color, ivec2(p.x, int(u_in_rect.w) - 1 - p.y), 0);
 }
 
-vec4 ld_aux(ivec2 p) {
-  return texelFetch(u_aux, ivec2(p.x, int(u_in_rect.w) - 1 - p.y), 0);
+/* The linear depth the SSAO pre-pass left there, past its band; 0 = no surface. */
+float ld_depth(ivec2 p) {
+  return texelFetch(u_aux, ivec2(p.x, int(u_in_rect.w) - 1 - p.y) + ivec2(int(u_hist.w)), 0).w;
 }
 
 vec3 hist_at(vec2 uv) {
@@ -97,6 +98,11 @@ vec3 sample_history(vec2 pos) {
   vec2 inv = u_hist.xy;
   vec2 t1 = floor(pos - 0.5) + 0.5;
   vec2 f = pos - t1;
+  /* On a pixel the five taps are that pixel, to the filter's own precision:
+   * every pixel of a camera that stands still. */
+  if (all(lessThan(abs(f), vec2(1.0 / 512.0)))) {
+    return max(hist_at(t1 * inv), vec3(0.0));
+  }
   vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
   vec2 w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
   vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f));
@@ -139,28 +145,32 @@ vec3 taa_resolve(vec2 o) {
   vec3 nmax = vec3(-1e9);
   float nearest = 1e9;
   float best_w = 1e30;
-  vec2 mv = vec2(0.0);
+  vec2 best = vec2(0.0);
+  bool up = u_hist.z < 0.999;
+  bool moves = u_jitter.w > 0.5;
   for (int dy = -1; dy <= 1; dy = dy + 1) {
     for (int dx = -1; dx <= 1; dx = dx + 1) {
       vec2 i = clamp(base + vec2(float(dx), float(dy)), vec2(0.0), size - 1.0);
       ivec2 ip = ivec2(i);
       vec3 c = ld_color(ip).rgb;
-      vec2 d = i + 0.5 - u_jitter.xy - pin;
-      float d2 = dot(d, d);
-      float wt = exp(-2.29 * d2);
-      sum = sum + c * wt;
-      wsum = wsum + wt;
+      if (up) {
+        vec2 d = i + 0.5 - u_jitter.xy - pin;
+        float d2 = dot(d, d);
+        float wt = exp(-2.29 * d2);
+        sum = sum + c * wt;
+        wsum = wsum + wt;
+        nearest = min(nearest, d2);
+      }
       vec3 y = rgb_to_ycocg(c);
       m1 = m1 + y;
       m2 = m2 + y * y;
       nmin = min(nmin, y);
       nmax = max(nmax, y);
-      nearest = min(nearest, d2);
-      if (dx == 0 || dy == 0) {
-        vec4 m = ld_aux(ip);
-        if (m.z > 0.0 && m.z < best_w) {
-          best_w = m.z;
-          mv = m.xy;
+      if (moves && (dx == 0 || dy == 0)) {
+        float w = ld_depth(ip);
+        if (w > 0.0 && w < best_w) {
+          best_w = w;
+          best = i;
         }
       }
     }
@@ -168,11 +178,15 @@ vec3 taa_resolve(vec2 o) {
   vec3 cur = sum / max(wsum, 1e-5);
   /* At the shown size the current frame is the pixel itself (its texel is
    * the unjittered one - u_taa_jitter in webgl-shaders.js). */
-  if (u_hist.z >= 0.999) {
+  if (!up) {
     cur = ld_color(ivec2(clamp(floor(pin), vec2(0.0), size - 1.0))).rgb;
   }
   if (u_jitter.z < 0.5) {
     return cur;
+  }
+  vec2 mv = vec2(0.0);
+  if (best_w < 1e29) {
+    mv = taa_motion(best + 0.5, best_w);
   }
   vec2 prev_uv = uv + mv;
   if (any(lessThan(prev_uv, vec2(0.0))) || any(greaterThan(prev_uv, vec2(1.0)))) {
@@ -186,7 +200,7 @@ vec3 taa_resolve(vec2 o) {
   vec3 clipped = ycocg_to_rgb(clip_aabb(rgb_to_ycocg(hist), lo, hi));
   float vel_px = length(mv * u_out_rect.zw);
   float alpha = mix(u_params.x, u_params.y, clamp(vel_px / u_params.z, 0.0, 1.0));
-  if (u_hist.z < 0.999) {
+  if (up) {
     float r2 = u_hist.z * u_hist.z;
     alpha = alpha * max(exp(-2.29 * nearest / r2), 0.2);
   }
@@ -195,22 +209,6 @@ vec3 taa_resolve(vec2 o) {
   return (cur * wc + clipped * wh) / max(wc + wh, 1e-5);
 }
 `;
-
-  /* Prep: this GL row's motion (top-down pixel `p`), from the G-buffer at
-   * the same GL texel. */
-  const FS_PREP = `#version 300 es
-precision highp float;
-precision highp int;
-${TAA_COMMON_GLSL}
-out vec4 o_color;
-void main() {
-  vec2 p = vec2(floor(gl_FragCoord.x), u_in_rect.w - 1.0 - floor(gl_FragCoord.y));
-  float w = 0.0;
-  if (u_jitter.w > 0.5) {
-    w = texelFetch(u_aux, ivec2(gl_FragCoord.xy) + ivec2(int(u_hist.w)), 0).w;
-  }
-  o_color = vec4(taa_motion(p + 0.5, w), w, 0.0);
-}`;
 
   /* Resolve: into the next history, at the top-down pixel centre. */
   const FS_RESOLVE = `#version 300 es
@@ -269,7 +267,6 @@ void main() {
         throw new Error('taa: no float render targets on this driver');
       }
       const vs = compile(gl, gl.VERTEX_SHADER, VS);
-      this.prep = link(gl, vs, FS_PREP);
       this.resolve = link(gl, vs, FS_RESOLVE);
       this.present = link(gl, vs, FS_PRESENT);
       gl.deleteShader(vs);
@@ -326,7 +323,6 @@ void main() {
       this.targets = {
         iw, ih, w, h,
         scene: this._scene(iw, ih, this.sceneRgb === null ? this.preferRgb : this.sceneRgb),
-        motion: this._tex(iw, ih, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, false),
         hist: [
           this._tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true),
           this._tex(w, h, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true),
@@ -429,23 +425,13 @@ void main() {
       const motionOk = !!gbuf && packet[5] > 0.5;
       const historyOk = !fresh && packet[4] > 0.5;
 
-      gl.viewport(0, 0, iw, ih);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, t.motion.fbo);
-      if (motionOk) {
-        this._frame(this.prep, packet, iw, ih, w, h, true, historyOk, band);
-        this._bind(1, this.prep.loc.u_aux, gbuf);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      } else {
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT);
-      }
-
       gl.viewport(0, 0, w, h);
       const write = 1 - this.read;
       gl.bindFramebuffer(gl.FRAMEBUFFER, t.hist[write].fbo);
-      this._frame(this.resolve, packet, iw, ih, w, h, motionOk, historyOk);
+      this._frame(this.resolve, packet, iw, ih, w, h, motionOk, historyOk, band);
       this._bind(0, this.resolve.loc.u_color, t.scene.tex);
-      this._bind(1, this.resolve.loc.u_aux, t.motion.tex);
+      /* With no G-buffer the shader reads no depth: any texture fills the slot. */
+      this._bind(1, this.resolve.loc.u_aux, motionOk ? gbuf : t.scene.tex);
       this._bind(2, this.resolve.loc.u_hist_tex, t.hist[this.read].tex);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
@@ -461,7 +447,7 @@ void main() {
     dispose() {
       const gl = this.gl;
       this._free();
-      for (const x of [this.prep, this.resolve, this.present]) gl.deleteProgram(x.p);
+      for (const x of [this.resolve, this.present]) gl.deleteProgram(x.p);
       gl.deleteVertexArray(this.vao);
     }
   }

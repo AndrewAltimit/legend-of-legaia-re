@@ -36,15 +36,18 @@ fn color(x: i32, y: i32) -> [f32; 4] {
     ]
 }
 
-/// The motion texel: a small drift with a depth that varies over the frame
-/// (some texels hold no surface).
-fn motion(x: i32, y: i32) -> [f32; 4] {
-    let w = if (x + 2 * y) % 7 == 0 {
+/// The band the G-buffer holds past each side of the picture.
+const BAND: i32 = 2;
+
+/// The G-buffer's linear depth at a texel, its band included: it varies over
+/// the frame, and some texels hold no surface.
+fn depth(x: i32, y: i32) -> f32 {
+    let (x, y) = (x - BAND, y - BAND);
+    if (x + 2 * y) % 7 == 0 {
         0.0
     } else {
         300.0 + (x * 3 + y) as f32
-    };
-    [0.01 + 0.002 * (y as f32 / H), -0.006, w, 0.0]
+    }
 }
 
 /// The history at a top-down UV.
@@ -115,6 +118,13 @@ fn frames() -> Vec<Frame> {
             cur_inv: inv,
             prev_vp: a,
         },
+        // A camera that stands still: no depth read, the history on its pixel.
+        Frame {
+            jitter: [-0.21, 0.33, 1.0, 0.0],
+            ratio: 0.75,
+            cur_inv: inv,
+            prev_vp: a,
+        },
         Frame {
             jitter: [0.1, 0.4, 0.0, 0.0],
             ratio: 0.75,
@@ -137,7 +147,10 @@ fn stage(m: &mut Machine<'_>, prefix: &str, f: &Frame) {
     m.set_uniform(&name("out_rect"), Val::f(&[0.0, 0.0, W, H]));
     m.set_uniform(&name("jitter"), Val::f(&f.jitter));
     m.set_uniform(&name("params"), Val::f(&ktaa::resolve_params()));
-    m.set_uniform(&name("hist"), Val::f(&[1.0 / W, 1.0 / H, f.ratio, 0.0]));
+    m.set_uniform(
+        &name("hist"),
+        Val::f(&[1.0 / W, 1.0 / H, f.ratio, BAND as f32]),
+    );
     m.set_uniform(&name("cur_inv"), mat(f.cur_inv));
     m.set_uniform(&name("prev_vp"), mat(f.prev_vp));
 }
@@ -156,7 +169,7 @@ fn outputs(page_src: &str) -> (usize, Vec<String>) {
     let mut mn = Machine::new(&native, no_u());
     mn.fetch_f = Some(Box::new(|name, x, y| match name {
         "t_color" => color(x, y),
-        "t_aux" => motion(x, y),
+        "t_aux" => [depth(x, y), 0.0, 0.0, 0.0],
         other => panic!("native fetch from {other}"),
     }));
     mn.sample = Some(Box::new(|name, uv, _, _| {
@@ -167,7 +180,7 @@ fn outputs(page_src: &str) -> (usize, Vec<String>) {
     let flip = |y: i32| H as i32 - 1 - y;
     mp.fetch_f = Some(Box::new(move |name, x, y| match name {
         "u_color" => color(x, flip(y)),
-        "u_aux" => motion(x, flip(y)),
+        "u_aux" => [0.0, 0.0, 0.0, depth(x, flip(y - BAND) + BAND)],
         other => panic!("page fetch from {other}"),
     }));
     mp.sample = Some(Box::new(|name, uv, _, _| {
@@ -264,20 +277,12 @@ fn a_changed_page_resolve_is_caught() {
         ("vec3 ext = 0.5 * (hi - lo)", "vec3 ext = 0.6 * (hi - lo)"),
         ("float wt = exp(-2.29 * d2);", "float wt = exp(-2.0 * d2);"),
         ("1.0 - uv.y), 0.0).rgb", "uv.y), 0.0).rgb"),
-        ("if (u_hist.z >= 0.999) {", "if (u_hist.z >= 2.0) {"),
+        ("bool up = u_hist.z < 0.999;", "bool up = u_hist.z < 2.0;"),
+        ("+ ivec2(int(u_hist.w))", "+ ivec2(0)"),
     ] {
         let src = page_module_src();
         assert!(src.contains(from), "{from}");
         let (_, diffs) = outputs(&src.replacen(from, to, 1));
         assert!(!diffs.is_empty(), "`{from}` -> `{to}` went unnoticed");
     }
-}
-
-/// The page's prep pass parses as GLSL too (its present pass is a bare
-/// texel copy with no uniform block for the harness to gather).
-#[test]
-fn the_page_prep_pass_parses() {
-    let consts = js_consts(&site_js("webgl-taa.js"));
-    let src = es300_to_450(&template(&consts, "FS_PREP"));
-    let _ = parse_glsl(&src, naga::ShaderStage::Fragment);
 }

@@ -853,8 +853,25 @@ impl SsaoPass {
 
     /// (Re)build the size-dependent targets for a `w x h` target and a band of
     /// `guard` pixels round it.
-    fn ensure_targets(&mut self, device: &wgpu::Device, w: u32, h: u32, guard: u32) {
-        if (self.targets.as_ref()).is_some_and(|t| t.size == (w, h) && t.guard == guard) {
+    /// `picture` is the target the frame draws into and `(w, h)` as much of it
+    /// as the 3D half covers, from the origin.
+    fn ensure_targets(
+        &mut self,
+        device: &wgpu::Device,
+        picture: (u32, u32),
+        (w, h): (u32, u32),
+        guard: u32,
+    ) {
+        // By the whole picture: a smaller 3D half must not cost more AO.
+        let d = legaia_render_kernels::ssao::ao_downscale(picture.0, picture.1);
+        // The main depth target serves where it is this size.
+        let own_depth = guard > 0 || picture != (w, h);
+        if (self.targets.as_ref()).is_some_and(|t| {
+            t.size == (w, h)
+                && t.guard == guard
+                && t.downscale == d
+                && t.zbuf.is_some() == own_depth
+        }) {
             return;
         }
         let tex = |label, tw: u32, th: u32, format| {
@@ -876,12 +893,11 @@ impl SsaoPass {
                 })
                 .create_view(&wgpu::TextureViewDescriptor::default())
         };
-        let d = legaia_render_kernels::ssao::ao_downscale(w, h);
         let (aw, ah) = (w.div_ceil(d), h.div_ceil(d));
         let (gw, gh) = (w + 2 * guard, h + 2 * guard);
         let normal_view = tex("ssao normals", gw, gh, NORMAL_FORMAT);
         let depth_word_view = tex("ssao depth words", gw, gh, DEPTH_WORD_FORMAT);
-        let zbuf = (guard > 0).then(|| tex("ssao prepass depth", gw, gh, DEPTH_FORMAT));
+        let zbuf = own_depth.then(|| tex("ssao prepass depth", gw, gh, DEPTH_FORMAT));
         let gsmall_view = tex("ssao g-buffer at ao size", aw, ah, GBUF_FORMAT);
         let a_view = tex("ssao ao a", aw, ah, AO_FORMAT);
         let b_view = tex("ssao ao b", aw, ah, AO_FORMAT);
@@ -1032,26 +1048,35 @@ impl Renderer {
     }
 
     /// Whether this frame runs SSAO: on (or its G-buffer wanted by the
-    /// temporal pass, `want_gbuf`), a camera staged and a usable projection.
+    /// `temporal` pass's motion), a camera staged and a usable projection.
     /// Sizes the pass's targets and writes the frame blocks.
     /// `Some(true)` runs the whole pass, `Some(false)` the pre-pass alone.
     pub(super) fn ssao_stage(
         &self,
         scene_vp: Option<(u32, u32, u32, u32)>,
-        want_gbuf: bool,
+        temporal: Option<super::temporal_aa::TemporalFrame>,
     ) -> Option<bool> {
         let full = self.ssao_on.get();
-        let k = ssao_gate(full || want_gbuf, self.ssao_camera.get())?;
+        let k = ssao_gate(
+            full || temporal.is_some_and(|f| f.moves),
+            self.ssao_camera.get(),
+        )?;
         let mut slot = self.ssao_pass.borrow_mut();
         let pass = &mut *slot;
-        let (w, h) = self.target_size();
+        let picture = self.target_size();
+        // Below the shown size a temporal frame draws in a corner of the
+        // target: that corner is all there is to read, clear and keep.
+        let (w, h) = match scene_vp {
+            Some((x, y, vw, vh)) if temporal.is_some() => (x + vw, y + vh),
+            _ => picture,
+        };
         let params = self.ssao_params.get();
         let guard = if full {
             legaia_render_kernels::ssao::guard_px(&params, h)
         } else {
             0
         };
-        pass.ensure_targets(&self.device, w, h, guard);
+        pass.ensure_targets(&self.device, picture, (w, h), guard);
         let d = pass.targets.as_ref().map_or(1, |t| t.downscale) as f32;
         let (vx, vy, vw, vh) = scene_vp.unwrap_or((0, 0, w, h));
         let [p0, p1, p2, p3] = legaia_render_kernels::ssao::shader_words(&params);

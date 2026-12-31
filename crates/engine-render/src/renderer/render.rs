@@ -396,7 +396,7 @@ impl Renderer {
                         w > 0 && h > 0 && x + w <= full_w && y + h <= full_h
                     }),
                 };
-                match self.ssao_stage(vp, temporal.is_some()) {
+                match self.ssao_stage(vp, temporal) {
                     Some(full) => {
                         crate::profile::mark("encode");
                         self.encode_ssao_passes(&mut enc, scene, vp, full);
