@@ -1122,6 +1122,86 @@ thread_local! {
     pub(super) static SUPER_INPUTS: std::cell::RefCell<
         HashMap<legaia_art::Character, Vec<Vec<legaia_art::Command>>>,
     > = Default::default();
+    /// The last string [`arts_plan`] planned, and what it was planned from.
+    static LAST_PLAN: std::cell::RefCell<Option<(ArtsPlanKey, Vec<u8>)>> = Default::default();
+}
+
+/// Everything [`plan_arts`] reads. The hand plans again on every pad poll of
+/// the entry, and an equal key is the same string.
+#[derive(PartialEq)]
+struct ArtsPlanKey {
+    character: legaia_art::Character,
+    bank: Vec<legaia_art::BankRow>,
+    costs: [u16; 4],
+    pool_max: u16,
+    rot: u16,
+    armed: bool,
+    halved: bool,
+    gauge: u16,
+    saving: bool,
+    order: [legaia_art::Command; 4],
+}
+
+/// [`plan_arts`], worked out once for each key.
+pub(super) fn arts_plan(
+    w: &legaia_engine_core::world::World,
+    s: &legaia_engine_battle::arts_command_input::ArtsCommandInputSession,
+) -> Vec<u8> {
+    use legaia_art::Command;
+    let roster = w.party_roster_slot(usize::from(s.actor));
+    let character = legaia_engine_battle::battle_arts::character_for_slot(roster as u8);
+    let armed = miracle_armed(w, s.actor);
+    let key = ArtsPlanKey {
+        character,
+        bank: w.art_bank_rows(character),
+        costs: [Command::Left, Command::Right, Command::Down, Command::Up].map(|c| s.cost_of(c)),
+        pool_max: s.pool_max,
+        rot: rot_status(w, s.actor),
+        armed,
+        halved: w.character_ability_bits_word1(roster as u8)
+            & legaia_engine_battle::ap_gauge::AP_USED_DOWN_BIT
+            != 0,
+        gauge: spirit_gauge_of(w, s.actor),
+        saving: saves_spirit(w, s, character, armed),
+        order: plain_order(w),
+    };
+    LAST_PLAN.with(|last| {
+        let mut last = last.borrow_mut();
+        if let Some((_, plan)) = last.as_ref().filter(|(k, _)| *k == key) {
+            return plan.clone();
+        }
+        let plan = plan_arts(w, s);
+        *last = Some((key, plan.clone()));
+        plan
+    })
+}
+
+fn spirit_gauge_of(w: &legaia_engine_core::world::World, actor: u8) -> u16 {
+    w.actors
+        .get(usize::from(actor))
+        .map_or(0, |a| a.battle.spirit_gauge)
+}
+
+/// In a race a member with a Miracle Art to save for keeps its Spirit:
+/// Koru takes about 2500..3200 from a Miracle (99 AP), about 1000 from nine
+/// plain swings (0 AP) and about 1200 from a Super (54 AP), so AP spent
+/// short of the Miracle buys next to nothing. A boss too long to finish on
+/// swings is the same sum: Taiku's 22422 HP outlasts a party spending as it goes.
+fn saves_spirit(
+    w: &legaia_engine_core::world::World,
+    s: &legaia_engine_battle::arts_command_input::ArtsCommandInputSession,
+    character: legaia_art::Character,
+    armed: bool,
+) -> bool {
+    CHARGING.with(std::cell::Cell::get)
+        || (racing_a_finisher(w) || long_boss(w) || delilas_duel(w))
+            && armed
+            && legaia_art::MIRACLE_ARTS
+                .iter()
+                .find(|m| m.character == character)
+                .is_some_and(|m| {
+                    m.commands.iter().map(|&c| s.cost_of(c)).sum::<u16>() <= s.pool_max
+                })
 }
 
 /// The arts string worth entering, the way the queue builder will read it
@@ -1144,7 +1224,7 @@ thread_local! {
 /// (`0x1F`) and Frost Breath (`0x20`) are Hyper Arts too, and a Noa with no
 /// Ra-Seru (retail's at Caruban: equipment slot 2 empty) gets four swings
 /// out of Frost Breath's `L L R R`.
-pub(super) fn arts_plan(
+fn plan_arts(
     w: &legaia_engine_core::world::World,
     s: &legaia_engine_battle::arts_command_input::ArtsCommandInputSession,
 ) -> Vec<u8> {
@@ -1178,22 +1258,8 @@ pub(super) fn arts_plan(
         .flat_map(|(base, consts)| std::iter::once(base).chain(consts))
         .collect();
     let armed = miracle_armed(w, s.actor);
-    let gauge = w
-        .actors
-        .get(usize::from(s.actor))
-        .map_or(0, |a| a.battle.spirit_gauge);
-    // In a race a member with a Miracle Art to save for keeps its Spirit:
-    // Koru takes about 2500..3200 from a Miracle (99 AP), about 1000 from nine
-    // plain swings (0 AP) and about 1200 from a Super (54 AP), so AP spent
-    // short of the Miracle buys next to nothing. A boss too long to finish on
-    // swings is the same sum: Taiku's 22422 HP outlasts a party spending as it goes.
-    let saving = CHARGING.with(std::cell::Cell::get)
-        || (racing_a_finisher(w) || long_boss(w) || delilas_duel(w))
-            && armed
-            && legaia_art::MIRACLE_ARTS
-                .iter()
-                .find(|m| m.character == character)
-                .is_some_and(|m| cost(m.commands) <= s.pool_max);
+    let gauge = spirit_gauge_of(w, s.actor);
+    let saving = saves_spirit(w, s, character, armed);
     let pays = |cmds: &[Command]| spirit_pays(w, s.actor, cmds, gauge);
     let swings = |cmds: &[Command]| spirit_pays(w, s.actor, cmds, if saving { 0 } else { gauge });
     let mut normal: Vec<(legaia_art::ActionConstant, &[Command])> = w

@@ -164,6 +164,16 @@ pub fn fx_walk_rank(node: Option<u32>) -> u64 {
     (scene << 16) | u64::from(node & 0xFFFF)
 }
 
+/// A slot's pose between the last two frames' ([`slerp_pose_back`]), worked
+/// out when a host first asks for it: a run that draws nothing turns no part.
+#[derive(Debug, Clone, Default)]
+struct DrawnPose {
+    /// The live pose's own cursor words, as the tick left them.
+    factor: u8,
+    finished: bool,
+    frame: std::sync::OnceLock<legaia_anm::PoseFrame>,
+}
+
 /// The smooth battle camera's two states and the phase between them
 /// ([`World::observe_battle_present`]).
 #[derive(Debug, Clone, Default)]
@@ -190,7 +200,7 @@ pub struct BattlePresent {
     phase: f32,
     /// Each slot's drawn pose for this tick
     /// ([`World::battle_draw_pose_frame`]).
-    drawn: Vec<Option<legaia_anm::PoseFrame>>,
+    drawn: Vec<Option<DrawnPose>>,
     /// Each slot's body landed this frame (placed, a cut, the formation
     /// recentre, a jumped limb, or the battle's first frame): what rides it
     /// and keeps no state of its own here (its after-image ghosts) lands
@@ -594,7 +604,7 @@ impl World {
         bp.frame = Some(frame);
         bp.last_tick = now;
         bp.phase = (now.saturating_sub(bp.open_tick) as f32 / span as f32).clamp(0.0, 1.0);
-        bp.fill_drawn_poses(&self.actors);
+        bp.mark_drawn_poses(&self.actors);
         self.battle_present = bp;
     }
 
@@ -647,38 +657,47 @@ impl World {
 }
 
 impl BattlePresent {
-    /// Fill [`Self::drawn`] for this tick: each slot's pose stepped `lag` of
-    /// the way back toward the frame before, part by part
-    /// ([`slerp_pose_back`]; a body with a part that moved past
-    /// [`SNAP_PART_MOVE`] was folded into the frame before as placed, so it
-    /// draws live), `None` where the slot draws its live pose. The buffers
-    /// are kept from tick to tick, so a steady fight allocates nothing here.
-    fn fill_drawn_poses(&mut self, actors: &[Actor]) {
+    /// Mark the slots this tick draws off their live pose ([`Self::drawn`]),
+    /// `None` where the slot draws its live pose.
+    fn mark_drawn_poses(&mut self, actors: &[Actor]) {
         let lag = self.lag();
-        self.drawn.resize_with(actors.len(), || None);
-        for (i, out) in self.drawn.iter_mut().enumerate() {
-            let (Some(lag), Some(p), Some(c), Some(live)) = (
+        self.drawn.clear();
+        self.drawn.extend(actors.iter().enumerate().map(|(i, a)| {
+            let (Some(_), Some(p), Some(c), Some(live)) = (
                 lag,
                 self.prev.poses.get(i),
                 self.cur.poses.get(i),
-                actors[i].pose_frame.as_ref(),
+                a.pose_frame.as_ref(),
             ) else {
-                *out = None;
-                continue;
+                return None;
             };
-            if c.is_empty() || p.len() != c.len() || p == c || live.bone_outputs.len() != c.len() {
-                *out = None;
-                continue;
+            let live_draw =
+                c.is_empty() || p.len() != c.len() || p == c || live.bone_outputs.len() != c.len();
+            (!live_draw).then(|| DrawnPose {
+                factor: live.factor,
+                finished: live.finished,
+                frame: Default::default(),
+            })
+        }));
+    }
+
+    /// `slot`'s drawn pose: its pose stepped `lag` of the way back toward the
+    /// frame before, part by part ([`slerp_pose_back`]; a body with a part
+    /// that moved past [`SNAP_PART_MOVE`] was folded into the frame before as
+    /// placed, so it draws live), `None` where the slot draws its live pose.
+    fn drawn_pose(&self, slot: usize) -> Option<&legaia_anm::PoseFrame> {
+        let lag = self.lag()?;
+        let d = self.drawn.get(slot)?.as_ref()?;
+        let (p, c) = (self.prev.poses.get(slot)?, self.cur.poses.get(slot)?);
+        Some(d.frame.get_or_init(|| {
+            let mut bone_outputs = Vec::with_capacity(c.len());
+            slerp_pose_back(p, c, lag, SNAP_PART_ANGLE, &mut bone_outputs);
+            legaia_anm::PoseFrame {
+                bone_outputs,
+                factor: d.factor,
+                finished: d.finished,
             }
-            let frame = out.get_or_insert_with(|| legaia_anm::PoseFrame {
-                bone_outputs: Vec::new(),
-                factor: 0,
-                finished: false,
-            });
-            frame.factor = live.factor;
-            frame.finished = live.finished;
-            slerp_pose_back(p, c, lag, SNAP_PART_ANGLE, &mut frame.bone_outputs);
-        }
+        }))
     }
 }
 
@@ -841,8 +860,7 @@ impl World {
     /// and the camera. `None` when the body draws its live pose (off, on the
     /// vsync a frame opens on its last frame's pose, or no pose).
     pub fn battle_draw_pose_frame(&self, slot: usize) -> Option<&legaia_anm::PoseFrame> {
-        self.battle_present.lag()?;
-        let drawn = self.battle_present.drawn.get(slot)?.as_ref()?;
+        let drawn = self.battle_present.drawn_pose(slot)?;
         let live = self.actors.get(slot)?.pose_frame.as_ref()?;
         (drawn.bone_outputs.len() == live.bone_outputs.len()).then_some(drawn)
     }

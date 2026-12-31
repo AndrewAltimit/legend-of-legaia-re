@@ -193,13 +193,24 @@ impl Mem {
             self.written[i] = true;
         }
     }
+    /// The low `N` bytes of `v`: in one go where the buffer holds them all,
+    /// byte by byte across an end.
+    fn store<const N: usize>(&mut self, va: u32, v: u32) {
+        let i = va.wrapping_sub(self.lo) as usize;
+        if let (Some(b), Some(w)) = (self.bytes.get_mut(i..i + N), self.written.get_mut(i..i + N)) {
+            b.copy_from_slice(&v.to_le_bytes()[..N]);
+            w.fill(true);
+        } else {
+            for k in 0..N as u32 {
+                self.sb(va.wrapping_add(k), v >> (8 * k));
+            }
+        }
+    }
     fn sh(&mut self, va: u32, v: u32) {
-        self.sb(va, v);
-        self.sb(va.wrapping_add(1), v >> 8);
+        self.store::<2>(va, v);
     }
     fn sw(&mut self, va: u32, v: u32) {
-        self.sh(va, v);
-        self.sh(va.wrapping_add(2), v >> 16);
+        self.store::<4>(va, v);
     }
     fn lbu(&self, va: u32) -> u32 {
         self.idx(va).map_or(0, |i| u32::from(self.bytes[i]))
@@ -1093,15 +1104,23 @@ impl ScratchImage {
     pub fn sb(&mut self, off: u32, v: u32) {
         self.put(off, v as u8);
     }
+    /// The low `N` bytes of `v` in one go, the image grown to hold them.
+    fn store<const N: usize>(&mut self, off: u32, v: u32) {
+        let i = off as usize;
+        if self.bytes.len() < i + N {
+            self.bytes.resize(i + N, 0);
+            self.written.resize(i + N, false);
+        }
+        self.bytes[i..i + N].copy_from_slice(&v.to_le_bytes()[..N]);
+        self.written[i..i + N].fill(true);
+    }
     /// `sh` (little-endian).
     pub fn sh(&mut self, off: u32, v: u32) {
-        self.put(off, v as u8);
-        self.put(off + 1, (v >> 8) as u8);
+        self.store::<2>(off, v);
     }
     /// `sw` (little-endian).
     pub fn sw(&mut self, off: u32, v: u32) {
-        self.sh(off, v);
-        self.sh(off + 2, v >> 16);
+        self.store::<4>(off, v);
     }
 }
 
@@ -2042,6 +2061,44 @@ mod tests {
 
     /// `kor5` `P2[5]`'s portal rings: a 32-column ring writes 32 packets,
     /// and the same ring under a texture mode 128 (each quad split four ways).
+    /// A halfword or word store is its bytes' stores, past the buffer's ends too.
+    #[test]
+    fn a_wide_store_is_its_bytes() {
+        let v = 0x8123_45FE;
+        for off in 0..12 {
+            let mut wide = ScratchImage::default();
+            let mut bytes = ScratchImage::default();
+            wide.sh(20, v);
+            wide.sw(off, v);
+            for (at, n) in [(20, 2), (off, 4)] {
+                for k in 0..n {
+                    bytes.sb(at + k, v >> (8 * k));
+                }
+            }
+            assert_eq!(wide, bytes);
+        }
+        let mut wide = Mem::default();
+        wide.reset(0x8000_0000, 6, &[1, 2, 3, 4, 5, 6]);
+        let mut bytes = wide.clone();
+        for va in [
+            0x8000_0000 - Mem::PAD - 3,
+            0x8000_0000 - Mem::PAD - 1,
+            0x8000_0001,
+            0x8000_0003,
+            0x8000_0005,
+            0x8000_0006,
+        ] {
+            wide.sw(va, v);
+            wide.sh(va, v >> 8);
+            for (n, v) in [(4, v), (2, v >> 8)] {
+                for k in 0..n {
+                    bytes.sb(va + k, v >> (8 * k));
+                }
+            }
+            assert_eq!(wide, bytes);
+        }
+    }
+
     #[test]
     fn a_ring_writes_a_packet_a_column_and_four_textured() {
         let mut s = ActorState {
