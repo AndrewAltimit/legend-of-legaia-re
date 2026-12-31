@@ -140,6 +140,11 @@
       "differing": 0,
       "total": 138
     },
+    "battle_deroa_iota_2_big_flinch_m154": {
+      "alike": 141,
+      "differing": 0,
+      "total": 141
+    },
     "battle_deroa_iota_v2_paralyzing_wave_mid_cast": {
       "alike": 135,
       "differing": 0,
@@ -175,6 +180,11 @@
       "differing": 0,
       "total": 139
     },
+    "battle_dohaty_nova_2_big_flinch_m96": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
+    },
     "battle_dohaty_party_gala_3421_vs_80_98": {
       "alike": 139,
       "differing": 0,
@@ -186,6 +196,11 @@
       "total": 134
     },
     "battle_dolk_drake_ghost_strike": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
+    },
+    "battle_dolk_drake_ghost_walk_m16": {
       "alike": 137,
       "differing": 0,
       "total": 137
@@ -430,6 +445,11 @@
       "differing": 0,
       "total": 138
     },
+    "battle_korb2_kemaro_block_m144": {
+      "alike": 142,
+      "differing": 0,
+      "total": 142
+    },
     "battle_korb2_kemaro_strike": {
       "alike": 142,
       "differing": 0,
@@ -439,6 +459,16 @@
       "alike": 145,
       "differing": 0,
       "total": 145
+    },
+    "battle_korb2_medusa_walk_m131": {
+      "alike": 145,
+      "differing": 0,
+      "total": 145
+    },
+    "battle_korb2_spoon_block_m147": {
+      "alike": 135,
+      "differing": 0,
+      "total": 135
     },
     "battle_map01_approach_m031_05": {
       "alike": 138,
@@ -455,10 +485,20 @@
       "differing": 0,
       "total": 135
     },
+    "battle_map01_frog_block_m43": {
+      "alike": 136,
+      "differing": 0,
+      "total": 136
+    },
     "battle_map01_frog_strike": {
       "alike": 138,
       "differing": 0,
       "total": 138
+    },
+    "battle_map01_gobu_gobu_block_m4": {
+      "alike": 133,
+      "differing": 0,
+      "total": 133
     },
     "battle_map01_gobu_gobu_steal_mid_cast": {
       "alike": 136,
@@ -500,11 +540,6 @@
       "differing": 0,
       "total": 137
     },
-    "battle_map01_party_noa_1243_vs_4": {
-      "alike": 133,
-      "differing": 0,
-      "total": 133
-    },
     "battle_map01_party_noa_1243_vs_7_7": {
       "alike": 136,
       "differing": 0,
@@ -519,6 +554,11 @@
       "alike": 138,
       "differing": 0,
       "total": 138
+    },
+    "battle_map01_twin_tomb_block_m52": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
     },
     "battle_map02_approach_m003_05": {
       "alike": 133,
@@ -555,6 +595,11 @@
       "differing": 0,
       "total": 134
     },
+    "battle_map02_killer_bison_block_m58": {
+      "alike": 135,
+      "differing": 0,
+      "total": 135
+    },
     "battle_map02_killer_bison_strike": {
       "alike": 137,
       "differing": 0,
@@ -564,6 +609,11 @@
       "alike": 137,
       "differing": 0,
       "total": 137
+    },
+    "battle_map02_mad_ogre_block_m108": {
+      "alike": 136,
+      "differing": 0,
+      "total": 136
     },
     "battle_map02_oak_slime_strike": {
       "alike": 138,
@@ -610,7 +660,7 @@
       "differing": 0,
       "total": 138
     },
-    "battle_map03_grude_strike": {
+    "battle_map03_grude_block_m104": {
       "alike": 136,
       "differing": 0,
       "total": 136
@@ -800,6 +850,11 @@
       "differing": 0,
       "total": 136
     },
+    "battle_rikuroa_pump_bat_block_m46": {
+      "alike": 135,
+      "differing": 0,
+      "total": 135
+    },
     "battle_rikuroa_pump_bat_windcutter_mid_cast": {
       "alike": 137,
       "differing": 0,
@@ -809,6 +864,11 @@
       "alike": 137,
       "differing": 0,
       "total": 137
+    },
+    "battle_ropeway_curry_devil_block_b_m116": {
+      "alike": 140,
+      "differing": 0,
+      "total": 140
     },
     "battle_ropeway_curry_devil_cross_beam_mid_cast": {
       "alike": 140,
@@ -1005,6 +1065,11 @@
       "differing": 0,
       "total": 140
     },
+    "battle_tunnelb_stone_lizard_block_m122": {
+      "alike": 139,
+      "differing": 0,
+      "total": 139
+    },
     "battle_tunnelb_stone_lizard_strike": {
       "alike": 139,
       "differing": 0,
@@ -1065,6 +1130,11 @@
       "differing": 0,
       "total": 135
     },
+    "battle_vozz_nighto_block_m49": {
+      "alike": 137,
+      "differing": 0,
+      "total": 137
+    },
     "battle_vozz_party_gala_3421_vs_52_23_23": {
       "alike": 136,
       "differing": 0,
@@ -1074,6 +1144,16 @@
       "alike": 139,
       "differing": 0,
       "total": 139
+    },
+    "map01_counter_pick_dark_ogre": {
+      "alike": 136,
+      "differing": 0,
+      "total": 136
+    },
+    "map01_gimard_v3_venom_cast": {
+      "alike": 133,
+      "differing": 0,
+      "total": 133
     },
     "minigame_muscle_dome_retail_skeleton_hyper_arts": {
       "alike": 133,
