@@ -2624,7 +2624,8 @@
     "scene-formats",
     "tim",
     "tmd",
-    "ui-formats"
+    "ui-formats",
+    "vab"
    ],
    "dev_deps": [
     "disc-audit",
@@ -2635,8 +2636,7 @@
     "mdt",
     "mes",
     "seq",
-    "translate",
-    "vab"
+    "translate"
    ],
    "bins": [],
    "lib": true,
@@ -5074,6 +5074,7 @@
     "disc-audit",
     "engine-audio",
     "engine-scene",
+    "engine-scene-host",
     "engine-session",
     "engine-shell",
     "explorer",

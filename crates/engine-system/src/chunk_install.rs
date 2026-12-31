@@ -198,9 +198,18 @@ pub fn install_cycles(stream: &[u8]) -> u32 {
     host.cycles
 }
 
+/// A word of a sound bank's DMA into the SPU, which the game waits out
+/// (`SsVabTransCompleted(1)` spins on the transfer's event, `0x8006BC28`):
+/// Mednafen `1.29.0` holds channel 4 `47` cycles behind each word it moves
+/// (`psx/dma.cpp`, `RunChannelI`), whatever the CPU does meanwhile. Its author
+/// notes the machine's average nearer `69`.
+///
+/// REF: FUN_8006BBC8, FUN_80069B18
+pub const SPU_DMA_WORD_CYCLES: u32 = 48;
+
 /// What Mednafen's sound DMA takes over [`install_cycles`] to move `stream`'s
-/// VAB bodies, which the install spins out (`FUN_80069390(1)`): `48` cycles a
-/// word, where PCSX-Redux's is over in half of one.
+/// VAB bodies, which the install spins out (`FUN_80069390(1)`):
+/// [`SPU_DMA_WORD_CYCLES`] a word, where PCSX-Redux's is over in half of one.
 ///
 /// Three installs on Mednafen's frame ring read the rate, their copies and
 /// neighbours' work off: a voice bank of `4864` words holds `110` hblanks,
@@ -210,7 +219,6 @@ pub fn install_cycles(stream: &[u8]) -> u32 {
 ///
 /// REF: FUN_8002630C, FUN_80069390
 pub fn mednafen_transfer_cycles(stream: &[u8]) -> u32 {
-    const WORD: u32 = 48;
     struct Words(u32);
     impl InstallHost for Words {
         fn seq_release(&mut self, _id: i8) {}
@@ -226,7 +234,7 @@ pub fn mednafen_transfer_cycles(stream: &[u8]) -> u32 {
     }
     let mut host = Words(0);
     install_chunks(&mut host, &mut SeqSlot::default(), stream, usize::MAX);
-    host.0 * WORD
+    host.0 * SPU_DMA_WORD_CYCLES
 }
 
 /// Where a global-pool `music_01` entry's own bank and score sit: the byte

@@ -320,6 +320,9 @@ def run_film(pcm, a, exe, film):
             extra = replay_env(a, name, state, work)
         except FileNotFoundError as missing:
             return None, str(missing)
+        if kind != "cast" and not extra:
+            # A still's pin on the frame step is no play session's.
+            own = {"own_step": True}
         wav = pcm.engine_cast_wav(exe, state, work, library, Path(disc), mix_seconds=seconds, pad=pad,
                                   extra=extra, **own)
     if wav is None:

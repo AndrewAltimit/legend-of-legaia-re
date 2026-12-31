@@ -173,19 +173,12 @@ pub const PART_BIRTH_CYCLES: u64 = 2237;
 /// REF: FUN_8005DAB0, FUN_8003EF14
 pub const READ_SECTOR_CYCLES: u64 = 11_840;
 
-/// A word of a sound bank's DMA into the SPU, which the game waits out
-/// (`SsVabTransCompleted(1)` spins on the transfer's event, `0x8006BC28`):
-/// Mednafen `1.29.0` holds channel 4 `47` cycles behind each word it moves
-/// (`psx/dma.cpp`, `RunChannelI`), whatever the CPU does meanwhile. Its author
-/// notes the machine's average nearer `69`.
-///
-/// REF: FUN_8006BBC8, FUN_80069B18
-pub const SPU_DMA_WORD_CYCLES: u64 = 48;
+pub use legaia_engine_system::chunk_install::SPU_DMA_WORD_CYCLES;
 
 /// The wait on a VAB body of `bytes` going to the SPU: `FUN_80069B18` sends it
 /// in blocks of `0x40` bytes (`0x80069D24..0x80069D5C`).
 pub const fn spu_bank_transfer_cycles(bytes: u32) -> u64 {
-    bytes.div_ceil(0x40) as u64 * 16 * SPU_DMA_WORD_CYCLES
+    bytes.div_ceil(0x40) as u64 * 16 * SPU_DMA_WORD_CYCLES as u64
 }
 
 /// `price` with the sectors of a data read that land inside the pass, the
@@ -547,7 +540,7 @@ mod tests {
         assert_eq!(hblanks(spu_bank_transfer_cycles(19_344)), 108);
         assert_eq!(
             spu_bank_transfer_cycles(19_440),
-            4_864 * SPU_DMA_WORD_CYCLES
+            4_864 * u64::from(SPU_DMA_WORD_CYCLES)
         );
     }
 
