@@ -87,6 +87,7 @@ impl ApplicationHandler for PlayWindowApp {
             return;
         }
         self.mobile.touch.renderer_replaced();
+        self.open_with_latency();
         legaia_engine_render::profile::startup("window + renderer + pipelines");
         if self.scripted_run() {
             // A scripted run is deterministic: it draws light chrome only
@@ -431,11 +432,14 @@ impl ApplicationHandler for PlayWindowApp {
                 self.name_prompt_buttons();
                 self.step_idle_cursor();
                 let began = std::time::Instant::now();
+                self.low_latency.frame_began(began);
                 let trace = self.stall_trace_begin();
                 self.handle_redraw();
                 self.stall_trace_end(trace);
                 self.note_slow_frame(began);
                 self.sample_quality(began);
+                self.sample_latency(began);
+                self.pace_frame();
             }
             _ => {}
         }
@@ -447,6 +451,7 @@ impl PlayWindowApp {
     fn take_resize(&mut self) {
         if let Some((width, height)) = self.resized.take() {
             self.win.handle_resize(width, height);
+            self.low_latency.interrupted();
             self.fit_frame_target();
         }
     }

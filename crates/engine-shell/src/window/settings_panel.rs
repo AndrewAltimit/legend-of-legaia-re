@@ -33,7 +33,7 @@ use legaia_engine_system::input::PadButton;
 /// monsters, the saved-chain Arts list, the gameplay tweaks and the battle
 /// tuning) and *No enhancements*, as the play page's boxes take them
 /// live ([`LIVE_SWITCH_ROWS`]).
-pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 69] = [
+pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 71] = [
     OptionRow::Preset,
     OptionRow::Picture,
     OptionRow::Fullscreen,
@@ -41,6 +41,8 @@ pub(super) const SETTINGS_ROWS_DESKTOP: [OptionRow; 69] = [
     OptionRow::Aspect,
     OptionRow::RenderScale,
     OptionRow::AutoQuality,
+    OptionRow::LowLatency,
+    OptionRow::FrameLimit,
     OptionRow::UiLayout,
     OptionRow::UiLayoutFile,
     OptionRow::PillarboxCutscenes,
@@ -1088,12 +1090,16 @@ impl PlayWindowApp {
         let mut switches = self.live_switches();
         let before = switches.switches;
         edit(row, &mut self.options_state, &mut switches);
+        self.low_latency.look_again();
         match row {
             OptionRow::Fullscreen => self.win.set_fullscreen(self.options_state.fullscreen),
             OptionRow::WholeStepScale | OptionRow::Aspect | OptionRow::RenderScale => {
                 self.fit_frame_target()
             }
             OptionRow::AutoQuality => self.auto_quality_switched(),
+            // The row's value from here on, not the launch flag's.
+            OptionRow::LowLatency => self.window_launch.low_latency = None,
+            OptionRow::FrameLimit => self.window_launch.frame_limit = None,
             OptionRow::Theme => self.resolve_chrome_theme(),
             OptionRow::PsxRender => {
                 self.set_psx_render(switches.switches.psx_render);
@@ -1744,7 +1750,7 @@ pub(super) fn copy_changed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    const SETTINGS_ROWS: [OptionRow; 69] = SETTINGS_ROWS_DESKTOP;
+    const SETTINGS_ROWS: [OptionRow; 71] = SETTINGS_ROWS_DESKTOP;
 
     /// A controller line names the buttons the game's Cross and Circle are on.
     #[test]

@@ -292,3 +292,16 @@ fn the_page_keeps_actor_pixels_free_of_ao() {
         assert!(page.contains(gate), "webgl-ssao.js lacks {gate}");
     }
 }
+
+/// The AO's size follows the picture and not the smaller 3D half an upscale
+/// quality step draws, as in `SsaoPass::ensure_targets`: at 720 lines the step
+/// below Native would otherwise shade twice the texels.
+#[test]
+fn the_page_sizes_the_ao_by_the_whole_picture() {
+    let page = site_js("webgl-ssao.js");
+    assert!(page.contains("const d = shownH <= FULL_RES_MAX_HEIGHT ? 1 : 2;"));
+    let scene = site_js("webgl-tmd-assembled-scene.js");
+    assert!(scene.contains("pass.beginPrepass(w, h, guard, this.canvas.height)"));
+    let rows = format!("const FULL_RES_MAX_HEIGHT = {};", ssao::FULL_RES_MAX_HEIGHT);
+    assert!(page.contains(&rows));
+}

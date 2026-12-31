@@ -204,7 +204,12 @@ through the player's controller table (`legaia_engine_system::gamepad::GamepadMa
 the `[gamepad]` half of `legaia-input.toml`, rebound on Key Config) at the
 options' stick dead zone - the fold the browser pages run too. Controllers
 that come and go are named on the notice line; every connected one drives the
-player. `--no-default-features` builds a keyboard-only window.
+player. [`legaia-engine-controllers`](../engine-controllers/README.md) reads
+them: it decides which button is which, and reopens gilrs after a fault, which
+the notice line reports. `--no-default-features` builds a keyboard-only window.
+`window::rumble` drives the motors, with gilrs' own force
+feedback off: gilrs writes to every controller 20 times a second, idle or not.
+The launcher closes the controllers while the game it started runs.
 Pair with `mednafen-state vram-dump --display-crop` to diff engine output against
 retail framebuffers.
 

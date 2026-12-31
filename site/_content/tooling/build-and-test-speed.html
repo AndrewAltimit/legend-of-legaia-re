@@ -133,7 +133,8 @@ scripts/ci/full-gate.py --list                # the gates, their groups and comm
 scripts/ci/full-gate.py --only repo,lint-*    # gate names, globs or groups; needs come along
 scripts/ci/full-gate.py --skip 'ladder-seed-*'
 scripts/ci/full-gate.py --resume              # rerun what did not pass, on the same tree
-scripts/ci/full-gate.py --only checkpoint     # is the merged tree sound? a shorter run</code></div>
+scripts/ci/full-gate.py --only checkpoint     # is the merged tree sound? a shorter run
+scripts/ci/full-gate.py --ladder-round 2      # everything, with 4 of the 16 playthroughs</code></div>
   <p>Its gates are sorted into seven groups, which <code>--only</code> and <code>--skip</code> select by name:</p>
   <div class="table-wrap">
   <table>
@@ -145,6 +146,7 @@ scripts/ci/full-gate.py --only checkpoint     # is the merged tree sound? a shor
       <tr><td><code>tests</code></td><td>The disc-gated suite; the disc-free suite only when named</td></tr>
       <tr><td><code>ladder</code></td><td>Part B, part C on the default stream, and each listed seed</td></tr>
       <tr><td><code>retail</code></td><td><a href="retail-compare.html">Retail comparison</a> and its two smoke tiers, the audio sweep, the PCM check, the film cue gate, the <a href="cast-sequence-oracle-scores.html#strict-score">strict films</a>, the <a href="pixel-reasons.html">pixel reasons</a> check, the walk films' rand ratchet, the battle-end, field sound and cutscene film sets, capture coverage</td></tr>
+      <tr><td><code>android</code></td><td>The test APK, driven on an emulated phone. A machine without the Android SDK, Docker or <code>/dev/kvm</code> reports it as skipped, with what is missing</td></tr>
       <tr><td><code>wasm</code></td><td>The bundle build, its strict freshness check, the disc play check, the page checks, the quality step-down check and the <a href="frame-bench.html#cost-ratchet">cost ratchet</a></td></tr>
     </tbody>
   </table>
@@ -173,8 +175,14 @@ scripts/ci/full-gate.py --only checkpoint     # is the merged tree sound? a shor
   </ul>
   <p>The number of cores sets the total time. The scheduler builds what the gates need first, starts the long gates ahead of the short ones, and keeps two for the end: <code>pages</code> and <code>cost-ratchet</code> depend on how fast the machine answers, so they run with nothing beside them and the ladder stopped.</p>
   <p>Gates that draw pictures each get an <code>Xvfb</code> (a virtual display) of their own, so several run at once and none opens on the desk&rsquo;s screen. The browser steps use the machine&rsquo;s real display, because Chromium draws several times slower on a virtual one.</p>
+  <h3 id="full-gate-playthroughs">Choosing the playthroughs</h3>
+  <p>All 16 playthroughs run by default. <code>--ladder-round N</code> runs every fourth one, starting at the Nth, so rounds 1 to 4 run each of them once. The run says which ones ran and which did not, and its verdict is <code>PARTIAL</code>. The last run before a merge to <code>main</code> takes all 16.</p>
+
+  <h3 id="full-gate-reuse">Measuring again between two merges</h3>
+  <p><code>film-strict.py --gate --reuse DIR</code> and <code>retail-compare.py --check --reuse</code> take a film or a still over from an earlier run when every input is the same. The engine counts as the bytes of its binary, so a commit that changes only documents or tests measures nothing again. The full gate passes neither flag.</p>
+
   <h3 id="full-gate-checkpoint">A check between two pieces of work</h3>
-  <p><code>--only checkpoint</code> answers whether a merged tree is sound. It runs the repo checks, the lints, the ratchets, the wasm build, some short film sets, and every sixteenth still with both smoke tiers. It leaves out the ladder, the disc-gated suite, the strict films and the PCM check. On 20 cores it takes six to seven minutes when the crates and the bundle are built.</p>
+  <p><code>--only checkpoint</code> answers whether a merged tree is sound. It runs the repo checks, the lints, the ratchets, the wasm build, some short film sets, the minigame sound films, the cue differential, the cost ratchet, and every sixteenth still with both smoke tiers. It leaves out the ladder, the disc-gated suite, the strict films and the PCM check. On 20 cores it takes about seven minutes when the crates and the bundle are built.</p>
   <h3 id="full-gate-once">What runs once</h3>
   <p>A still is loaded once and drawn three times: the picture that is scored against retail, then the two <a href="retail-compare-image.html#the-smoke-tier">smoke tiers</a>&rsquo;.</p>
   <p>The ladder runs only once. When both of its own gates are selected, the disc-gated suite skips the ladder module. If either is left out, the suite runs all of it.</p>

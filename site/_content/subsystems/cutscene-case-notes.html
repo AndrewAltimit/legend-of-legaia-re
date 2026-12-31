@@ -171,6 +171,7 @@
     <li>The measuring at Vahn&rsquo;s house (<code>P2[5]</code>, spawned by the front door) sets <code>0x227</code>.</li>
     <li>The hunters&rsquo; return (<code>P2[6]</code>) is spawned only by Tetsu&rsquo;s conversation, after a spar fought once the measuring is done. Leaving the house does not start it: in a retail save state outside the house after the measuring, the flag for the return is clear.</li>
   </ol>
+  <p><code>P2[3]</code> also sets <code>0x234</code> and <code>0x235</code>, and no field script clears them. The Elder&rsquo;s talk in his house (<code>P1[40]</code>) has an earlier version for when both are clear, with the camera turned to a part of the map that is not drawn. A New Game never reaches it. In a scene opened from the scene picker it plays over a black picture, as it does in the original when the two flags are cleared by hand.</p>
   <p>In the original, a spar fought before the measuring never counts, and the story then cannot continue. The port&rsquo;s Tetsu spar order fix lets it count.</p>
   <p>The garden&rsquo;s blackboard (the panoramic map) is a conversation that leaves the field view and returns through a staged mode switch. The conversation waits for the switch and does not end. While the overview runs, the villagers around the map are moved off the map, and they are put back on the way out. Addresses and details are in the <a href="https://github.com/AndrewAltimit/legend-of-legaia-re/blob/main/docs/subsystems/cutscene/case-notes.md#rim-elm-event-order">reference doc</a>.</p>
 </section>

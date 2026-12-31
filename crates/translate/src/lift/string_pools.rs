@@ -5,6 +5,7 @@ use super::super::pack::LanguagePack;
 use super::super::{markup, monster_names, refpair, ui};
 use super::chunk_align::{nul_chunks, pair_chunk_lists, pool_text, split_at_stride, table_stride};
 use super::{LiftReport, PoolStat, key_scus_va};
+use legaia_actor_formats::monster_archive;
 use legaia_disc_patch::disc::DiscPatcher;
 use legaia_game_tables::{item_names, worldmap_menu};
 use std::collections::BTreeMap;
@@ -559,14 +560,75 @@ pub(super) fn lift_monster_names(
     ) else {
         return;
     };
-    let names: BTreeMap<u16, Vec<u8>> = monster_names::fields(&src)
-        .into_iter()
-        .map(|(id, f)| (id, f.bytes))
-        .collect();
     for e in pack.sections.monster_names.iter_mut() {
-        if let Some(bytes) = monster_names::key_id(&e.key).and_then(|id| names.get(&id)) {
-            e.translation = markup::decode(bytes);
+        // The id is a named monster on the target disc, so the source block
+        // is read without the archive parser's test of an English name, which
+        // a patched font's letters do not pass.
+        let field = monster_names::key_id(&e.key)
+            .and_then(|id| monster_archive::decode_block(&src, id).ok().flatten())
+            .and_then(|block| monster_names::name_field(&block));
+        if let Some(field) = field {
+            e.translation = markup::decode(&field.bytes);
             report.monsters_paired += 1;
+        }
+    }
+}
+
+/// Read the pool strings of a source disc that is the target's own build at
+/// their own addresses, provided the byte ahead of the string is still the same
+/// and it still reads as text. A slot that still holds the target's own text
+/// says less than a reference to the string, because a patch may have moved the
+/// string and left the old copy behind; there the reference keeps its pairing.
+pub(super) fn lift_pools_by_address(
+    target: &DiscPatcher,
+    source: &DiscPatcher,
+    usa_exe: &[u8],
+    src_exe: &[u8],
+    by_ref: &BTreeMap<String, Vec<u8>>,
+    pack: &mut LanguagePack,
+    report: &mut LiftReport,
+) {
+    let read = |usa: &[u8], src: &[u8], prot: usize, va: u32| -> Option<Vec<u8>> {
+        let pool = ui::pool_for(prot, va)?;
+        let off = (va - pool.base_va) as usize;
+        let before = off.checked_sub(1);
+        if before.is_some_and(|b| usa.get(b) != src.get(b)) {
+            return None;
+        }
+        let len = ui::pool_strlen(src, off, pool.strict)?;
+        let text = &src[off..off + len];
+        (text.iter().all(|&b| b >= 0x20) || usa.get(off..off + len) == Some(text))
+            .then(|| text.to_vec())
+    };
+    // PROT entry -> its bytes on the target and on the source.
+    type EntryPair = Option<(Vec<u8>, Vec<u8>)>;
+    let mut overlays: BTreeMap<usize, EntryPair> = BTreeMap::new();
+    for e in pack.sections.ui_menu.iter_mut() {
+        let mut it = e.key.split(':').skip(1);
+        let prot = it.next().and_then(|p| p.parse::<usize>().ok());
+        let va = it.next().and_then(|h| h.strip_prefix("0x"));
+        let va = va.and_then(|h| u32::from_str_radix(h, 16).ok());
+        let (Some(prot), Some(va)) = (prot, va) else {
+            continue;
+        };
+        let entry = overlays.entry(prot).or_insert_with(|| {
+            Some((target.read_entry(prot).ok()?, source.read_entry(prot).ok()?))
+        });
+        let text = entry.as_ref().and_then(|(u, s)| read(u, s, prot, va));
+        let text = text.map(|b| markup::decode(&b));
+        if let Some(text) = text.filter(|t| *t != e.source || !by_ref.contains_key(&e.key)) {
+            report.ui_paired += usize::from(e.translation.is_empty());
+            e.translation = text;
+        }
+    }
+    for e in pack.sections.system_text.iter_mut() {
+        let Some(va) = key_scus_va(&e.key) else {
+            continue;
+        };
+        let text = read(usa_exe, src_exe, usize::MAX, va).map(|b| markup::decode(&b));
+        if let Some(text) = text.filter(|t| *t != e.source || !by_ref.contains_key(&e.key)) {
+            report.system_paired += usize::from(e.translation.is_empty());
+            e.translation = text;
         }
     }
 }

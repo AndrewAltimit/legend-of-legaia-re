@@ -78,8 +78,6 @@ WAIVED = {
     "neither compared nor written",
     ("webgl-display-filter.js", "FS_FILTER"): "the display filter draws on "
     "its own canvas's context, created with no depth buffer",
-    ("webgl-taa.js", "FS_PREP"): "the temporal prep draws into its own motion target with the depth test "
-    "disabled and the depth mask off",
     ("webgl-taa.js", "FS_RESOLVE"): "the temporal resolve draws into its own half-float history with the "
     "depth test disabled and the depth mask off",
     ("webgl-taa.js", "FS_PRESENT"): "the temporal copy back to the frame draws with the depth test disabled "

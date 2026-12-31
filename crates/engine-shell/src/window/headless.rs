@@ -360,6 +360,35 @@ impl HeadlessPlayWindow {
         !self.app.close_needs_confirm() || self.app.close_press(std::time::Instant::now())
     }
 
+    /// An `Escape` press: whether it confirms the quit prompt.
+    pub fn escape(&mut self) -> bool {
+        self.app.escape_press(std::time::Instant::now())
+    }
+
+    /// The screen that owns the frame (`game`, `menu`, `title`, `continue`,
+    /// `rules`, `game-over`, ...).
+    pub fn screen_name(&self) -> &'static str {
+        self.app.screen_name()
+    }
+
+    /// Whether the `F12` panel or the Multiplayer screen is up over the game.
+    pub fn panel_up(&self) -> bool {
+        self.app.hotkey_help || self.app.netplay_menu_up()
+    }
+
+    /// Whether a movie holds the game.
+    pub fn movie_up(&self) -> bool {
+        self.app.cutscene.is_some()
+    }
+
+    /// Finish the movie that plays, as its last frame does: nothing draws
+    /// here, so nothing else advances it.
+    pub fn finish_movie(&mut self) {
+        if let Some(c) = self.app.cutscene.as_mut() {
+            c.skipped = true;
+        }
+    }
+
     /// Put up the loading window's failure, as a load that enters no scene
     /// does.
     pub fn fail_load(&mut self, reason: &str) {

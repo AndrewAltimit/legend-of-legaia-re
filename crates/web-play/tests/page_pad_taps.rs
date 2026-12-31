@@ -71,14 +71,19 @@ const fs = require('fs'), vm = require('vm');
 const win = { addEventListener() {}, dispatchEvent() {} };
 let pads = [];
 const navigator = { getGamepads: () => pads };
-const ctx = vm.createContext({ window: win, document: { readyState: 'loading', addEventListener() {} }, navigator, console, performance, CustomEvent: class {} });
+let look = null, hide = null;
+const doc = { readyState: 'loading', hidden: false, addEventListener(name, f) { if (name === 'visibilitychange') hide = f; } };
+const setInterval = (f) => { look = f; return 1; }, clearInterval = () => {};
+const ctx = vm.createContext({ window: win, document: doc, navigator, console, performance, setInterval, clearInterval, CustomEvent: class {} });
 vm.runInContext(fs.readFileSync(process.argv[1] + 'pad-bindings.js', 'utf8'), ctx);
 const names = ['Cross', 'Circle', 'Square', 'Triangle'];
 win.legaiaAdoptPadBindings({
   pad_bindings_json: () => '{"KeyZ":16384}',
   pad_buttons_json: () => JSON.stringify({ Cross: 1, Circle: 2, Square: 4, Triangle: 8 }),
   gamepad_layout_json: () => JSON.stringify({ buttons: names, stick_dead_zone: 0.5, press_threshold: 0.5 }),
-  gamepad_fold: (std, vals) => vals.reduce((m, v, i) => (v > 0.5 ? m | (1 << i) : m), 0),
+  gamepad_read: (index, std, id, ua, vals) => vals.map((v, i) => (v > 0.5 ? 'Pad' + i : '')).filter(Boolean).join(','),
+  gamepad_forget() {},
+  gamepad_fold: (std, held) => held.split(',').filter(Boolean).reduce((m, n) => m | (1 << +n.slice(3)), 0),
   stick_dead_zone: () => 50,
 });
 const pad = (index, ...down) => ({ index, id: 'pad', connected: true, mapping: 'standard', axes: [0, 0],
@@ -89,6 +94,15 @@ const poll = () => { const pulse = new Set(); win.legaiaPollGamepad(held, pulse)
 const say = (name, ...steps) => console.log(name + ': ' + steps.map((p) => { pads = p; return poll(); }).join(' '));
 say('hot plug', [], [pad(0)], [pad(0, 0)], [pad(0, 0)], [], [], [pad(0)], [pad(0, 0)]);
 say('two pads', [pad(0), pad(1)], [pad(0, 0), pad(1, 1)], [pad(0), pad(1, 1)], [null, pad(1, 1)], [null, pad(1)]);
+/* The looks between two polls, run by hand. */
+const between = (...steps) => { for (const p of steps) { pads = p; look(); } };
+console.log('between: ' + [
+  () => { between([pad(0, 0)], [pad(0)]); return poll(); }, poll,
+  () => { between([pad(0, 0)]); return poll(); },
+  () => { between([pad(0)], [pad(0, 0)]); return poll(); }, poll,
+  () => { between([pad(0)], [pad(0, 1)], [pad(0)]); return poll(); }, poll,
+  () => { between([pad(0, 1)], [pad(0)]); doc.hidden = true; hide(); doc.hidden = false; return poll(); },
+].map((f) => f()).join(' '));
 for (const order of [[0, 1], [1, 0]]) {
   const both = (...down) => { const p = [pad(0), pad(1)]; p[order[0]] = pad(order[0], ...down); return p; };
   pads = both(); win.legaiaPadCaptureStart();
@@ -108,6 +122,7 @@ fn controllers_come_go_and_rebind_beside_each_other() {
         [
             "hot plug: -/- -/- Cross/Cross -/Cross -/- -/- -/- Cross/Cross",
             "two pads: -/- Circle+Cross/Circle+Cross -/Circle -/Circle -/-",
+            "between: Cross/Cross -/- Cross/Cross Cross/Cross -/Cross Circle/Circle -/- -/-",
             "bind by pad 0: Pad3",
             "the bind stays out: -/- -/- -/- Triangle/Triangle -/-",
             "bind by pad 1: Pad3",

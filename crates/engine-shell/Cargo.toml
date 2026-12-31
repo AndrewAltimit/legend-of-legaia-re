@@ -77,6 +77,7 @@ legaia-engine-minigame-scenes.workspace = true
 legaia-engine-minigames.workspace = true
 legaia-engine-mode.workspace = true
 legaia-engine-touch.workspace = true
+legaia-engine-controllers.workspace = true
 legaia-engine-system.workspace = true
 legaia-engine-ui.workspace = true
 legaia-game-tables.workspace = true
@@ -113,17 +114,16 @@ legaia-parity = { workspace = true, optional = true }
 [target.'cfg(not(target_os = "android"))'.dependencies]
 rfd.workspace = true
 arboard.workspace = true
-# Controller input for the play window (`window::gamepad`): gilrs reads every
-# connected gamepad, and the shared `legaia_engine_system::gamepad` layout folds
-# it into the PSX pad word - the layout the browser pages fold the Gamepad API
-# through. Linux links libudev (the release sysroot carries an amd64 copy, see
-# setup-cross-toolchain.sh); `--no-default-features` builds a keyboard-only
-# window.
-gilrs = { workspace = true, optional = true }
 
 [features]
 default = ["gamepad"]
-gamepad = ["dep:gilrs"]
+# Controller input for the play window (`window::gamepad`): the controllers
+# crate reads every connected gamepad through gilrs, and the shared
+# `legaia_engine_system::gamepad` layout folds it into the PSX pad word - the
+# layout the browser pages fold the Gamepad API through. Linux links libudev
+# (the release sysroot carries an amd64 copy, see setup-cross-toolchain.sh);
+# `--no-default-features` builds a keyboard-only window.
+gamepad = ["legaia-engine-controllers/read", "dep:windows"]
 oracles = ["dep:legaia-parity"]
 # Measurement build: the frame profiler's per-stage allocation counts
 # (`profile::CountingAlloc` as the global allocator). `scripts/ci/frame-bench.py`.
@@ -143,6 +143,11 @@ test-control = ["legaia-engine-render/test-control"]
 # quietly instead of panicking on a broken pipe.
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+
+# The controllers' motors (`window::rumble`), through the bindings gilrs reads
+# the controllers with.
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, optional = true }
 
 # build.rs embeds the program's icon into its Windows executable
 # (`legaia_app_theme::win_icon`; a no-op for every other target).

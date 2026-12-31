@@ -84,14 +84,21 @@ A gamepad binds physical buttons to PSX buttons through its own table,
 [`GamepadMapping`](../../../crates/engine-system/src/gamepad.rs). It is stored beside
 the keys in `Mapping::gamepad` (`legaia-input.toml` natively, `legaia.bindings` on the
 page) and rebound on the same Key Config screen. Its default is the W3C standard
-mapping. A browser pad without that mapping is converted through the table's raw half.
+mapping. A browser pad without that mapping is converted through the table's raw half, and so is
+a desktop pad that neither gilrs' controller database nor its driver names
+([`legaia-engine-controllers`](../../../crates/engine-controllers/README.md)). The raw default is
+the order most of the database's own pads have (`gamepad::DRIVER_BUTTONS`: Square, Cross, Circle,
+Triangle). The page knows less of a pad than the desktop does, so it goes by the number of buttons
+and has another order for 11 and for 15 or more (`GamepadMapping::adopt_raw_guess`). Neither host
+replaces a raw table the player has rebound.
 
 | Decision | Kernel | Native | Pages |
 |---|---|---|---|
-| conversion to a pad word: table, raw half, hat, trigger threshold | `GamepadMapping::fold` / `fold_pad`, `RawHat::detect`, `BUTTON_PRESS_THRESHOLD` | gilrs buttons renamed to standard indices (`window::gamepad::standard_index`), converted through `GamepadHost::set_mapping`'s table | `gamepad_fold` per pad with its resting axes (`pad-bindings.js`); fallback `gamepad_layout_json` |
+| conversion to a pad word: table, raw half, hat, trigger threshold | `GamepadMapping::fold` / `fold_held`, `BUTTON_PRESS_THRESHOLD` | gilrs buttons renamed to standard indices, or the driver's numbers for a pad nobody names (`legaia_engine_controllers::watch`), converted through `GamepadHost::set_mapping`'s table | `gamepad_read` (`legaia_engine_controllers::browser`) and `gamepad_fold` per pad (`pad-bindings.js`); fallback `gamepad_layout_json` |
 | stick dead zone | `OptionsState::stick_dead_zone` | `GamepadHost::set_dead_zone`; the launcher's and `F12` panel's *Stick dead zone* row | `#play-stick-dead-zone` (`every_launcher_row_has_a_play_page_twin`) |
 | rebinding a controller button | capture names (`gamepad::capture_name`), `KeyRebindSession`'s wait, the keys' swap rule (`GamepadMapping::bind`) | `GamepadPoll::capture` into `pending_key_name`; the launcher's `bind_capture` | `play_menu_pad_button` from `pad-bindings.js`'s capture flush |
 | the button that made a bind | ignored until released, so that the changed table does not read it as its new button | `GamepadHost::swallow_held` until released | `swallowHeldPads` on the rebind revision |
+| a press shorter than a frame | held for one poll | the library's press events | a 4 ms look between frames (`samplePads`) |
 | several pads, hot-plug | every connected pad's word ORed into the one player | `GamepadPoll::connected` / `disconnected` on the notice line | `gamepadconnected` / `gamepaddisconnected` on the notice line and `#play-pad-status` |
 | whose buttons are shown | `pad_identity::identify` (vendor and product ids, then name), `ButtonPictures::resolve` over the player's choice | `poll_gamepad`; the launcher's *Controller buttons* row | `last_pad` in `pad_bindings`; `#play-button-pictures` |
 | prompts naming a button | `Mapping::prompt_label` over the last pressed pad's `PadStyle` | `last_pad`: start-up hint, fishing caption | `pad_prompt_label`: fishing caption, the minigames page's hints |
@@ -99,7 +106,7 @@ mapping. A browser pad without that mapping is converted through the table's raw
 | the triangle of the Muscle Dome's arts line | `button_pictures::picture_cell`: the disc's own cell, or the drawn button | the line is game text (escape `0xCE 3`), drawn from the font's cells | `legaiaPadButtonPicture` (`pad-bindings.js`) in `minigame-muscle.js` |
 | press / release edges, focus-loss reset | `StandardGamepad::update`, `reset` | `poll_gamepad` once per redraw, ahead of the ticks; `Focused(false)` | `legaiaPollGamepad` (play page, title card), `legaiaGamepadEdges` (minigames page) |
 | destination of the pad word | the tick's pad word | `gamepad_held`, ORed with the keyboard's held word each tick; a press since the last poll goes through `PadTapLatch` | `Gamepad:<Button>` entries in the `held` / `pulse` sets; on the minigames page an edge event naming its button through the key handlers |
-| rumble | `legaia_engine_system::rumble` over `World::rumble`, read through `BootSession::rumble_frame` (a `SIM_PAIRS` row) | `GamepadHost::set_rumble`: two endless gilrs force-feedback effects whose gains are the levels, once per redraw after its ticks | `legaiaSetRumble` (`pad-bindings.js`): a `dual-rumble` effect on every pad with a `vibrationActuator`, re-sent while a level holds |
+| rumble | `legaia_engine_system::rumble` over `World::rumble`, read through `BootSession::rumble_frame` (a `SIM_PAIRS` row) | `GamepadHost::set_rumble` once per redraw after its ticks; `window::rumble` writes the level when it changes, and none while the game is held still | `legaiaSetRumble` (`pad-bindings.js`): a `dual-rumble` effect on every pad with a `vibrationActuator`, re-sent while a level holds |
 
 A controller shows its own buttons only when `pad_identity`'s table is sure who made it. Many
 generic pads report an Xbox 360 id (`045e:028e`), the name `Xbox 360 Controller` or `XInput`, or

@@ -37,7 +37,7 @@
   <h2>Stages of the lift</h2>
   <p>The lift pairs each piece of text on the PAL disc with the same piece on the USA disc, then writes the PAL text under the USA key.</p>
   <figure class="diagram">
-    <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The PAL lift pipeline. The PAL disc's build is detected from SYSTEM.CNF. Its PROT.DAT aligns one to one with the USA disc by entry index. Name tables are located in the PAL executable and paired id for id; dialog is paired by walking each MAN record by record, with scan order as a fallback; string pools pair by anchors and in-order alignment. Accent bytes are either kept for the accent font or folded to ASCII. Everything is re-keyed onto USA coordinates as a filled language pack. Import then fits each line in place, or with the relayout grows scene MANs by whole sectors.">
+    <svg viewBox="0 0 880 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The PAL lift pipeline. The PAL disc's build is detected from SYSTEM.CNF. Its PROT.DAT aligns one to one with the USA disc by entry index. Name tables are located in the PAL executable and paired id for id; dialog is paired by aligning the script instructions of each record; string pools pair by anchors and in-order alignment. Accent bytes are either kept for the accent font or folded to ASCII. Everything is re-keyed onto USA coordinates as a filled language pack. Import then fits each line in place, or with the relayout grows scene MANs by whole sectors.">
       <defs><marker id="pal-arrow" class="dg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
       <rect class="dg-node" x="20" y="20" width="200" height="56" rx="4"/>
       <text class="dg-label" x="120" y="44">PAL disc (yours)</text><text class="dg-sub" x="120" y="62">build from SYSTEM.CNF</text>
@@ -52,7 +52,7 @@
       <rect class="dg-node" x="40" y="140" width="250" height="64" rx="4"/>
       <text class="dg-label" x="165" y="164">Name tables</text><text class="dg-sub" x="165" y="182">locate base by meta bytes, id for id</text>
       <rect class="dg-node" x="315" y="140" width="250" height="64" rx="4"/>
-      <text class="dg-label" x="440" y="164">Dialog</text><text class="dg-sub" x="440" y="182">MAN walk (record, lead); scan fallback</text>
+      <text class="dg-label" x="440" y="164">Dialog</text><text class="dg-sub" x="440" y="182">script instructions of each record, aligned</text>
       <rect class="dg-node" x="590" y="140" width="250" height="64" rx="4"/>
       <text class="dg-label" x="715" y="164">String pools</text><text class="dg-sub" x="715" y="182">anchors, in-order alignment</text>
       <path class="dg-edge" d="M440 76 L440 108" marker-end="url(#pal-arrow)"/>
@@ -173,7 +173,7 @@
   </ul>
   <p>Measured with <code>diff-disc</code>, corpus totals match within about 1% and about 99% of lines are order-pairable per entry. The rest are short runs that the scanner may or may not accept, chance matches, and lines that the translators split or merged.</p>
   <p>If a whole entry has to match exactly, the figure is much lower; this is only a lower bound.</p>
-  <p>The lift uses pairing by position only as a fallback. It first goes through each script record by record (<a href="#lifting">below</a>).</p>
+  <p>The lift does not pair lines by counting. A script with one more or one fewer line on the European disc would give every later line its neighbour's text. The lift aligns the instructions of the two scripts instead (<a href="#lifting">below</a>).</p>
 </section>
 
 <section class="doc-section" id="accents" data-doc="accented-text-encoding">
@@ -218,22 +218,28 @@
       <ul class="bullets">
         <li>name tables, id for id;</li>
         <li>party names, by fixed field;</li>
-        <li>dialog, <strong>structurally</strong>: each MAN is walked record by record with the <a href="../reference/glossary.html#t-field-vm">field-VM</a> disassembler, and a line's coordinate is <code>(record ordinal, ordinal among the record's text leads)</code>. That coordinate is the same on every build, because the script is one program with different strings.</li>
-      </ul>
-      <p>Pairing by scan order is used only for a line that is not placed in this way.</p></li>
+        <li>dialog, by the script <strong>instruction</strong> that prints the line. Each MAN is walked record by record with the <a href="../reference/glossary.html#t-field-vm">field-VM</a> disassembler on both discs. The two walks are aligned on the instructions between the texts, which a translation does not change, and two lines pair when the instructions around them agree.</li>
+      </ul></li>
   </ol>
-  <div class="callout callout-trap">
-    <p class="callout-title">Why the scan is only a fallback</p>
-    <p>A scan accepts only segments that look like prose. If one build reduces a line to a single item token, the scan drops it on that side only. Every later line is then paired with the <em>previous</em> one, and the pair counts do not show it. Lines found by reading the script do not have this problem.</p>
-    <p>The lift report counts lines placed <code>structural</code>, <code>by scan ordinal</code> and <code>shifted</code>.</p>
-  </div>
+  <p>The European scripts are not identical to the USA script. They add option rows to the developer menus, add blank rows between paragraphs, and sometimes split a message into one more or one fewer line. Inside a message whose line count differs:</p>
+  <ul class="bullets">
+    <li>rows known to be filler (blank rows, developer option rows) are left out, and the rest pair in order if both sides then have the same number;</li>
+    <li>otherwise, if both messages have the same number of pages, each page whose line count agrees pairs in order;</li>
+    <li>every other line is left unpaired.</li>
+  </ul>
+  <p>An unpaired line has no translation in the pack, so the game shows it in English. The command prints the key of every such line. The official discs leave 20 to 63 of the 30090 lines unpaired.</p>
+  <p>Two cases do not use the walk:</p>
+  <ul class="bullets">
+    <li>When both discs are the USA build, an entry whose lines all start at their USA offsets is read by offset.</li>
+    <li>A raw carrier outside the ten streaming dungeon scenes has no script to walk. Its text runs pair in order when both discs have the same number of them and the byte ahead of both lines is the same.</li>
+  </ul>
   <p>In narration <strong>crawls</strong> the script itself differs. The page count is part of the script, and the PAL builds divide a block into more pages, with blank pages between paragraphs. A crawl page is keyed <code>(record, block, page)</code>, apart from the record's other lines, and pairs by one of three rules:</p>
   <ul class="bullets">
     <li>an equal-length block pairs page for page;</li>
     <li>otherwise, the text pages are paired in order if both builds have the same number of them;</li>
     <li>in all other cases nothing is paired.</li>
   </ul>
-  <p>The output is a <strong>filled working pack</strong> (source = USA text, translation = official text, USA byte budgets). Across French, German and Italian, every pooled table is found with all pointers valid and no unmapped string, and the dialog corpus pairs at 98.5-99.8% per PROT entry.</p>
+  <p>The output is a <strong>filled working pack</strong> (source = USA text, translation = official text, USA byte budgets). Across French, German and Italian, every pooled table is found with all pointers valid and no unmapped string. On the French, German, Italian and Spanish discs the lift pairs 99.7-99.9% of the MAN lines and 99.9-100% of the raw lines.</p>
   <h3 id="accent-folding">Accent folding</h3>
   <p>The lift treats accents in one of two ways:</p>
   <dl class="kv terms">
@@ -267,6 +273,8 @@
     <li>The baseline is compared before accents are folded, so a line in which the patch changed only accents is kept as the translator's work. Trailing spaces are dropped. A cell that is not in the fold tables stays a raw <code>{xx}</code> escape and is reported.</li>
     <li>A translation that moved PROT entries or rebuilt the ISO also works if the patched disc's TOC is consistent, because entries are found by index with sizes from that disc's TOC.</li>
   </ul>
+  <p>Some patches replace the font as well and draw their own tiles in the accent cells, for example one tile with two letters. The disc does not say which letters a tile shows, so the lift would write wrong text for them. The command counts the high character cells (<code>0x80</code> and above) per 100 letters over the lines whose text differs from the USA disc. The official discs stay below 5, and a font with two-letter tiles measured 60. At 25 or more, with at least 1000 letters to judge by, the command stops with an error and writes nothing.</p>
+  <p><code>--allow-custom-font</code> writes the pack anyway and prints the message as a warning. The browser refuses such a disc and has no override.</p>
   <p>On the Spanish disc, every table is found in this way with all pointers valid, and its dialog is paired as well as on the three measured discs.</p>
 </section>
 

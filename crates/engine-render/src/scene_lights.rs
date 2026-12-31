@@ -18,7 +18,7 @@
 //! Retail has no light sources at all; everything here is gated behind the
 //! dynamic-lighting toggle, and with it off none of it runs.
 
-use glam::{Mat4, Vec3};
+use glam::{DMat4, Mat4, Vec3};
 
 use legaia_render_kernels::scene_lighting::ScenePointLight;
 
@@ -48,69 +48,99 @@ pub fn light_view_proj(light: &ScenePointLight) -> Mat4 {
     proj * view
 }
 
-/// `mvp` with the camera's own depth row: the matrix of the draw where it
-/// stands, for recovering its model through `vp^-1`.
+/// The frame's way back from a draw's clip matrix to its model matrix, in
+/// double precision.
 ///
-/// Two things sit in a draw's depth row that move the recovered model along
-/// the line to the eye. A coplanar depth lift is a surplus on its last entry
-/// (`legaia_engine_scene::coplanar_draws::depth_lifted_camera`): the lift
-/// settles which of two sheets on one plane is seen, and a decal's shadow cast
-/// from the lifted place shaded the floor tile under it, on some frames and not
-/// on others. The product's rounding is the other: the row is the `w` row less
-/// the near plane, so at field coordinates the last bit of `w` is worth a unit
-/// or two of place, and a wall lit off its own shadow map's plane went dark
-/// (`conc2`'s beam over the lamps). Both go when the row is written again from
-/// the draw's `w` row. A draw whose depth row is not the camera's (a pinned
-/// backdrop) comes back untouched.
-pub fn without_depth_lift(mvp: Mat4, vp: &Mat4) -> Mat4 {
-    let (z, w) = (vp.row(2), vp.row(3));
-    let axis = w.truncate().length_squared();
-    if axis <= 0.0 {
-        return mvp;
-    }
-    // A perspective's depth row is `k * w + b`, on the camera and, under any
-    // affine model, on its product.
-    let k = z.truncate().dot(w.truncate()) / axis;
-    let b = z.w - k * w.w;
-    let (dz, dw) = (mvp.row(2), mvp.row(3));
-    let off = (dz - k * dw).truncate().abs().max_element();
-    // `e / (1 - e)` for the lift's `0 < e < 0.5`, either side of the rounding.
-    let surplus = (dz.w - k * dw.w) / b - 1.0;
-    if off > 1e-4 * (1.0 + dw.truncate().abs().max_element()) || !(surplus > -0.01 && surplus < 1.0)
-    {
-        return mvp;
-    }
-    let mut out = mvp;
-    out.x_axis.z = k * dw.x;
-    out.y_axis.z = k * dw.y;
-    out.z_axis.z = k * dw.z;
-    out.w_axis.z = k * dw.w + b;
-    out
+/// A draw carries `camera * model` alone, and the lamps shade and cast in world
+/// space, so each frame takes the model back out. In single precision the answer
+/// moves by a unit or two from frame to frame while the camera walks: the depth
+/// row of a perspective is its `w` row less the near plane, and at field
+/// coordinates the last bit of `w` is worth that much of place. A face that a
+/// lamp sees edge-on (the Genesis Tree's folds, round the lamp in its own trunk)
+/// went in and out of its own shadow with it. So the depth row is written again
+/// from the `w` row, on the camera and on the draw, and the inverse is taken in
+/// `f64`: what is left is the rounding of the draw's other three rows, under a
+/// hundredth of a unit.
+pub struct ModelRecovery {
+    /// The camera's inverse, for a draw whose depth row is its own.
+    inverse: DMat4,
+    /// The inverse of the camera with its depth row written as `k * w + b`,
+    /// with `k` and `b`; `None` for a camera that is no perspective.
+    perspective: Option<(DMat4, f64, f64)>,
 }
 
-/// [`without_depth_lift`] for the place a draw is lit from. A draw pinned behind
-/// the scene (`pin_to_far_bucket`, a sky copy, a repeated ground sheet) carries a
-/// multiple of its `w` row for a depth row, which `vp^-1` turns into a place
-/// nowhere near it: Rim Elm's grass past the wall came out black at night. The
-/// camera's row follows from the `w` row under any affine model, so it is
-/// written back.
-pub fn standing_place(mvp: Mat4, vp: &Mat4) -> Mat4 {
-    let (dz, dw) = (mvp.row(2), mvp.row(3));
-    let long = dw.length_squared();
-    let share = if long > 0.0 { dz.dot(dw) / long } else { 0.0 };
-    let pinned =
-        long > 0.0 && (dz - share * dw).abs().max_element() <= 1e-6 * dw.abs().max_element();
-    let (z, w) = (vp.row(2), vp.row(3));
-    let axis = w.truncate().length_squared();
-    if !pinned || axis <= 0.0 {
-        return without_depth_lift(mvp, vp);
+impl ModelRecovery {
+    pub fn new(vp: &Mat4) -> Self {
+        let vp = vp.as_dmat4();
+        let (z, w) = (vp.row(2), vp.row(3));
+        let axis = w.truncate().length_squared();
+        let perspective = (axis > 0.0).then(|| {
+            // A perspective's depth row is `k * w + b`, on the camera and,
+            // under any affine model, on its product.
+            let k = z.truncate().dot(w.truncate()) / axis;
+            let b = z.w - k * w.w;
+            (with_depth_row(vp, k, b).inverse(), k, b)
+        });
+        Self {
+            inverse: vp.inverse(),
+            perspective,
+        }
     }
-    let k = z.truncate().dot(w.truncate()) / axis;
-    let mut out = mvp;
+
+    /// The place the draw casts a shadow from: where it stands, without a
+    /// coplanar lift.
+    ///
+    /// The lift (`legaia_engine_scene::coplanar_draws::depth_lifted_camera`) is a
+    /// surplus on the depth row's last entry. It settles which of two sheets on
+    /// one plane is seen, and a decal's shadow cast from the lifted place shaded
+    /// the floor tile under it. A draw whose depth row is not the camera's (a
+    /// pinned backdrop) is taken as it is.
+    pub fn caster(&self, mvp: Mat4) -> Mat4 {
+        let m = mvp.as_dmat4();
+        let Some((inverse, k, b)) = self.perspective else {
+            return (self.inverse * m).as_mat4();
+        };
+        let (dz, dw) = (m.row(2), m.row(3));
+        let off = (dz - k * dw).truncate().abs().max_element();
+        // `e / (1 - e)` for the lift's `0 < e < 0.5`, either side of the rounding.
+        let surplus = (dz.w - k * dw.w) / b - 1.0;
+        if off > 1e-4 * (1.0 + dw.truncate().abs().max_element())
+            || !(surplus > -0.01 && surplus < 1.0)
+        {
+            return (self.inverse * m).as_mat4();
+        }
+        (inverse * with_depth_row(m, k, b)).as_mat4()
+    }
+
+    /// The place the draw is lit at: [`Self::caster`]'s, and for a draw pinned
+    /// behind the scene (`pin_to_far_bucket`, a sky copy, a repeated ground
+    /// sheet) where it would stand unpinned. Such a draw carries a multiple of
+    /// its `w` row for a depth row, which the inverse turns into a place nowhere
+    /// near it: Rim Elm's grass past the wall came out black at night. The
+    /// camera's row follows from the `w` row under any affine model, so it is
+    /// written back.
+    pub fn lit(&self, mvp: Mat4) -> Mat4 {
+        let m = mvp.as_dmat4();
+        let (dz, dw) = (m.row(2), m.row(3));
+        let long = dw.length_squared();
+        let share = if long > 0.0 { dz.dot(dw) / long } else { 0.0 };
+        let pinned =
+            long > 0.0 && (dz - share * dw).abs().max_element() <= 1e-6 * dw.abs().max_element();
+        match self.perspective {
+            Some((inverse, k, b)) if pinned => (inverse * with_depth_row(m, k, b)).as_mat4(),
+            _ => self.caster(mvp),
+        }
+    }
+}
+
+/// `m` with the depth row `k * w + b`.
+fn with_depth_row(m: DMat4, k: f64, b: f64) -> DMat4 {
+    let w = m.row(3);
+    let mut out = m;
     for c in 0..4 {
-        out.col_mut(c).z = k * dw[c];
+        out.col_mut(c).z = k * w[c];
     }
-    out.w_axis.z += z.w - k * w.w;
+    out.w_axis.z += b;
     out
 }
 
@@ -180,19 +210,20 @@ mod tests {
             for at in [[4800.0, 0.0, 6000.0], [3000.0, -64.0, 1000.0]] {
                 let model = Mat4::from_translation(Vec3::from(at)) * Mat4::from_rotation_y(0.7);
                 let plain = vp * model;
-                let place = |m: Mat4| (vp.inverse() * m).w_axis.truncate();
-                let own = place(without_depth_lift(plain, &vp));
+                let to_world = ModelRecovery::new(&vp);
+                let place = |m: Mat4| m.w_axis.truncate();
+                let own = place(to_world.caster(plain));
                 assert!((own - Vec3::from(at)).length() < 0.05, "{own} {at:?}");
                 let mut pinned = plain;
                 pinned.w_axis.z = 0.0;
-                assert_eq!(without_depth_lift(pinned, &vp), pinned);
+                assert_ne!(to_world.caster(pinned), to_world.caster(plain));
                 let behind = [
                     crate::pin_to_far_bucket(plain),
                     crate::pin_to_far_bucket_layer(plain, 0),
                     crate::pin_to_far_bucket_layer(plain, 4),
                 ];
                 for m in [plain, behind[0], behind[1], behind[2]] {
-                    let back = place(standing_place(m, &vp));
+                    let back = place(to_world.lit(m));
                     assert!((back - Vec3::from(at)).length() < 0.05, "{back} {at:?}");
                 }
                 for lift in [1.0f32, 4.0] {
@@ -203,9 +234,31 @@ mod tests {
                     ));
                     let lifted = cam * model;
                     assert_ne!(lifted, plain);
-                    let back = place(without_depth_lift(lifted, &vp));
+                    let back = place(to_world.caster(lifted));
                     assert!((back - Vec3::from(at)).length() < 0.05, "{back} {at:?}");
                 }
+            }
+        }
+    }
+
+    /// A thing that stands still is recovered at one place while the camera
+    /// walks past it, to well under the least a lamp's shadow can tell apart.
+    #[test]
+    fn a_still_draw_keeps_its_place_while_the_camera_walks() {
+        let at = Vec3::new(4224.0, -128.0, 11_712.0);
+        let model = Mat4::from_translation(at) * Mat4::from_rotation_y(0.7);
+        for step in 0..400 {
+            let focus = Vec3::new(3900.0 + 1.7 * step as f32, -128.0, 11_500.3);
+            let vp = glam::camera::rh::proj::directx::perspective(0.6, 1.78, 60_000.0, 16.0)
+                * glam::camera::rh::view::look_at_mat4(
+                    focus + Vec3::new(0.0, -1900.0, -2300.0),
+                    focus,
+                    -Vec3::Y,
+                );
+            let back = ModelRecovery::new(&vp).lit(vp * model);
+            for corner in [Vec3::ZERO, Vec3::new(300.0, -400.0, 200.0)] {
+                let off = back.transform_point3(corner) - model.transform_point3(corner);
+                assert!(off.length() < 0.01, "step {step}: {off}");
             }
         }
     }

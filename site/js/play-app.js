@@ -1317,6 +1317,7 @@ void main() {
       this.raf = 0;
       this.paused = false;
       this.focusPaused = false;
+      this._drawnAt = 0;
       this.settingsPaused = false;
       this.stepOnce = false;
       this.pad = 0;
@@ -1913,6 +1914,10 @@ void main() {
         this.raf = requestAnimationFrame(tick);
         /* Ahead of the draw: resizing the canvas after one would throw its frame away. */
         const t0 = performance.now();
+        /* Paused with another window in front, the picture stands still: 30 draws a
+         * second, as the desktop window makes. */
+        if (this.focusPaused && t0 - this._drawnAt < 30) return;
+        this._drawnAt = t0;
         if (this._quality) this._sampleQuality(t0);
         /* An engine call the frame does not guard itself: a trap there left a
          * dead engine under a loop that threw on every frame for good. Any
@@ -2245,7 +2250,7 @@ void main() {
     }
 
     _sampleQuality(t0) {
-      const counts = !this.paused && !document.hidden && !this._fmvUp();
+      const counts = !this.paused && !this.focusPaused && !document.hidden && !this._fmvUp();
       if (this._quality.sample(t0, this._frameCost || 0, counts) && this._qualityNote) {
         this._qualityNote(this.qualitySteps(), true);
       }

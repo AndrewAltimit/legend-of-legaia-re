@@ -382,11 +382,12 @@ kind = "android"
 # The update rows' shots come from scripts/android/e2e_update.py's --out
 # (02-update-offered, 03-allow-unknown-apps, 05-installer-confirm and
 # 08-new-running, saved here as update-offered, update-allow, update-confirm
-# and update-done): two builds of the same code as 1.90.0 and 1.91.0.
+# and update-done): two builds of the same code, numbered as
+# the latest release and the next one (1.69.0 and 1.70.0).
 # The install page is the landscape one of Android 17.
 panels = [
   { shot = "update-offered" },
-  { shot = "update-allow", crop = [0, 0, 2400, 950] },
+  { shot = "update-allow", crop = [0, 0, 1920, 940] },
 ]
 width = 1200
 colors = 256
@@ -397,8 +398,8 @@ file = "android-update-done.png"
 caption = "Android's own question, Do you want to update this app?, and the launcher afterwards in the new version"
 kind = "android"
 panels = [
-  { shot = "update-confirm", crop = [240, 0, 1920, 1080] },
-  { shot = "update-done", crop = [240, 0, 1920, 1080] },
+  { shot = "update-confirm" },
+  { shot = "update-done" },
 ]
 width = 1200
 colors = 256

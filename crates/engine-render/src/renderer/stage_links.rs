@@ -160,7 +160,7 @@ fn rewrite(src: &str, from: &str, to: &str) -> String {
 const VERTEX_TAIL: &str = "    out.world_w = vec3<f32>(dot(u.model_r0, p4), dot(u.model_r1, p4), dot(u.model_r2, p4));\n    return out;\n";
 
 /// `src` with `lines` run at the end of its vertex entry.
-fn with_vertex_tail(src: &str, lines: &str) -> String {
+pub(super) fn with_vertex_tail(src: &str, lines: &str) -> String {
     let tail = VERTEX_TAIL.replace("    return out;\n", &format!("{lines}    return out;\n"));
     rewrite(src, VERTEX_TAIL, &tail)
 }
@@ -217,11 +217,17 @@ fn key_source(prepass: &str, link: &str) -> String {
 }
 
 pub(crate) fn key_vram_source() -> String {
-    key_source(&ssao::prepass_vram_source(), "prim_color_flat")
+    key_source(
+        &ssao::over_the_picture(&ssao::prepass_vram_source()),
+        "prim_color_flat",
+    )
 }
 
 pub(crate) fn key_color_source() -> String {
-    key_source(&ssao::prepass_color_source(), "corner_x")
+    key_source(
+        &ssao::over_the_picture(&ssao::prepass_color_source()),
+        "corner_x",
+    )
 }
 
 /// The effect shader's per-ABR blend entries.

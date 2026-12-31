@@ -117,8 +117,10 @@ controller it is.
 - The d-pad can be reported as keys or as a hat, and L2 and R2 as buttons or
   as analogue triggers.
 
-If the buttons of an unusual controller are in the wrong places, assign them
-under **Controls** in the launcher. Fingerprint readers, TV remote keys and
+Android does not know the buttons of every controller. The game then guesses
+them and says so when the controller connects. If the buttons of an unusual
+controller are in the wrong places, assign them under **Controls** in the
+launcher. Fingerprint readers, TV remote keys and
 volume keys are not treated as controllers.
 
 The built-in buttons of the Retroid Pocket 5 and Mini and the AYN Odin
@@ -160,7 +162,7 @@ When a newer release is out, the launcher shows an **Update** button beside
 against the release's `SHA256SUMS` and asks Android to install it. Your disc
 copy, saves and settings are kept.
 
-![Left: the launcher on a phone with a blue-framed Update button beside Play online. Right: Android 17's Install apps page for Legend of Legaia 1.90.0, with Always allow not chosen yet](../../site/img/guides/android-update.png)
+![Left: the launcher on a phone with a blue-framed Update button beside Play online. Right: Android 17's Install apps page for Legend of Legaia 1.69.0, with Always allow not chosen yet](../../site/img/guides/android-update.png)
 
 The **Update** button beside *Play online* (left). The first time, the app
 opens Android's page for apps that install other apps (right). Choose
@@ -172,10 +174,9 @@ opens Android's page for apps that install other apps (right). Choose
   or does not match its checksum, it is not installed and the button says
   *Retry update*.
 
-![Left: Android's dialog over the dimmed launcher, Update this app?, Legend of Legaia, with Cancel and Update. Right: the launcher afterwards, its header reading version 1.91.0, up to date, and no Update button](../../site/img/guides/android-update-done.png)
+![Left: Android's dialog over the dimmed launcher, Update this app?, Legend of Legaia, with Cancel and Update. Right: the launcher afterwards, its header reading version 1.70.0, up to date, and no Update button](../../site/img/guides/android-update-done.png)
 
 Android's confirmation (left), and the launcher in the new version (right).
-These two are test builds numbered 1.90.0 and 1.91.0.
 
 You can also update by hand: download the newer APK and install it over the
 old one. You never need to uninstall a release first.
@@ -205,7 +206,8 @@ image, and says why.
 Open **Controls › Test controllers, device report** in the launcher. It lists
 every input device the app detects, what kind of device it thinks each one is,
 and the live button and axis values. Use *Share* or *Copy* to include the list in a bug
-report.
+report. A controller's buttons are only shown there: hold Cross to choose a
+line, or Circle to go back.
 
 ### The game closed unexpectedly
 

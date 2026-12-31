@@ -29,7 +29,7 @@ pub const TAA_FRAME_FLOATS: usize = 45;
 ///   (premultiply the scene's view-projection by it);
 /// * `[2..4]` - the jitter in internal pixels, `+y` down;
 /// * `[4]` - `1` while the history holds; `[5]` - `1` when a previous camera
-///   feeds the motion;
+///   that stood elsewhere feeds the motion;
 /// * `[6..10]` - [`ktaa::resolve_params`];
 /// * `[10..26]` - the current camera's [`ktaa::reproject_basis`];
 /// * `[26..42]` - the previous camera;
@@ -47,7 +47,8 @@ pub fn taa_frame_packet(
     let j = ltaa::jitter(tracked.index, ratio);
     let n = ltaa::jitter_ndc(j, (iw, ih));
     let basis = ktaa::reproject_basis(view_proj);
-    let prev = tracked.prev_cam.filter(|_| basis.is_some());
+    // A camera that stands still moves nothing: the resolve then reads no depth.
+    let prev = (tracked.prev_cam).filter(|p| basis.is_some() && *p != view_proj);
     let mut out = Vec::with_capacity(TAA_FRAME_FLOATS);
     out.extend_from_slice(&n);
     out.extend_from_slice(&j);
@@ -156,6 +157,10 @@ mod tests {
         let first = taa_frame_packet(vp, 640, 480, q, t.begin(&[640, 480], Some(vp)));
         assert_eq!(first.len(), TAA_FRAME_FLOATS);
         assert_eq!((first[4], first[5]), (0.0, 0.0));
+        let still = taa_frame_packet(vp, 640, 480, q, t.begin(&[640, 480], Some(vp)));
+        assert_eq!((still[4], still[5]), (1.0, 0.0));
+        let was = vp;
+        let vp = vp * Mat4::from_translation(glam::Vec3::new(4.0, 0.0, 0.0));
         let tracked = t.begin(&[640, 480], Some(vp));
         let p = taa_frame_packet(vp, 640, 480, q, tracked);
         assert_eq!((p[4], p[5]), (1.0, 1.0));
@@ -167,7 +172,7 @@ mod tests {
             &p[10..26],
             &ktaa::reproject_basis(vp).unwrap().to_cols_array()
         );
-        assert_eq!(&p[26..42], &vp.to_cols_array());
+        assert_eq!(&p[26..42], &was.to_cols_array());
         assert_eq!(&p[42..45], &[1.0, 640.0, 480.0]);
     }
 

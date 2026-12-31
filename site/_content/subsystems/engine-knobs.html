@@ -239,6 +239,25 @@
     </div>
   </details>
   <details class="knob">
+    <summary><h4 id="knob-low-latency">Low latency</h4><p class="knob-what">Shows a press one refresh sooner while the computer has time to spare</p><ul class="knob-facts"><li><b>Default</b> Auto; Off on Android</li><li><b>Key or flag</b> <code>--low-latency</code></li><li><b>Under <code>--retail</code></b> unchanged</li></ul></summary>
+    <div class="knob-body">
+  <p>With one finished picture waiting for the display, a press is shown one refresh sooner than with two. The processor and the graphics card then no longer work on two frames at the same time, so a frame misses its refresh when their times together are longer than one. <em>On</em> queues one and <em>Off</em> two.</p>
+  <p><em>Auto</em> starts with two, measures twelve frames, and queues one if they take at most 60% of a refresh. It goes back to two when a quarter of the frames take over 70% of one, or when frames come late. It tries again after a minute, and waits twice as long after each return. Loads, pauses, hidden windows and pipeline builds do not count. It reacts within about a second and <em>Automatic quality</em> after eight, so a frame rate that two pictures hold does not lower the picture.</p>
+    <div class="knob-code"><b>In the code</b>
+  <p class="provenance"><code>OptionsState::low_latency</code>. The rules are <code>FrameQueue</code> in <code>crates/engine-shell/src/window/low_latency.rs</code>; the surface takes the number by <code>Renderer::set_frame_latency</code>.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
+    <summary><h4 id="knob-frame-limit">Frame rate limit</h4><p class="knob-what">The most frames a second the desktop window draws</p><ul class="knob-facts"><li><b>Default</b> Display</li><li><b>Key or flag</b> <code>--frame-limit</code></li><li><b>Under <code>--retail</code></b> unchanged</li></ul></summary>
+    <div class="knob-body">
+  <p>The display's own rate, 120 or 60. The window waits after a frame is presented and before the next one reads the controllers, so the wait is not part of the time between a press and its picture. A limit at or above the display's rate is the display's rate. The simulation keeps its 60 ticks a second.</p>
+    <div class="knob-code"><b>In the code</b>
+  <p class="provenance"><code>OptionsState::frame_limit</code>; <code>crates/engine-shell/src/window/frame_pace.rs</code>.</p>
+    </div>
+    </div>
+  </details>
+  <details class="knob">
     <summary><h4 id="knob-pillarbox-cutscenes">Pillarbox cutscenes</h4><p class="knob-what">Scripted field shots ease back to 4:3 with bars</p><ul class="knob-facts"><li><b>Default</b> off</li><li><b>Key or flag</b> <code>--pillarbox-cutscenes</code></li><li><b>Under <code>--retail</code></b> moot at 4:3</li></ul></summary>
     <div class="knob-body">
   <p>While a script owns the field shot, the widened view eases back to 4:3 with black bars, and widens again after. The rest of the game stays widened.</p>
@@ -537,7 +556,7 @@
     <summary><h4 id="knob-follow-knobs">Follow camera (drag orbit, drag tilt, wheel zoom)</h4><p class="knob-what">The player steers the follow camera</p><ul class="knob-facts"><li><b>Default</b> identity (the retail shot)</li><li><b>Key or flag</b> mouse; double-click resets</li><li><b>Under <code>--retail</code></b> unchanged</li></ul></summary>
     <div class="knob-body">
   <ul class="bullets">
-    <li><strong>Locked while a scripted shot holds the camera.</strong> This is a live timeline, or an op-<code>0x45</code> shot staged by a helper record or a talk, such as the ending vignettes or <code>town0c</code>'s Mei meeting Noa (<code>World::scripted_shot_holds_camera</code>). Gestures are ignored and the view reads all four knobs, the distance preset included, at identity, so the shot is framed as authored. <a href="engine-view-window.html#a-scripted-shot-keeps-the-follow-knobs-out">More below</a>.</li>
+    <li><strong>Locked while a scripted shot holds the camera.</strong> This is a live timeline, or an op-<code>0x45</code> shot staged by a helper record or a talk, such as the ending vignettes or <code>town0c</code>'s Mei meeting Noa (<code>World::scripted_shot_holds_camera</code>). Gestures are ignored and the view eases all four knobs, the distance preset included, to identity, so the shot is framed as authored. <a href="engine-view-window.html#a-scripted-shot-keeps-the-follow-knobs-out">More below</a>.</li>
     <li>Field only: the overworld walk camera ignores them.</li>
     <li>Orbit feeds the movement compass.</li>
     <li>Double-click resets all three.</li>

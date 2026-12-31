@@ -311,6 +311,15 @@ fn confirm_skips_the_opening_to_town01_name_entry() {
         "the opening timeline completes after naming (ticked {more})"
     );
     assert!(saw_hidden, "the establishing shot parks townsfolk off-map");
+    // The record's last writes. The Elder's talk (`P1[40]`) opens with a gate
+    // shot over an unlit stretch of the map while both are down, so a player
+    // who came through the opening never gets that arm.
+    for flag in [0x234, 0x235] {
+        assert!(
+            host.world.system_flag_test(flag),
+            "the opening raises system flag {flag:#x}"
+        );
+    }
     // STORY-parked villagers legitimately stay at the hide box - the retail
     // town01 field-actor list keeps a parked cohort in free roam (the
     // spawn-prologue `MoveTo (0x7F,0x7F)` despawns; see

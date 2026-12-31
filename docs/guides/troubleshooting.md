@@ -148,16 +148,43 @@ try](https://andrewaltimit.github.io/legend-of-legaia-re/guides/faq.html#slow-de
   panel's [Keys page](playing-and-viewing-options.md#keys).
 - The browser version uses [different keys](playing-and-viewing.md#keyboard).
 
+### A controller does not work
+
+In the launcher, open *Controls* and choose the last row, which ends in
+*Test*. The page lists every controller found, and the buttons you press on
+it. A press does nothing else there: hold Circle to go back, or hold Cross to
+copy the report.
+
+- **The controller is not in the list.** Check that the system itself sees it
+  (on Windows: *Settings > Bluetooth & devices*). Then close Steam and other
+  programs that take over controllers, and start the game again.
+- **It says *buttons guessed*.** The game does not know this controller and
+  assumes the usual button order. Press each button on the page. If one is
+  wrong, go back to *Controls*, choose the row of the button you want and
+  press it on the controller.
+- **It says *known*, but nothing happens when you press a button.** Click the
+  window once. Windows passes a controller's buttons only to the window in
+  front.
+- **The game says *Controllers stopped working*.** The part that reads the
+  controllers failed. It is started again up to three times, and the keyboard
+  works meanwhile. After the third time, restart the game.
+
+*Copy this report* on that page copies each controller's name, its maker and
+model numbers and how the game reads it. Add it to your bug report. The log
+(`legaia-engine-game.log`) has the same lines from the game itself.
+
 ### The controller's buttons are wrong in the browser
 
-Browsers do not recognise every controller, especially Firefox on Linux. The
-game then says that the buttons are guessed. Set the wrong ones in *Key
-Config* (press Select on the pause menu's Options screen). They are stored for
-that controller.
+Browsers do not recognise every controller, and two browsers can disagree about
+the same one. The game then says that the buttons are guessed. Open *Controls*
+above the game and press each button: the *Pressed* line shows which one
+arrives. Change a wrong one under *Rebind keys and buttons*, or in *Key Config*
+during the game (press Select on the pause menu's Options screen). What you set
+is kept for every controller that this browser does not recognise.
 
-If the page does not see the controller at all, press one of its buttons. A
-recognised controller has the browser's `standard` mapping. For others the
-page assumes the driver's button order and reads the D-pad from the hat.
+If the page does not see the controller at all, press one of its buttons. If
+the *Pressed* line stays at *nothing*, the browser gets nothing from the
+controller: try it in another browser, or use the desktop game.
 
 ## Notes for one system
 

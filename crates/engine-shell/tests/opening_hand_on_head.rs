@@ -24,6 +24,8 @@ use legaia_engine_shell::window::HeadlessPlayWindow;
 use legaia_engine_system::input::PadButton;
 use legaia_engine_title::title::TitlePhase;
 
+use super::native_new_game_save_continue::scratch_dir;
+
 const START: u16 = 0x0008;
 
 type Bone = ([i16; 3], [i16; 3]);
@@ -72,13 +74,7 @@ fn pose_step(a: &[Bone], b: &[Bone]) -> i32 {
 /// Every drawn player pose from the `town01` entry to the name entry, with
 /// a diagnostic row per frame.
 fn walk_out(disc: &std::path::Path, retail: bool) -> (Vec<Vec<Bone>>, String) {
-    let save_dir = std::env::temp_dir().join(format!(
-        "legaia-hoh-{}-{}",
-        u8::from(retail),
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&save_dir);
-    std::fs::create_dir_all(&save_dir).expect("scratch save dir");
+    let save_dir = scratch_dir("hand-on-head");
     let mut w = HeadlessPlayWindow::open_boot_ui_in(disc, "town01", None, &save_dir)
         .expect("open the boot-UI window");
     let mut frame = 0u32;

@@ -29,14 +29,17 @@ impl Renderer {
     /// * `Texture(t)` - letterboxed quad (Phase 1 TIM viewer).
     /// * `Mesh { mesh, mvp }` - depth-tested 3D mesh draw (Phase 1 TMD viewer).
     pub fn render(&self, target: RenderTarget<'_>) -> Result<()> {
-        self.mesh_buffers.next_frame();
-        let Some(surface) = self
-            .surface
-            .current(&self.instance, &self.device, &self.config)
-        else {
+        if self.hidden.get() {
+            // The meshes re-placed for the frame land all the same.
+            self.mesh_buffers.next_frame();
             self.flush_mesh_rewrites();
             return Ok(());
-        };
+        }
+        self.mesh_buffers.next_frame();
+        if !self.surface.is_some() {
+            self.flush_mesh_rewrites();
+            return Ok(());
+        }
         if self.unseen.get() {
             let (width, height) = (self.config.width.max(1), self.config.height.max(1));
             let target_view = match &self.native {
@@ -63,43 +66,15 @@ impl Renderer {
             };
             return self.encode_frame(target, &target_view);
         }
-        let frame = match self.waiting(|| {
-            let _driver = super::pipes::frame_lock();
-            surface.get_current_texture()
-        }) {
-            wgpu::CurrentSurfaceTexture::Success(frame)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => frame,
-            // A hidden or minimised window, or a display server that did not
-            // answer in time: nothing to present this frame, but the meshes
-            // re-placed for it land all the same.
-            wgpu::CurrentSurfaceTexture::Occluded | wgpu::CurrentSurfaceTexture::Timeout => {
-                self.flush_mesh_rewrites();
-                return Ok(());
-            }
-            // The window changed under the surface with no resize event taken
-            // for it (a hidden window resized): configure it again, so the
-            // next frame has one. The wait stands in for the vsync this frame
-            // did not get, or a surface that stays outdated spins the loop.
-            wgpu::CurrentSurfaceTexture::Outdated => {
-                self.flush_mesh_rewrites();
-                drop(surface);
-                self.configure_surface();
-                #[cfg(not(target_arch = "wasm32"))]
-                std::thread::sleep(std::time::Duration::from_millis(16));
-                return Ok(());
-            }
-            // The driver took the surface away: the next frame makes another.
-            wgpu::CurrentSurfaceTexture::Lost => {
-                self.flush_mesh_rewrites();
-                drop(surface);
-                self.surface.lost();
-                log::warn!("window: the graphics driver lost its picture; making it again");
-                return Ok(());
-            }
-            other => {
-                self.flush_mesh_rewrites();
-                anyhow::bail!("get current swapchain texture: {other:?}")
-            }
+        let held = self.surface.take_held();
+        let Some(frame) = held.map_or_else(|| self.acquire(), Ok).inspect_err(|_| {
+            self.flush_mesh_rewrites();
+        })?
+        else {
+            // Nothing to present this frame, but the meshes re-placed for it
+            // land all the same.
+            self.flush_mesh_rewrites();
+            return Ok(());
         };
         // Viewed as UNORM even when the surface itself is sRGB: the shaders
         // write PSX framebuffer bytes, which must reach the display unencoded
@@ -159,6 +134,76 @@ impl Renderer {
         });
         crate::profile::mark("present");
         Ok(())
+    }
+
+    /// Wait for the display's next picture now, ahead of [`Self::render`],
+    /// which then draws into it.
+    ///
+    /// This wait is where a frame blocks under vsync. A host that calls this
+    /// before it reads its input and runs its ticks keeps the wait out of the
+    /// time between a press and its picture; one that does not has the wait
+    /// inside `render`, after both. Calling it again before the frame is drawn
+    /// does nothing. A picture survives a frame that draws nothing, and is
+    /// given up when the surface is configured again.
+    pub fn begin_frame(&self) {
+        if self.surface.frame_begun() || !self.surface.is_some() || self.unseen.get() {
+            return;
+        }
+        let frame = self.acquire().unwrap_or_else(|e| {
+            log::error!("render: {e:#}");
+            None
+        });
+        self.surface.hold(frame);
+    }
+
+    /// The display's next picture, or `None` when this frame goes without one.
+    fn acquire(&self) -> Result<Option<wgpu::SurfaceTexture>> {
+        // Not beside a compile, which holds the configure up for as long as it
+        // takes (`pipes::driver_lock`), but for a window that shows nothing yet.
+        if self.latency_due.get() && (!self.warming_up() || !self.surface.asked()) {
+            self.configure_surface();
+        }
+        let Some(surface) = self
+            .surface
+            .current(&self.instance, &self.device, &self.config)
+        else {
+            return Ok(None);
+        };
+        Ok(
+            match self.waiting(|| {
+                let _driver = super::pipes::frame_lock();
+                surface.get_current_texture()
+            }) {
+                wgpu::CurrentSurfaceTexture::Success(frame)
+                | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => Some(frame),
+                // A hidden or minimised window, or a display server that did not
+                // answer in time.
+                wgpu::CurrentSurfaceTexture::Occluded | wgpu::CurrentSurfaceTexture::Timeout => {
+                    None
+                }
+                // The window changed under the surface with no resize event taken
+                // for it (a hidden window resized): configure it again, so the
+                // next frame has one. The wait stands in for the vsync this frame
+                // did not get, or a surface that stays outdated spins the loop.
+                wgpu::CurrentSurfaceTexture::Outdated => {
+                    drop(surface);
+                    self.configure_surface();
+                    #[cfg(not(target_arch = "wasm32"))]
+                    std::thread::sleep(std::time::Duration::from_millis(16));
+                    None
+                }
+                // The driver took the surface away: the next frame makes another.
+                wgpu::CurrentSurfaceTexture::Lost => {
+                    drop(surface);
+                    self.surface.lost();
+                    log::warn!("window: the graphics driver lost its picture; making it again");
+                    None
+                }
+                other => {
+                    anyhow::bail!("get current swapchain texture: {other:?}")
+                }
+            },
+        )
     }
 
     /// Render one frame into `color_view` and submit it - the shared body of
@@ -362,7 +407,7 @@ impl Renderer {
                         w > 0 && h > 0 && x + w <= full_w && y + h <= full_h
                     }),
                 };
-                match self.ssao_stage(vp, temporal.is_some()) {
+                match self.ssao_stage(vp, temporal) {
                     Some(full) => {
                         crate::profile::mark("encode");
                         self.encode_ssao_passes(&mut enc, scene, vp, full);

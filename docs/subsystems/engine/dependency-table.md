@@ -75,7 +75,7 @@ Internal dependencies as declared in each crate's `Cargo.toml`. "Format-family c
 | `web-play-bundle` | `web-play`, `web-minigames` | The wasm module of the play, minigames and game-modes pages. |
 | `page-film` | `engine-shell` (with `oracles`), `parity`, `web-play`, `engine-session`, `render-kernels`, `tim` | The film tool that draws the browser page beside the window. |
 | `web-expansion` | `actor-formats`, `art`, `engine-battle-vm`, `engine-battle`, `engine-expansion`, `engine-scene`, `expansion-format`, `font`, `game-tables`, `gamedata`, `iso`, `scene-formats`, `tmd` | The site's expansion workbench. |
-| `explorer` | `actor-formats`, `app-theme`, `art`, `container-formats`, `disc-audit`, `engine-audio`, `engine-scene`, `extract`, `font`, `gamedata`, `game-tables`, `iso`, `lzs`, `mdec`, `mes`, `prot`, `scene-formats`, `seq`, `tim`, `tmd`, `translate`, `vab`, `xa`, `engine-export`, `engine-system`, `engine-world-views`, `updater` | Legaia Explorer, the desktop asset browser. |
+| `explorer` | `actor-formats`, `app-theme`, `art`, `container-formats`, `disc-audit`, `engine-audio`, `engine-scene`, `extract`, `font`, `gamedata`, `game-tables`, `iso`, `lzs`, `mdec`, `mes`, `prot`, `scene-formats`, `seq`, `tim`, `tmd`, `translate`, `vab`, `xa`, `engine-export`, `engine-system`, `engine-controllers`, `engine-world-views`, `updater` | Legaia Explorer, the desktop asset browser. |
 | `engine-expansion` | `expansion-format`, `engine-battle`, `engine-system`, `engine-mode`, `engine-modes`, `game-tables` | An expansion pack's `World`-free runtime. |
 | `engine-modes` | `engine-system`, `expansion-format` | The port's own game modes and card economy. |
 | `engine-run-rules` | `randomizer` | The New Game rules, `World`-free. |
@@ -84,8 +84,9 @@ Internal dependencies as declared in each crate's `Cargo.toml`. "Format-family c
 | `retail-exec` | `disc-patch`, `pcsx-redux`, `ram-image` | R3000 interpreter for retail kernels off the disc. |
 | `randomizer` | - | The randomizer's planning logic. |
 | `expansion-format` | `art` | The expansion-pack format. |
-| `asset-viewer` | `engine-core`, `engine-scene`, `engine-vm`, `engine-battle-vm`, `engine-dialog`, `engine-field`, `engine-mode`, `engine-system`, `engine-ui`, `engine-render`, `engine-audio`, `disc-audit` + format-family and parser crates | Standalone asset viewer. |
+| `asset-viewer` | `engine-core`, `engine-scene`, `engine-vm`, `engine-battle-vm`, `engine-dialog`, `engine-field`, `engine-mode`, `engine-system`, `engine-controllers`, `engine-ui`, `engine-render`, `engine-audio`, `disc-audit` + format-family and parser crates | Standalone asset viewer. |
 | `app-theme` | - | The desktop programs' shared palette (dark and light) and spacing: Explorer, the launcher, the play window's chrome. |
+| `engine-controllers` | `engine-system` | The desktop's controllers: which buttons a pad has, the library's faults and reopening. |
 | `engine-touch` | `engine-system` | The on-screen controls of a touch host: layout, fingers, when they show. |
 | `updater` | `app-theme` | One-click updates for the launcher and Explorer. |
 | `release-version` | - | The release number every shipped program reports. |

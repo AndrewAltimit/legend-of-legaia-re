@@ -19,7 +19,13 @@ impl PlayWindowApp {
     /// Drain this redraw's sim ticks (the shared `frame_step::SimStepper`
     /// rule, or one tick under a `--screenshot` capture), ending a finished
     /// windowed movie first.
+    ///
+    /// The picture the frame draws into is waited for first: under vsync that
+    /// wait is most of a frame, and a press made during it is read after it.
     pub(in crate::window) fn run_frame_ticks(&mut self) {
+        if let Some(r) = self.win.renderer.as_ref() {
+            r.begin_frame();
+        }
         let dt = self.win.advance_tick(FRAME_TIME_MAX_MS);
         self.run_frame_after(dt);
     }
@@ -77,8 +83,14 @@ impl PlayWindowApp {
         #[cfg(feature = "test-control")]
         self.control_after_ticks();
         // The frame's rumble, after its ticks (`BootSession::rumble_frame`).
+        // A game held still holds its last level too, which is not to run on.
+        let held = self.focus_paused || self.panel_holds_game();
         if let Some(gp) = self.gamepad.as_mut() {
-            gp.set_rumble(self.session.rumble_frame());
+            gp.set_rumble(if held {
+                Default::default()
+            } else {
+                self.session.rumble_frame()
+            });
         }
         ticks
     }
@@ -103,6 +115,9 @@ impl PlayWindowApp {
     /// still held re-enters on the next poll as a fresh press, not a stuck
     /// one.
     pub(in crate::window) fn focus_changed(&mut self, focused: bool) {
+        if let Some(gp) = self.gamepad.as_mut() {
+            gp.note_focus(focused);
+        }
         if focused {
             if std::mem::take(&mut self.focus_paused) {
                 self.hold_audio_for_focus(false);
@@ -213,15 +228,17 @@ impl PlayWindowApp {
             self.pad_identified = Some(glyphs);
             self.last_pad = Some(legaia_engine_system::gamepad::PadStyle {
                 glyphs,
-                space: legaia_engine_system::gamepad::parse_capture_name(name)
-                    .map_or_else(Default::default, |(s, _)| s),
+                space: poll.labels,
             });
         } else if poll.touched {
             self.last_pad = Some(crate::window::mobile::TOUCH_STYLE);
             self.pad_identified = None;
         }
-        for name in &poll.connected {
-            self.show_notice(format!("Controller connected: {name}"));
+        if let Some(line) = poll.trouble {
+            self.show_notice(line.to_string());
+        }
+        for line in &poll.connected {
+            self.show_notice(line.clone());
         }
         for name in &poll.disconnected {
             self.show_notice(format!("Controller disconnected: {name}"));
@@ -232,6 +249,10 @@ impl PlayWindowApp {
         let let_go =
             (before & !(self.pad | poll.edges.held)) | (poll.taps & self.gamepad_held & !self.pad);
         self.gamepad_held = poll.edges.held;
+        crate::window::input_times::note(
+            crate::window::input_times::Seen::Poll,
+            self.gamepad_held | poll.taps,
+        );
         self.pad_taps.release(let_go);
         self.pad_taps.press(poll.edges.pressed | poll.taps);
         let after = self.pad | self.gamepad_held;
@@ -432,6 +453,7 @@ impl PlayWindowApp {
             } else {
                 held_pad
             };
+            crate::window::input_times::note(crate::window::input_times::Seen::Tick, self.pad);
             self.tick_no += 1;
             // `LEGAIA_DIAG_IMMEDIATE_PAD_UNTIL=<tick>`: a one-tick drive ends
             // on its tick and the retail pad pipeline takes over, so a film

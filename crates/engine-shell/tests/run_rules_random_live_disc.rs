@@ -312,5 +312,4 @@ fn random_tab_tables_hold_through_a_new_game_a_fight_and_a_continue() {
     drop(w);
     let w = relaunch_and_continue(disc, &save_dir);
     assert_redeal_in_force(&w, "after the Continue");
-    let _ = std::fs::remove_dir_all(&save_dir);
 }

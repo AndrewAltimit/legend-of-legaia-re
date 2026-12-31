@@ -48,6 +48,18 @@ fn presented_attachment_is_never_srgb() {
     assert_eq!(fmt, Tf::Rgba8UnormSrgb);
     assert_eq!(view, Tf::Rgba8Unorm, "render through the UNORM twin");
 
+    // A high-dynamic-range desktop: the wide formats come first, and a frame
+    // drawn through one cannot be read back as bytes.
+    for (wide, eight) in [
+        (Tf::Rgba16Float, Tf::Bgra8Unorm),
+        (Tf::Rgb10a2Unorm, Tf::Rgba8Unorm),
+    ] {
+        assert_eq!(choose_surface_format(&[wide, eight]), (eight, eight));
+        let twin = eight.add_srgb_suffix();
+        assert_eq!(choose_surface_format(&[wide, twin]), (twin, eight));
+        assert_eq!(choose_surface_format(&[wide]), (wide, wide));
+    }
+
     // The invariant that actually matters, over every surface we might meet.
     for offered in [
         vec![Tf::Bgra8UnormSrgb, Tf::Bgra8Unorm],

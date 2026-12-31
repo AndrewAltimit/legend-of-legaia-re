@@ -106,12 +106,14 @@ it. The buttons work by position and not by their label:
 - On the desktop, a controller also works in the launcher, the settings panel
   and Legaia Explorer. On the play page it works in the game, but not for the
   page's file buttons. Select + Start opens the settings there too.
-- The *Controls* card on the play page and the last line of the launcher's
-  *Controls* page name the connected controller (*No controller yet: plug one
-  in.* if there is none).
+- The *Controls* card on the play page and the last row of the launcher's
+  *Controls* page name the connected controller. The launcher's row also shows
+  the button you press, and opens a page that lists every controller found.
 
-If the buttons are wrong in the browser, see
-[troubleshooting](troubleshooting.md#the-controllers-buttons-are-wrong-in-the-browser).
+If a controller does nothing or its buttons are wrong, see [A controller does
+not work](troubleshooting.md#a-controller-does-not-work), or for the play page
+[the browser's
+section](troubleshooting.md#the-controllers-buttons-are-wrong-in-the-browser).
 
 ### Touch screen
 
@@ -142,7 +144,7 @@ camera.
    choose a row and press `Enter`.
 3. Press the new key, or a button on the controller. `Esc` or a click cancels.
 
-![The launcher with its Controls page on the right: a table with the headings Button, Keyboard and Controller and one row for each PlayStation button (Cross: Z, A. Circle: S, B. Start: Enter, Space, Menu), then All keys and buttons back to default, and a last line reading No controller yet: plug one in.](../../site/img/guides/launcher-controls.png)
+![The launcher with its Controls page on the right: a table with the headings Button, Keyboard and Controller and one row for each PlayStation button (Cross: Z, Cross. Circle: S, Circle. Start: Enter, Space, Start), then All keys and buttons back to default, and a last row for the connected controller.](../../site/img/guides/launcher-controls.png)
 
 - If the key or button already belongs to another row, the two swap.
 - You can use letters, digits, arrows, punctuation, the keypad and either
@@ -278,8 +280,8 @@ so use the game's own Save for anything you want to keep. The play page also has
 buttons for both under the picture.
 
 - Neither works during a fight, a movie, an open menu or an online room.
-  You also cannot quick-save during a cutscene, because the slot does not
-  record how far the scene has played.
+  You also cannot quick-save during a cutscene or a talk, because the slot
+  does not record how far the scene has played.
 - Quick saves are off in an ironman run and with *No enhancements* /
   `--retail`.
 - The slot is `quicksave.lgsf` in the saves folder, or *Quick save* in the

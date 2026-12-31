@@ -681,3 +681,55 @@ fn window_glass_glows_only_at_night_and_only_on_glass() {
     let mid = shade_window(lit, glass, dusk.uniforms(true), dusk.window_word()[0], true);
     assert!(mid[0] > lit[0] && mid[0] < out[0], "{mid:?}");
 }
+
+/// Where more lamps stand than can shade at once, a walk takes each in and out
+/// of the picked set by degrees: no lamp's light moves much over one step.
+#[test]
+fn a_lamp_leaves_the_picked_set_by_degrees() {
+    let lamp = |i: i32| ScenePointLight {
+        pos: [
+            (i % 7 * 610 + i * 37 % 211) as f32,
+            -100.0,
+            (i / 7 * 540 + i * 53 % 173) as f32,
+        ],
+        color: [1.0, 0.5, 0.25],
+        radius: 520.0,
+        halo: true,
+    };
+    let all: Vec<_> = (0..42).map(lamp).collect();
+    let lit = |focus| {
+        let picked = nearest_lights(&all, focus);
+        assert_eq!(picked.len(), MAX_SCENE_LIGHTS);
+        assert_eq!(picked[0].color[0], 1.0, "the nearest lamp is whole");
+        all.iter()
+            .map(|l| {
+                let at = picked.iter().find(|p| p.pos == l.pos);
+                at.map_or(0.0, |p| p.color[0])
+            })
+            .collect::<Vec<f32>>()
+    };
+    let (mut was, mut changed) = (lit([300.0, 0.0, 300.0]), 0);
+    for step in 1..800 {
+        let now = lit([300.0 + 4.0 * step as f32, 0.0, 300.0 + 3.0 * step as f32]);
+        for (a, b) in was.iter().zip(&now) {
+            assert!((a - b).abs() < 0.15, "step {step}: {a} to {b}");
+            changed += usize::from((*a == 0.0) != (*b == 0.0));
+        }
+        was = now;
+    }
+    assert!(changed > 20, "the walk changes the set: {changed}");
+}
+
+/// With no lamp left out, none fades.
+#[test]
+fn eight_lamps_all_shade_whole() {
+    let all: Vec<_> = (0..MAX_SCENE_LIGHTS as i32)
+        .map(|i| ScenePointLight {
+            pos: [i as f32 * 900.0, 0.0, 0.0],
+            color: [0.7; 3],
+            radius: 520.0,
+            halo: true,
+        })
+        .collect();
+    assert_eq!(nearest_lights(&all, [0.0; 3]), all);
+}

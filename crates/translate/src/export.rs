@@ -179,17 +179,14 @@ impl<'a> ScusCollector<'a> {
         }
     }
 
-    /// Raw string bytes at `va` (up to, not including, the NUL). `None` for
+    /// Raw string bytes at `va` (up to, not including, the terminator). A
+    /// two-byte control token keeps its operand even when that is `0`: `C1 00`
+    /// is the first character's name, not the end of the string. `None` for
     /// unmappable pointers, missing terminators, or empty strings.
     fn read_str(&self, va: u32) -> Option<Vec<u8>> {
         let off = item_names::file_offset_for_va(self.scus, va)?;
-        let tail = self.scus.get(off..)?;
-        let len = tail
-            .iter()
-            .take(MAX_SCUS_STRLEN)
-            .position(|&b| b == 0)
-            .filter(|&l| l > 0)?;
-        Some(tail[..len].to_vec())
+        let end = ui::token_terminator(self.scus, off, off.saturating_add(MAX_SCUS_STRLEN))?;
+        (end > off).then(|| self.scus[off..end].to_vec())
     }
 
     /// Bytes of **alignment padding** usable past this string's terminator.
@@ -446,7 +443,7 @@ fn collect_ui_sections(patcher: &DiscPatcher, pack: &mut LanguagePack) {
         for s in ui::scan_pool(&entry, pool) {
             pack.sections.ui_menu.push(Entry {
                 key: format!("ui:{}:0x{:08x}", pool.prot_index, s.va),
-                context: format!("{} overlay UI label", pool.label),
+                context: ui::context(pool, s.va),
                 source: markup::decode(&s.bytes),
                 translation: String::new(),
                 budget: s.budget,

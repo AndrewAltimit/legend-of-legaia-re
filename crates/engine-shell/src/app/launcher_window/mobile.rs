@@ -409,6 +409,9 @@ impl LauncherApp {
     }
 
     fn device_lines(&self) -> Vec<String> {
+        if crate::platform::get().is_none() {
+            return self.controller_report();
+        }
         let mut lines = crate::platform::get().map_or_else(Vec::new, |p| p.device_report());
         let (w, h) = self.win.surface_size();
         lines.insert(
@@ -424,6 +427,10 @@ impl LauncherApp {
 
     /// The device page: its actions, then what the app sees.
     pub(super) fn build_device(&mut self) {
+        if crate::platform::get().is_none() {
+            self.build_controllers();
+            return;
+        }
         self.mobile.device_read = Some(Instant::now());
         let action = |label: &str, help: &str, kind| RecentEntry {
             label: label.into(),
@@ -461,7 +468,15 @@ impl LauncherApp {
         let st = self.stage();
         let c = self.canvas(st);
         let room = panel_rect(&st).w - 26;
-        for text in self.device_lines() {
+        let hold = (!self.controllers.is_empty()).then(|| {
+            let g = self.controllers[0].glyphs;
+            format!(
+                "A press is only shown here. Hold {} to choose, or {} to go back.",
+                self.pad_label("Cross", g),
+                self.pad_label("Circle", g)
+            )
+        });
+        for text in hold.into_iter().chain(self.device_lines()) {
             for l in c.wrap(&text, room) {
                 lines.push(RecentLine::Row(rows.len()));
                 rows.push(RecentEntry::note(&l));
@@ -472,10 +487,15 @@ impl LauncherApp {
     }
 
     pub(super) fn hand_over_device_report(&mut self, share: bool) {
+        let text = self.device_lines().join("\n");
         let Some(p) = crate::platform::get() else {
+            self.status = Some(vec![if self.clipboard.set_text(&text).is_ok() {
+                ("Report copied.".into(), GOOD)
+            } else {
+                ("The clipboard did not take the report.".into(), WARN)
+            }]);
             return;
         };
-        let text = self.device_lines().join("\n");
         if share {
             p.share_text("Legend of Legaia device report", &text);
         } else {

@@ -37,6 +37,9 @@
 //! - `soak_expansion` - the expansion runs (`xp:` labels: the sample pack's
 //!   maps, action movement, every mode-seat instance, the card menu, the
 //!   Journal) on a fixed budget; `LEGAIA_SOAK_EXPANSION=1` is the long form.
+//! - `window_runs::soak_window_smoke` - keys, pads, tool rows and scene jumps
+//!   against the play window's frame code, on fixed seeds; `soak_window_long`
+//!   (`LEGAIA_SOAK_WINDOW=1`) is the long form.
 //! - `soak_replay` - opt-in, runs only when `LEGAIA_SOAK_REPLAY=<file>` is set:
 //!   replays one saved finding and prints what the detectors see.
 //! - `front_end_new_game_reaches_free_roam` /
@@ -85,6 +88,7 @@ mod run_rules_runs;
 mod save_round_trip;
 mod scene_set;
 mod talk_visit;
+mod window_runs;
 
 use driver::*;
 use environment::*;

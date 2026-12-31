@@ -71,6 +71,8 @@ impl World {
         // A loaded roster starts from no party-op history.
         self.party.field_list_emptied = false;
         self.party.picker_party = false;
+        // An arena contest's copy of the party belongs to the game it left.
+        self.muscle_saved_party = None;
         let n = party.members.len().min(self.actors.len());
         for (slot, rec) in party.members.iter().take(n).enumerate() {
             let hms = rec.hp_mp_sp();
@@ -746,8 +748,12 @@ impl World {
     /// Whether a scene script holds the game, so a host's quick save would
     /// not resume where it was pressed: the New Game opening chain
     /// ([`crate::world::CutsceneState::opening_chain_active`]), a narration,
-    /// or a script context holding the player
-    /// ([`Self::script_context_engages_player`]). The session a save writes
+    /// a script context holding the player
+    /// ([`Self::script_context_engages_player`]), or a talk or the counter
+    /// it opened. A talk's record moves things too: the tour of Rim Elm
+    /// stands the hidden player inside a wall while it shows the village and
+    /// brings them back at its end, so a save made in it loaded a player who
+    /// could not take a step. The session a save writes
     /// is the card's state and the resume trailer's spot, not a script's
     /// place, so a load re-enters the scene from its entry (the opening's
     /// narration from its first line). The pause menu, and with it the
@@ -757,6 +763,10 @@ impl World {
         self.cutscene.opening_chain_active
             || self.cutscene_narration_active()
             || self.script_context_engages_player()
+            || self.dialogue_owns_input()
+            || self.field_vm.submode_screen.is_open()
+            || self.shops.shop_open
+            || self.shops.prize_exchange_open
     }
 
     /// The handler id the menu button's subsystem actor moves on to.

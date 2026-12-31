@@ -357,7 +357,7 @@ never writes to `--input`.
 ### `lift-official`
 
 Lifts the text of another Latin-script disc into a USA-keyed working pack:
-name tables id-for-id, dialog by positional segment pairing. The source is an
+name tables id-for-id, dialog by the script instruction that prints each line. The source is an
 official PAL localization or a fan-patched disc of any Latin build; JP discs
 are refused. The output carries the game's text - keep it local. Full
 reference: [`pal-localizations.md`](../pal-localizations.md#lifting-an-official-translation).
@@ -370,6 +370,7 @@ reference: [`pal-localizations.md`](../pal-localizations.md#lifting-an-official-
 | `--fold-accents` | ASCII-fold the accented glyphs the NTSC font lacks ([accent folding](../pal-localizations.md#accent-folding)); without it the pack keeps them and is stamped `accents: font` |
 | `--language <CODE>` | language code to stamp; defaults to the source build's own, so a fan patch names it here |
 | `--baseline <DISC>` | the retail disc a fan patch was built on; every line that disc also carries is blanked, leaving only the translator's own text |
+| `--allow-custom-font` | write the pack even if the source disc draws its own font in the accent cells; without it such a disc is an error and nothing is written |
 
 ### `diff-disc`
 

@@ -123,19 +123,31 @@ pub fn glyphs(d: &Device) -> GlyphSet {
 pub enum Slot {
     /// A W3C standard index.
     Standard(usize),
-    /// A button the standard layout has no place for: `Raw16` and up, free
-    /// for a rebind.
+    /// A numbered button: `Raw16` and up, free for a rebind, for one the
+    /// standard layout has no place for, and from `Raw0` on a controller all
+    /// of whose buttons are numbered ([`numbered`]).
     Raw(usize),
 }
 
+/// Whether nobody names a controller's buttons: Android then sends
+/// `BUTTON_1` and up, the driver's numbers, which the table for unknown pads
+/// has a guess for (`GamepadMapping::raw_buttons`).
+pub fn numbered(d: &Device) -> bool {
+    d.stick && !d.face_buttons
+}
+
 /// The first raw index the Android buttons outside the standard layout take:
-/// the ones below it carry the standard guess for a browser pad.
+/// the ones below it carry the guess for a pad with numbered buttons.
 pub const RAW_BASE: usize = 16;
 
-/// The slot of a gamepad key code from a device of `family`, or `None` for a
-/// key that is no gamepad button.
-pub fn button_slot(code: i32, family: Family) -> Option<Slot> {
+/// The slot of a gamepad key code from `d`, or `None` for a key that is no
+/// gamepad button.
+pub fn button_slot(code: i32, d: &Device) -> Option<Slot> {
     use key::*;
+    if numbered(d) && (BUTTON_1..=BUTTON_16).contains(&code) {
+        return Some(Slot::Raw((code - BUTTON_1) as usize));
+    }
+    let family = family(d);
     let swap = family == Family::NintendoPositions;
     Some(Slot::Standard(match code {
         BUTTON_A if swap => 1,
@@ -195,6 +207,15 @@ pub struct PadState {
 impl PadState {
     pub fn held(&self) -> u32 {
         self.keys | self.axes_held
+    }
+
+    /// Let go of everything: the system does not tell an app that is not in
+    /// front what is let go.
+    pub fn release(&mut self) {
+        *self = Self {
+            device: std::mem::take(&mut self.device),
+            ..Self::default()
+        };
     }
 
     /// Take a joystick's axes. The hat holds the d-pad; a trigger past half
@@ -315,17 +336,14 @@ mod tests {
         let xbox_mode = &d[1].1;
         assert_eq!(family(rp5), Family::NintendoPositions);
         // In its own mode the south button sends BUTTON_B.
+        assert_eq!(button_slot(key::BUTTON_B, rp5), Some(Slot::Standard(0)));
         assert_eq!(
-            button_slot(key::BUTTON_B, family(rp5)),
-            Some(Slot::Standard(0))
-        );
-        assert_eq!(
-            button_slot(key::BUTTON_X, family(rp5)),
+            button_slot(key::BUTTON_X, rp5),
             Some(Slot::Standard(3)),
             "north"
         );
         assert_eq!(
-            button_slot(key::BUTTON_A, family(xbox_mode)),
+            button_slot(key::BUTTON_A, xbox_mode),
             Some(Slot::Standard(0))
         );
         assert_eq!(glyphs(rp5), GlyphSet::Nintendo);
@@ -336,17 +354,38 @@ mod tests {
 
     #[test]
     fn extra_buttons_go_where_a_rebind_finds_them() {
-        assert_eq!(
-            button_slot(key::BUTTON_C, Family::Other),
-            Some(Slot::Raw(16))
-        );
-        assert_eq!(
-            button_slot(key::BUTTON_1 + 5, Family::Other),
-            Some(Slot::Raw(23))
-        );
-        assert_eq!(button_slot(key::BUTTON_1 + 6, Family::Other), None);
-        assert_eq!(button_slot(key::DPAD_UP, Family::Other), None);
+        let named = Device {
+            face_buttons: true,
+            ..Default::default()
+        };
+        let slot = |code| button_slot(code, &named);
+        assert_eq!(slot(key::BUTTON_C), Some(Slot::Raw(16)));
+        assert_eq!(slot(key::BUTTON_1 + 5), Some(Slot::Raw(23)));
+        assert_eq!(slot(key::BUTTON_1 + 6), None);
+        assert_eq!(slot(key::DPAD_UP), None);
         assert_eq!(dpad_slot(key::DPAD_LEFT), Some(14));
+        // A pad with numbers alone gets the guess for them.
+        let joystick = Device {
+            stick: true,
+            ..Default::default()
+        };
+        let numbered = |code| button_slot(code, &joystick);
+        assert_eq!(numbered(key::BUTTON_1), Some(Slot::Raw(0)));
+        assert_eq!(numbered(key::BUTTON_16), Some(Slot::Raw(15)));
+    }
+
+    #[test]
+    fn a_pad_out_of_sight_holds_nothing() {
+        let mut p = PadState {
+            keys: 1,
+            raw: 2,
+            ..Default::default()
+        };
+        p.device.name = "Pad".into();
+        p.set_axes([1.0, 0.0, 0.0, 1.0, 0.8, 0.0]);
+        p.release();
+        assert_eq!((p.held(), p.raw, p.stick), (0, 0, (0.0, 0.0)));
+        assert_eq!(p.device.name, "Pad");
     }
 
     #[test]

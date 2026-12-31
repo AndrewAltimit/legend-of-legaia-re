@@ -173,18 +173,32 @@ pub struct Camera {
     /// retail holds two distinct focus values across the whole of `opdeene`.
     /// Cleared by [`Self::reset_globals_for_scene_entry`].
     pub(super) script_owns_focus: bool,
-    /// How far the distance preset reaches the follow frame, Q12
-    /// (`0..=4096`). An engine enhancement with no retail counterpart: a
-    /// scripted shot that holds the camera puts the preset at identity, and
-    /// when it lets go the preset comes back over the follow ease, one ease
-    /// step per pass the ease runs ([`Self::zone_follow_tick`]), instead of
-    /// in one frame ([`Self::blended_distance_scale`]). At the retail
-    /// preset the blend scales identity, so the faithful frame is unchanged.
-    ///
-    /// A shot that takes over where the follow camera stands - a glide, or a
-    /// snap onto nearly the pose already up - eases the preset out the same
-    /// way ([`Self::lead_preset_out`]); a cut puts it out at once.
+    /// How far the player's follow settings (the distance preset, the orbit,
+    /// the tilt and the wheel zoom) reach the frame, Q12 (`0..=4096`). An
+    /// engine enhancement with no retail counterpart: a scripted shot that
+    /// holds the camera is framed without them, and they come back when it
+    /// lets go. [`Self::settle_knobs`] moves it, on its own clock; at the
+    /// retail settings it scales identity, so the faithful frame is
+    /// unchanged.
     pub knob_blend: i32,
+    /// Display frames into the settings' way back, `0..=`[`KNOB_EASE_FRAMES`]:
+    /// [`Self::knob_blend`] is this through a smooth curve.
+    pub(super) knob_frames: u32,
+    /// The next [`Self::settle_knobs`] lands at once: the scene was just
+    /// entered, so there is no frame to go on from.
+    pub(super) knob_lands: bool,
+    /// The last landing, while the smooth camera still draws the jump that
+    /// brought it.
+    pub(super) knob_landing: Option<knob_blend::Landing>,
+    /// Where the tilt and the wheel zoom pivot, off the player
+    /// ([`Self::knob_pivot`]).
+    pub(super) pivot: knob_blend::Pivot,
+    /// A shot was let go where it stood: it stays up, without the settings,
+    /// until the follow camera moves ([`Self::release_unheld_shot`]).
+    pub(super) knob_waits: bool,
+    /// What a glide's mover and the follow ease moved the globals by this
+    /// tick. The rest of the tick's move is a jump.
+    pub(super) glided: [i32; AXIS_COUNT],
     /// How much of the preset's pull-back the scene has room for
     /// ([`Self::settle_preset_room`]).
     pub(super) room: super::preset_room::PresetRoom,
@@ -627,6 +641,12 @@ impl Default for Camera {
             last_display_frame: 0,
             script_owns_focus: false,
             knob_blend: KNOB_BLEND_FULL,
+            knob_frames: KNOB_EASE_FRAMES,
+            knob_lands: false,
+            knob_landing: None,
+            pivot: Default::default(),
+            knob_waits: false,
+            glided: [0; AXIS_COUNT],
             room: Default::default(),
             last_globals: RetailCamGlobals::default(),
             under_minigame: None,
@@ -687,55 +707,5 @@ impl Camera {
         mv.pairs = *pairs;
         mv.write_globals(&mut self.globals.0);
         true
-    }
-}
-
-impl Camera {
-    /// One tick of the distance preset's way out under a held shot
-    /// ([`Self::knob_blend`]): an eighth of what is left while the globals
-    /// go on from where the last tick left them, all of it where they jump.
-    ///
-    /// Retail's camera stands near enough for a talk that stages its shot
-    /// close to the follow pose to read as no cut at all (`rayman2`'s guard
-    /// at the gate). From the `Far` preset the same beat threw the frame
-    /// forward by the preset's whole scaling in one frame.
-    ///
-    /// The jump's limits are tighter than the smooth camera's
-    /// (`present::is_cut`): a cut under those still reads as one, and easing
-    /// the preset after it would add a zoom the script never made.
-    pub(super) fn lead_preset_out(&mut self) {
-        /// The least part of the preset still worth drawing.
-        const LEAST: i32 = KNOB_BLEND_FULL / 64;
-        let (was, now) = (&self.last_globals.0, &self.globals.0);
-        let moved = |axis: usize| now[axis].wrapping_sub(was[axis]).wrapping_abs();
-        let turned = |axis: usize| {
-            let d = moved(axis) & 0xFFF;
-            d.min(0x1000 - d)
-        };
-        let cut = (0..3).any(|a| turned(a) > 0x60)
-            || (3..6).any(|a| moved(a) > 0x600)
-            || (6..9).any(|a| moved(a) > 0x100)
-            || moved(9) > 0x60;
-        self.knob_blend = match self.knob_blend - (self.knob_blend + 7) / 8 {
-            left if cut || left < LEAST => 0,
-            left => left,
-        };
-    }
-
-    /// The distance preset's depth scale as [`Self::knob_blend`] and the
-    /// scene's room behind the lens ([`Self::preset_room`]) let it reach the
-    /// follow frame, lerped from identity. At full reach it is the preset's; at the retail preset it is `1.0` whatever the blend.
-    ///
-    /// Only the preset blends. The orbit, the tilt and the wheel zoom are
-    /// direct manipulation, and the d-pad compass turns with the orbit
-    /// (`Self::compass_azimuth_units`): a drag made after the shot lets go
-    /// must land at once.
-    pub fn blended_distance_scale(&self) -> f32 {
-        let b = self.knob_blend.clamp(0, KNOB_BLEND_FULL);
-        let scale = self.distance.scale();
-        if b == KNOB_BLEND_FULL && self.room.share >= 1.0 {
-            return scale;
-        }
-        1.0 + (scale - 1.0) * self.room.share * (b as f32 / KNOB_BLEND_FULL as f32)
     }
 }

@@ -428,10 +428,20 @@ pub(crate) fn cmd_lift_official(
     fold_accents: bool,
     language: Option<&str>,
     baseline: Option<&Path>,
+    allow_custom_font: bool,
 ) -> Result<()> {
     let source = DiscPatcher::open(load_image(from)?).context("parse source disc image")?;
     let usa = DiscPatcher::open(load_image(target)?).context("parse target (USA) disc image")?;
     let (mut pack, mut rep) = lift::lift_official(&usa, &source)?;
+    if rep.looks_like_custom_font() {
+        if !allow_custom_font {
+            bail!(
+                "{}. Nothing was written; --allow-custom-font writes the pack anyway",
+                rep.custom_font_message()
+            );
+        }
+        eprintln!("warning: {}", rep.custom_font_message());
+    }
     if let Some(lang) = language {
         pack.language = lang.to_string();
         rep.language = lang.to_string();
@@ -509,26 +519,24 @@ pub(crate) fn cmd_lift_official(
             100.0 * n as f64 / d as f64
         }
     };
-    println!(
-        "dialog (MAN): {} / {} paired ({:.1}%), {} unpaired",
-        rep.man_paired,
-        rep.man_total,
-        pct(rep.man_paired, rep.man_total),
-        rep.man_unpaired(),
-    );
-    println!(
-        "dialog (raw): {} / {} paired ({:.1}%), {} unpaired",
-        rep.raw_paired,
-        rep.raw_total,
-        pct(rep.raw_paired, rep.raw_total),
-        rep.raw_unpaired(),
-    );
-    for (label, p) in [("MAN", rep.man_pairing), ("raw", rep.raw_pairing)] {
+    for (label, p) in [("MAN", rep.man), ("raw", rep.raw)] {
         println!(
-            "  {label} pairing: {} structural (script walk), {} by scan ordinal; \
-             {} of the structural pairs differ from the ordinal pairing (shifted lines)",
-            p.structural, p.positional, p.shifted
+            "dialog ({label}): {} / {} paired ({:.1}%), {} left English, {} read at their USA offset",
+            p.paired,
+            p.total,
+            pct(p.paired, p.total),
+            p.unpaired(),
+            p.by_offset
         );
+    }
+    if !rep.undecided.is_empty() {
+        println!(
+            "{} dialog line(s) stay English because the two scripts differ there:",
+            rep.undecided.len()
+        );
+        for row in rep.undecided.chunks(4) {
+            println!("  {}", row.join("  "));
+        }
     }
     println!(
         "overlay UI pools: {} / {} strings paired",

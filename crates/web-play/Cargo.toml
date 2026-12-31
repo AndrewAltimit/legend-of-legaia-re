@@ -25,6 +25,7 @@ legaia-engine-battle-hud.workspace = true
 legaia-engine-battle-vm.workspace = true
 legaia-engine-camera.workspace = true
 legaia-engine-cheats.workspace = true
+legaia-engine-controllers.workspace = true
 legaia-engine-core.workspace = true
 legaia-engine-save-state.workspace = true
 legaia-engine-dialog.workspace = true

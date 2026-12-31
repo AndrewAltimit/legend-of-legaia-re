@@ -32,7 +32,7 @@ written at `file offset = va - base_va` in its PROT overlay entry.
 |---|---|---|
 | menu, PROT 0899 | `0x801CE81C..` | options-screen choices, `@`-marked command labels, stat labels, shop / equip / status strings |
 | battle, PROT 0898 | `0x801F4B98..` | `Spirit` / `Defense` / `Escape` / `Begin`, the victory / defeat / escape / ambush messages |
-| field, PROT 0897 | `0x801CF048..` | stat labels, `Cannot equip`, the shop (`Sell` / `Buy` / `Your Gold` / `Total Cost` / `OK?`), the Genesis Tree heal prompt, `Resume` / `End Game` |
+| field, PROT 0897 | `0x801CF048..` | stat labels, `Cannot equip`, the casino coin counter (`Your Coins` / `Coins to Buy` / `Your Gold` / `Total Cost` / `OK?`), the Genesis Tree heal prompt, `Resume` / `End Game` |
 | field, PROT 0897 | `0x801CF6AC..` | the new-game name-select prompts |
 | battle tutorial, PROT 0967 | `0x801F7684..` | the sparring-tutorial prompts ([`battle.md`](../../subsystems/battle.md)) |
 | cast modules 0941 / 0954 | `0x801F83A0..` / `0x801F8F30..` | steal results; `MP zero` / `Items lost` / `Gold lost` |
@@ -40,6 +40,8 @@ written at `file offset = va - base_va` in its PROT overlay entry.
 | field, PROT 0897 (strict) | `0x801CF51C..`, `0x801CF650`, `0x801CF698`, `0x801CF748` | the record screen, `Give up?`, the name-entry `Is this name okay?`, `[Nameless]` |
 | menu, PROT 0899 (strict) | `0x801CEC78..`, `0x801CEF18..` (three windows) | the Delilas-bout preamble, the memory-card / save messages |
 | menu, PROT 0899 (strict) | `0x801E46E4..0x801E4720` | window 7's spell level-up sentence, window 8's art-learned line ([templates](#templates-whose-operands-the-renderer-patches)) |
+
+The shop's `Buy` / `Sell` / `Quit` are the menu overlay's `@Buy`, `@Sell` and `@Quit` (`ui:899:0x801ceb94`, `0x801ceb9c`, `0x801ceba4`). The field overlay has an older pair, `{cf:07}Sell` and `{cf:7b}uy` (`ui:897:0x801cf07c`, `0x801cf084`), that no routine draws: they are the first two entries of the pointer table at `0x801F29B0`, whose only reader starts at the third. The export marks both in their `context` (`translation::ui::UNDRAWN`), and a pack can leave them empty.
 
 ## Templates whose operands the renderer patches
 

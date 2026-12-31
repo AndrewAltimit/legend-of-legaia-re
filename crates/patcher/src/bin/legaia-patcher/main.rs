@@ -252,6 +252,7 @@ fn main() -> Result<()> {
                 fold_accents,
                 language,
                 baseline,
+                allow_custom_font,
             } => translate::cmd_lift_official(
                 &from,
                 &target,
@@ -259,6 +260,7 @@ fn main() -> Result<()> {
                 fold_accents,
                 language.as_deref(),
                 baseline.as_deref(),
+                allow_custom_font,
             ),
             cli::TranslateCmd::Coverage {
                 input,

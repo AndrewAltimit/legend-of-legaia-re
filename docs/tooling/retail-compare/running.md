@@ -36,19 +36,27 @@ before them. To watch a kept child by hand, drop the variable from its `.cmd.sh`
 The cache holds one state's report and side-by-side PNG. Its key is a hash of
 everything the result depends on
 ([`retail_compare_cache.rs`](../../../crates/parity/src/retail_compare_cache.rs)):
-the binary's bytes, the disc, the state file, its memory card, its manifest row, the
-frame mode and every `LEGAIA_*` / `WGPU_*` variable.
+the binary's bytes, the disc, the state file and the displayed-frame sidecar beside
+it, its memory card, its manifest row, the frame mode, the graphics driver's and the
+kernel's version, and every `LEGAIA_*` / `WGPU_*` variable.
 
-- The GPU driver is not part of the key.
-- A rebuild produces a new binary, so no old entry matches. The cache helps when re-running
-  a
-  wider `--filter`, resuming an interrupted run, or looking at a report again.
+- A rebuild after an engine change produces a different binary, so no old entry matches. A
+  rebuild after a change to tests, scripts or documents produces the same bytes, and every
+  entry still matches.
+- The cache also helps when re-running a wider `--filter`, resuming an interrupted run, or
+  looking at a report again.
 - A state whose image child or seed failed is not stored.
 - The newest three generations are kept.
 
-`--bless`, `--check` and a `--smoke` run's own frames always measure. The driver does
-not pass them the cache, and the subcommand rejects `--cache` together with a
-baseline flag.
+`--bless` and a `--smoke` run's own frames always measure, and so does `--check` unless
+`--reuse` is given with it:
+
+```bash
+scripts/ci/retail-compare.py --all --images --check --reuse   # a check between two merges
+```
+
+The run prints how many states it reused. The full gate never passes `--reuse`.
+`--reuse` does not go with `--looks`, because the cache holds no smoke-tier pictures.
 The accuracy run that a smoke run compares against may reuse the cache. Use `--fresh`
 to measure again, for instance to see whether a score is repeatable.
 

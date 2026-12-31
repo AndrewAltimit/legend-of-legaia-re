@@ -193,6 +193,28 @@ fn tile_centre(t: i32) -> i16 {
 }
 
 impl SceneHost {
+    /// Whether partition-2 record `record` of the loaded scene has already
+    /// played: one of the flags that must be clear for it is up.
+    // REF: FUN_8003BDE0
+    pub(super) fn picker_beat_spent(&self, record: u8) -> bool {
+        let Some(man) = self
+            .scene
+            .as_ref()
+            .and_then(|s| s.field_man_payload(&self.index).ok().flatten())
+        else {
+            return false;
+        };
+        let Ok(man_file) = legaia_scene_formats::man_section::parse(&man) else {
+            return false;
+        };
+        legaia_engine_field::man_field_scripts::partition2_record_gates(
+            &man_file,
+            &man,
+            usize::from(record),
+        )
+        .is_some_and(|(c1, _)| c1.iter().any(|&f| self.world.system_flag_test(f)))
+    }
+
     /// Load `name`, switch the world to [`legaia_engine_mode::mode::SceneMode::Field`],
     /// and load the requested event-script record (default 0) into the
     /// field-VM bytecode buffer. Returns `Err` if the scene has no event
@@ -358,7 +380,8 @@ impl SceneHost {
     ///
     /// Whether the beat then plays is the record's own C1 / C2 gate against
     /// the live flags: a session past the beat sees nothing fire, as retail
-    /// does.
+    /// does, and is seated as any other scene seats it (a beat's own tile can
+    /// be one only its script walks the party off).
     // REF: FUN_801D1EC4, FUN_8003BDE0
     pub fn arm_picker_story_entry(&mut self, scene: &str) -> bool {
         match super::picker_entry_beat(scene) {
@@ -394,8 +417,9 @@ impl SceneHost {
                 return true;
             };
             seat.beat = Some(beat.record);
+            // The ranked arrivals stay armed behind it: the entry takes them
+            // when the record has already played.
             self.pending_picker_override = Some(seat);
-            self.pending_picker_arrivals = Some(Vec::new());
         }
         self.world.seed_picker_beat_flags(beat.flags);
         true

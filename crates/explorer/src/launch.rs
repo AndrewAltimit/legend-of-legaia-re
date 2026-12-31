@@ -580,6 +580,7 @@ mod tests {
     }
 
     /// Poll `game` until it ends.
+    #[cfg(unix)]
     fn wait(game: &mut Game) -> Result<(), String> {
         loop {
             if let Some(r) = game.poll() {

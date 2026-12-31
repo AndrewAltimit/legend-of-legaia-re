@@ -114,6 +114,19 @@ impl Camera {
         }
     }
 
+    /// The vsyncs the smooth camera draws this tick's jump of the globals
+    /// over ([`Self::observe_present`]); `0` where it lands at once.
+    pub(super) fn jump_span<W: CameraWorld + ?Sized>(&self, world: &W) -> u32 {
+        let d = std::array::from_fn(|k| self.globals.0[k] - self.last_globals.0[k]);
+        if !world.camera_draws_steps_late() || self.present.cut || is_cut(&d) {
+            0
+        } else if self.present.eased.is_some() {
+            EASE_SPAN
+        } else {
+            u32::from(world.camera_frame_step().max(1))
+        }
+    }
+
     /// Record the move this tick made to the globals since `mark`, for the
     /// draw to show over the vsyncs that follow ([`Self::led_delta`]).
     ///

@@ -63,6 +63,11 @@ def shoot_launcher(row, raw):
     disc = os.environ.get("LEGAIA_DISC_BIN")
     if not disc:
         sys.exit("guide-shots: LEGAIA_DISC_BIN unset")
+    # The header shows the version: a player looks for it among the releases.
+    version = subprocess.run([str(sm.ENGINE), "--version"], capture_output=True, text=True).stdout.split()
+    if not version or version[-1].startswith("0."):
+        sys.exit(f"guide-shots: {sm.ENGINE} is a development build ({' '.join(version)}); "
+                 "build it with LEGAIA_RELEASE_VERSION set to the latest release or the next one")
     home = raw.parent / f"{row['name']}.home"
     shutil.rmtree(home, ignore_errors=True)
     (home / "Downloads" / DISC_DIR).mkdir(parents=True)

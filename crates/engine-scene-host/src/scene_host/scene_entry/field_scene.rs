@@ -403,7 +403,14 @@ impl SceneHost {
         let picker_arrivals = self.pending_picker_arrivals.take();
         // A reviewed seat for this scene (`PICKER_SEAT_OVERRIDES`), spent the
         // same way.
-        let picker_override = self.pending_picker_override.take();
+        let picker_override = self
+            .pending_picker_override
+            .take()
+            .filter(|ov| !ov.beat.is_some_and(|record| self.picker_beat_spent(record)));
+        let picker_arrivals = match &picker_override {
+            Some(_) => picker_arrivals.map(|_| Vec::new()),
+            None => picker_arrivals,
+        };
         self.picker_seat = None;
         let cold = legaia_engine_system::mode_entry_init::field_spawn(
             legaia_engine_system::mode_entry_init::FieldEntryMode::Cold,

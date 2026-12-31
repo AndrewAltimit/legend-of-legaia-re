@@ -25,6 +25,9 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use eframe::egui;
+use legaia_engine_controllers::{PadEvent, Reader};
+use legaia_engine_system::gamepad::GamepadMapping;
+use legaia_engine_system::pad::PadButton;
 
 /// What a controller asks of Explorer, in keyboard terms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,25 +72,29 @@ pub enum PadInput {
     Scroll(f32),
     Connected(String),
     Disconnected(String),
+    /// The controller library failed, or works again.
+    Trouble(&'static str),
 }
 
-/// The key a gilrs button stands for, by its position on the pad.
-pub fn pad_key(button: gilrs::Button) -> Option<PadKey> {
-    use gilrs::Button::*;
+/// The key a controller's button stands for. Controllers are read through the
+/// game's default table, which names a button by its place on the pad and has
+/// a guess for a controller nobody names.
+pub fn pad_key(button: PadButton) -> Option<PadKey> {
+    use PadButton as B;
     Some(match button {
-        DPadUp => PadKey::Up,
-        DPadDown => PadKey::Down,
-        DPadLeft => PadKey::Left,
-        DPadRight => PadKey::Right,
-        South => PadKey::Activate,
-        East => PadKey::Back,
-        North => PadKey::PlayPause,
-        LeftTrigger => PadKey::PrevControl,
-        RightTrigger => PadKey::NextControl,
-        LeftTrigger2 => PadKey::PrevTab,
-        RightTrigger2 => PadKey::NextTab,
-        Select => PadKey::NextView,
-        Start => PadKey::Play,
+        B::Up => PadKey::Up,
+        B::Down => PadKey::Down,
+        B::Left => PadKey::Left,
+        B::Right => PadKey::Right,
+        B::Cross => PadKey::Activate,
+        B::Circle => PadKey::Back,
+        B::Triangle => PadKey::PlayPause,
+        B::L1 => PadKey::PrevControl,
+        B::R1 => PadKey::NextControl,
+        B::L2 => PadKey::PrevTab,
+        B::R2 => PadKey::NextTab,
+        B::Select => PadKey::NextView,
+        B::Start => PadKey::Play,
         _ => return None,
     })
 }
@@ -95,13 +102,13 @@ pub fn pad_key(button: gilrs::Button) -> Option<PadKey> {
 /// How far the left stick goes before it counts as the D-pad.
 pub const STICK_THRESHOLD: f32 = 0.5;
 
-/// The direction the left stick at `(x, y)` (gilrs: up is positive y)
+/// The direction the left stick at `(x, y)` (down is positive y)
 /// presses, the stronger axis winning; `None` inside [`STICK_THRESHOLD`].
 pub fn stick_key(x: f32, y: f32) -> Option<PadKey> {
     if x.abs() < STICK_THRESHOLD && y.abs() < STICK_THRESHOLD {
         None
     } else if y.abs() >= x.abs() {
-        Some(if y > 0.0 { PadKey::Up } else { PadKey::Down })
+        Some(if y > 0.0 { PadKey::Down } else { PadKey::Up })
     } else {
         Some(if x > 0.0 { PadKey::Right } else { PadKey::Left })
     }
@@ -180,78 +187,72 @@ pub fn spawn(ctx: egui::Context) -> Option<Receiver<PadInput>> {
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     std::thread::Builder::new()
         .name("explorer-gamepad".into())
-        .spawn(move || match gilrs::Gilrs::new() {
-            Ok(g) => {
-                let _ = ready_tx.send(true);
-                read_loop(g, &tx, &ctx);
-            }
-            Err(e) => {
-                log::info!("gamepad: controller backend unavailable ({e}); keyboard and mouse");
-                let _ = ready_tx.send(false);
+        .spawn(move || {
+            let reader = Reader::open();
+            let _ = ready_tx.send(reader.is_some());
+            if let Some(reader) = reader {
+                read_loop(reader, &tx, &ctx);
             }
         })
         .ok()?;
     ready_rx.recv().ok()?.then_some(rx)
 }
 
-fn read_loop(mut g: gilrs::Gilrs, tx: &Sender<PadInput>, ctx: &egui::Context) {
-    use gilrs::{Axis, EventType};
+fn read_loop(mut reader: Reader, tx: &Sender<PadInput>, ctx: &egui::Context) {
+    let table = GamepadMapping::default();
     // The held repeating key (a D-pad direction, or the stick's) and when
     // it next repeats.
     let mut held: Option<(PadKey, Instant)> = None;
-    let mut stick = (0.0_f32, 0.0_f32);
     let mut stick_key_held: Option<PadKey> = None;
     let mut scroll = 0.0_f32;
+    let mut scroll_at = Instant::now();
     loop {
         let now = Instant::now();
         let mut wait = held.map(|(_, at)| at.saturating_duration_since(now));
         if scroll != 0.0 {
-            wait = Some(wait.map_or(SCROLL_EVERY, |w| w.min(SCROLL_EVERY)));
+            let next = scroll_at.saturating_duration_since(now);
+            wait = Some(wait.map_or(next, |w| w.min(next)));
         }
-        let ev = g.next_event_blocking(wait);
         let mut out: Vec<PadInput> = Vec::new();
-        if let Some(ev) = ev {
-            match ev.event {
-                EventType::Connected => {
-                    out.push(PadInput::Connected(g.gamepad(ev.id).name().to_string()))
-                }
-                EventType::Disconnected => {
-                    out.push(PadInput::Disconnected(g.gamepad(ev.id).name().to_string()));
-                    held = None;
-                }
-                EventType::ButtonPressed(b, _) => {
-                    if let Some(k) = pad_key(b) {
+        for ev in reader.wait(wait) {
+            out.extend(ev.trouble().map(PadInput::Trouble));
+            match ev {
+                PadEvent::Pressed { space, index, .. } => {
+                    if let Some(k) = table.button_for(space, index).and_then(pad_key) {
                         out.push(PadInput::Key(k));
                         if k.repeats() {
                             held = Some((k, Instant::now() + REPEAT_DELAY));
                         }
                     }
                 }
-                EventType::ButtonReleased(b, _) => {
-                    if held.is_some_and(|(k, _)| Some(k) == pad_key(b)) {
-                        held = None;
-                    }
-                }
-                EventType::AxisChanged(Axis::LeftStickX, v, _) => stick.0 = v,
-                EventType::AxisChanged(Axis::LeftStickY, v, _) => stick.1 = v,
-                EventType::AxisChanged(Axis::RightStickY, v, _) => {
-                    scroll = if v.abs() < 0.2 { 0.0 } else { -v };
-                }
+                PadEvent::Connected(name, _) => out.push(PadInput::Connected(name)),
+                PadEvent::Disconnected(name) => out.push(PadInput::Disconnected(name)),
                 _ => {}
             }
-            // The left stick presses a direction when it crosses the
-            // threshold, and lets go of it when it comes back.
-            let k = stick_key(stick.0, stick.1);
-            if k != stick_key_held {
-                if let Some(k) = k {
-                    out.push(PadInput::Key(k));
-                    held = Some((k, Instant::now() + REPEAT_DELAY));
-                } else if held.is_some_and(|(h, _)| Some(h) == stick_key_held) {
-                    held = None;
-                }
-                stick_key_held = k;
-            }
         }
+        // The left stick presses a direction when it crosses the threshold,
+        // and lets go of it when it comes back.
+        let k = reader.pads().find_map(|p| stick_key(p.stick.0, p.stick.1));
+        if k != stick_key_held {
+            if let Some(k) = k {
+                out.push(PadInput::Key(k));
+                held = Some((k, Instant::now() + REPEAT_DELAY));
+            }
+            stick_key_held = k;
+        }
+        let word = reader.held_word(&table);
+        let down = |k: PadKey| {
+            stick_key_held == Some(k)
+                || [
+                    PadButton::Up,
+                    PadButton::Down,
+                    PadButton::Left,
+                    PadButton::Right,
+                ]
+                .into_iter()
+                .any(|b| word & b.mask() != 0 && pad_key(b) == Some(k))
+        };
+        held = held.filter(|(k, _)| down(*k));
         let now = Instant::now();
         if let Some((k, at)) = held
             && now >= at
@@ -259,8 +260,11 @@ fn read_loop(mut g: gilrs::Gilrs, tx: &Sender<PadInput>, ctx: &egui::Context) {
             out.push(PadInput::Key(k));
             held = Some((k, now + REPEAT_EVERY));
         }
-        if scroll != 0.0 && ev.is_none() {
+        let tilt = reader.pads().map(|p| p.right_y).find(|v| v.abs() >= 0.2);
+        scroll = tilt.unwrap_or(0.0);
+        if scroll != 0.0 && now >= scroll_at {
             out.push(PadInput::Scroll(scroll * SCROLL_SPEED));
+            scroll_at = now + SCROLL_EVERY;
         }
         if out.is_empty() {
             continue;
@@ -280,12 +284,11 @@ mod tests {
 
     #[test]
     fn buttons_stand_for_the_keys_a_keyboard_user_presses() {
-        use gilrs::Button;
-        assert_eq!(pad_key(Button::South), Some(PadKey::Activate));
-        assert_eq!(pad_key(Button::East), Some(PadKey::Back));
-        assert_eq!(pad_key(Button::DPadDown), Some(PadKey::Down));
-        assert_eq!(pad_key(Button::Start), Some(PadKey::Play));
-        assert_eq!(pad_key(Button::Mode), None);
+        assert_eq!(pad_key(PadButton::Cross), Some(PadKey::Activate));
+        assert_eq!(pad_key(PadButton::Circle), Some(PadKey::Back));
+        assert_eq!(pad_key(PadButton::Down), Some(PadKey::Down));
+        assert_eq!(pad_key(PadButton::Start), Some(PadKey::Play));
+        assert_eq!(pad_key(PadButton::Square), None);
         let press = |k| match key_events(k, 0).first() {
             Some(egui::Event::Key { key, modifiers, .. }) => (*key, *modifiers),
             other => panic!("{other:?}"),
@@ -325,8 +328,8 @@ mod tests {
     #[test]
     fn the_left_stick_is_the_d_pad_past_its_threshold() {
         assert_eq!(stick_key(0.1, -0.3), None);
-        assert_eq!(stick_key(0.0, 0.9), Some(PadKey::Up));
-        assert_eq!(stick_key(0.2, -0.7), Some(PadKey::Down));
+        assert_eq!(stick_key(0.0, -0.9), Some(PadKey::Up));
+        assert_eq!(stick_key(0.2, 0.7), Some(PadKey::Down));
         assert_eq!(stick_key(-0.8, 0.6), Some(PadKey::Left));
     }
 

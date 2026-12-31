@@ -217,6 +217,9 @@ on import:
 | `fold` | written as `e` | written as `e` | unchanged |
 | `font` | written as the byte `0x82` | written as the byte | the [accent font](../../formats/dialog-font.md#the-accent-font) is written once |
 
+Of the shipped packs, `pt-BR` uses `font`; the others are written in plain
+letters. Enemy names have no accent cells, so they stay plain in every pack.
+
 The folds and cells come from one table, `legaia_font::latin`, which the CLI,
 the ROM patcher page and the workbench all read. A Latin letter with no cell
 (`ł`, `č`, `ő`) folds in both `fold` and `font` mode. A two-letter fold

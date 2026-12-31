@@ -975,6 +975,7 @@ impl World {
             while budget > 0 {
                 budget -= 1;
                 let b = id.bytecode.get(id.pc).copied().unwrap_or(0);
+                id.note_camera_op();
                 if b & 0x7F < 0x20 {
                     if b == 0x1F {
                         // A text segment: open the real dialog panel here,

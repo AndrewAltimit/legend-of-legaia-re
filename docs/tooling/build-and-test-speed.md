@@ -155,6 +155,7 @@ scripts/ci/full-gate.py --only repo,lint-*    # gate names, globs or groups; nee
 scripts/ci/full-gate.py --skip 'ladder-seed-*'
 scripts/ci/full-gate.py --resume              # rerun what did not pass, on the same tree
 scripts/ci/full-gate.py --only checkpoint     # is the merged tree sound? (below)
+scripts/ci/full-gate.py --ladder-round 2      # everything, with 4 of the 16 playthroughs (below)
 ```
 
 | Group | What runs |
@@ -165,6 +166,7 @@ scripts/ci/full-gate.py --only checkpoint     # is the merged tree sound? (below
 | `tests` | The Disc-Gated Tests job's `run-disc-tests.sh`. `tests-no-disc`, PR Lint's disc-free suite in the clean tree, runs only when named: it is a second whole build. |
 | `ladder` | Part B, part C on the default stream, and each seed `[continuous_seeds]` lists. |
 | `retail` | `retail-compare.py --images --check --looks`, the two [smoke tiers](retail-compare/image.md#the-smoke-tier) read from its pictures, `looks-agree`, the audio sweep, the [cue and sequencer differentials](../subsystems/audio/differentials.md#the-cue-differential), the PCM check, the [film cue gate](cast-sequence-oracle/sound.md#the-gate-set), the [strict films](cast-sequence-oracle.md#the-strict-film-score), the [pixel reasons check](pixel-reasons.md), the [walk films' rand ratchet](walk-film.md#the-rand-ratchet), the [battle-end](cast-sequence-oracle/battle-end.md#the-battle-end-ratchet), [field sound](walk-film.md#the-field-sound-ratchet), [minigame sound](minigame-film.md#the-sound-set) and [cutscene](walk-film.md#cutscene-films) film sets, capture coverage. |
+| `android` | The device test's `nodisc` tier, as the `android-e2e` job runs it: `android-apk` builds the test APK, and `android-e2e` boots the emulated device, runs [`e2e.py`](../../scripts/android/e2e.py) and takes the device down ([setup](android.md#in-the-full-gate)). |
 | `wasm` | `build-wasm.sh`, `check-wasm-freshness.py --strict`, `play-disc-check.mjs --disc`, `play-loading-check.mjs`, [`check-pages.mjs`](../../scripts/ci/check-pages.mjs), `quality-ladder-web.mjs`, `pack-modes-web.mjs`, `site-flows-web.mjs`, the [cost ratchet](frame-bench.md#cost-ratchet). |
 
 The workflow's steps are read from the file on every run, so a step added there is a gate here with no edit; the Repo Gates job runs `full-gate.py --selftest`, which fails on a step the reader cannot read or one carrying a forbidden command. An Actions expression has no value outside Actions, so a step's `${{ ... }}` variable is empty: `BASE_SHA`'s step takes its self-test branch, and `loosening-base` does the comparison, without the step's `git fetch --depth=1`, which would turn the shared repository shallow. The runner's `CARGO_TARGET_DIR` is replaced by a directory under `--out`, because `select-ci-target-dir.sh` prunes around whatever it is given.
@@ -189,6 +191,8 @@ The two budgets add up to more than the cores on purpose. A heavy gate weighs `-
 
 At eighteen and six, three heavy gates run side by side. `retail-compare` and the smokes get five thirds of `--jobs` as their own count and still weigh `--jobs`, because an image child spends about half its life waiting on the Vulkan driver.
 
+A gate that starts something outside its own processes, as `android-e2e` does with its container, has a teardown command. The scheduler runs it when the gate ends, whether it passed, failed, ran out of time or was interrupted.
+
 ### What sets the wall clock
 
 The machine's cores set it: no chain of gates is as long as the CPU time of all of them divided by the cores. Below that, the shortest possible run is one ladder run, which cannot be split. So the binaries are built first and the long gates start ahead of the short ones, which then fill the gaps. The order is `START_FIRST` in the script; `timing.md` keeps plan order.
@@ -208,9 +212,19 @@ Each gate that opens a window says which display it needs:
 
 The engine keeps compiled pipelines in `~/.cache/legaia-engine/pipeline-cache/`. With a cold cache one mesh pipeline takes the driver many seconds, and a run of stills starts thousands of processes. `graphics` runs `legaia-engine prepare-graphics`, which builds all of them once before any gate draws. A capture process also saves a pipeline that was slow to build, since it exits without closing its window.
 
+<a id="choosing-the-playthroughs"></a>
+
+### Choosing the playthroughs
+
+The ladder's 16 playthroughs are the two fixed routes (`ladder-b` and `ladder-c`) and one for each seed. All of them run by default. `--ladder-round N` runs every fourth one in plan order, starting at the Nth, so rounds 1 to 4 run each playthrough once and round 5 is round 1 again. The number alone decides the selection, and `--list --ladder-round N` shows it without running anything.
+
+A run with a round says which playthroughs ran and which did not, at the start and in the report, and its verdict is `PARTIAL`. The rest of the gate does not change: `tests-disc` leaves out the ladder's tests, as it does in a full run. With `--only`, a round adds its playthroughs to the selection.
+
+A round is for the runs between merges. A change to the game's rules can break one route and no other, so the last run before a merge to `main` takes all 16.
+
 ### A check between two pieces of work
 
-`--only checkpoint` answers whether a merged tree is sound, and leaves the long measurements to the full gate. It runs the `repo` group, the lints, the ratchets, the wasm build and `site-flows`, the audio sweep, the cue films, two NPC sets, and every sixteenth still with both smoke tiers (`retail-compare.py --sample 16`). It leaves out the ladder, the disc-gated suite, the strict films and the PCM check. On 20 cores it takes six to seven minutes when the crates and the wasm bundle are built, and several more when the bundle is stale. The preset is `PRESETS` in the script. Add gates that belong to the change: `--only checkpoint,tests-disc`.
+`--only checkpoint` answers whether a merged tree is sound, and leaves the long measurements to the full gate. It runs the `repo` group, the lints, the ratchets, the wasm build and `site-flows`, the audio sweep, the cue films, two NPC sets, the minigame sound films, the cue differential, the cost ratchet, and every sixteenth still with both smoke tiers (`retail-compare.py --sample 16`). It leaves out the ladder, the disc-gated suite, the strict films and the PCM check. On 20 cores it takes about seven minutes when the crates and the wasm bundle are built, and several more when the bundle is stale. The cost ratchet is its last minute, because it runs alone. The preset is `PRESETS` in the script. Add gates that belong to the change: `--only checkpoint,tests-disc`.
 
 ### What runs once
 
@@ -221,15 +235,26 @@ The engine keeps compiled pipelines in `~/.cache/legaia-engine/pipeline-cache/`.
 - **The engine** is read through `LEGAIA_ENGINE_BIN`, so the suite's relink of `target/release-test/legaia-engine` with other features cannot pull the binary out from under the drivers.
 - **Shader pipelines** are compiled once per machine and read back from the engine's own cache file, including the ones built when an effect is first drawn. The graphics driver keeps a cache too, under each program's name, but it stops taking entries when it is full. A copied or renamed engine then compiled the same pipelines in every process, which cost over ten CPU seconds each time.
 
-Ratchet modes measure fresh whatever the flags: `--check` reads no result cache. The parallel ones write the same report at any job count.
+The gate measures everything fresh: it passes no `--reuse`, and `--check` reads no result cache without it. The drivers that take `--jobs` write the same report at any job count.
+
+### Measuring again between two merges
+
+Two drivers can take results over from an earlier run, for a check while work is going on:
+
+| Command | What is taken over |
+|---|---|
+| `film-strict.py --gate --reuse DIR` | A film whose inputs are all the same ([list](cast-sequence-oracle/strict-score.md#reusing-an-earlier-run)) |
+| `retail-compare.py --all --images --check --reuse` | A still whose inputs are all the same ([list](retail-compare/running.md#the-result-cache)) |
+
+Both count the engine as the bytes of its binary. A commit that changes only documents, scripts or tests leaves the binary as it was. Every still is taken over, and so is every film unless the script is one the films run. A commit that changes any engine source measures everything again.
+
+Films and stills use the program the player gets, and a smaller program with only the filming subcommands would not allow more reuse. Such a program was built and its bytes compared across edits to the launcher and the sound comparisons, which it cannot reach. They changed on every one: the compiler divides a crate into units and shares generic code between them, so an edit moves code far from the edited line. Only an edit to a test left the program alone, and that leaves `legaia-engine` alone too.
 
 ### What a film costs
 
 A battle film starts the engine twice: once to get the replay's command from `retail-compare`, and once to record. A short film spends most of its time on those two starts, and a long one on simulating and drawing its frames. Scoring decodes each frame once and skips the arithmetic for a pair whose bytes are equal.
 
 Each recorded frame is drawn and read back until two readbacks agree, so at least twice, and the second drawing cannot be saved. On a busy GPU, about one readback in ten thousand has the previous frame's pixels in its top rows. They are opaque and look like a picture, so a check for unwritten texels misses them, and the film loses an identical frame on one run and not on the next.
-
-Between merges, `film-strict.py --gate --reuse DIR` films only what an engine or script change can have moved ([reusing an earlier run](cast-sequence-oracle/strict-score.md#reusing-an-earlier-run)).
 
 ## Profiling without perf
 

@@ -26,7 +26,7 @@
 //!
 //! Skips + passes when `LEGAIA_DISC_BIN` is unset.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use legaia_engine_menus::save_select::SelectPhase;
 use legaia_engine_mode::mode::SceneMode;
@@ -43,14 +43,21 @@ pub(crate) fn mask(b: PadButton) -> u16 {
     b.mask()
 }
 
-/// The pads a leg pressed, one word per display frame (one sim tick each).
+/// The pads a leg pressed, one word per display frame (one sim tick each), and
+/// what looks at the window after each of them.
 #[derive(Default)]
-pub(crate) struct PadLog(pub(crate) Vec<u16>);
+pub(crate) struct PadLog(pub(crate) Vec<u16>, pub(crate) Option<Watch>);
+
+/// A look at the window after a frame.
+pub(crate) type Watch = Box<dyn FnMut(&mut HeadlessPlayWindow)>;
 
 impl PadLog {
     pub(crate) fn frame(&mut self, w: &mut HeadlessPlayWindow, pad: u16) {
         self.0.push(pad);
         w.display_frame(pad, 1);
+        if let Some(watch) = self.1.as_mut() {
+            watch(w);
+        }
     }
 
     /// The `--pad-script` spelling: `TICK:BUTTON` per pressed button per
@@ -77,11 +84,24 @@ impl PadLog {
     }
 }
 
-pub(crate) fn scratch_dir(tag: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("legaia-ngsc-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("scratch save dir");
-    dir
+/// A save directory of a test's own, removed with this value, so also when the
+/// test fails. Hold it for as long as a window is open on it.
+pub(crate) struct ScratchDir(tempfile::TempDir);
+
+impl std::ops::Deref for ScratchDir {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        self.0.path()
+    }
+}
+
+pub(crate) fn scratch_dir(tag: &str) -> ScratchDir {
+    let dir = tempfile::Builder::new()
+        .prefix(&format!("legaia-{tag}-"))
+        .tempdir()
+        .expect("scratch save dir");
+    ScratchDir(dir)
 }
 
 /// Title: Start through the logos and the prompt, the cursor onto `row`,
@@ -418,7 +438,6 @@ fn run_leg(disc: &Path, leg: &str, save_anywhere: bool) {
         "no stale composition: {:?}",
         w.session().host.world.party.active_party
     );
-    let _ = std::fs::remove_dir_all(&save_dir);
 }
 
 #[test]

@@ -21,7 +21,8 @@ hundred draws of a few thousand triangles. Only retail's own rules remove geomet
 
 [`renderer::view_cull`](../../../crates/engine-render/src/renderer/view_cull.rs) drops a
 mesh from the ambient-occlusion pre-pass and the frame pass when all eight corners of its
-box lie outside the same edge of the picture, and does the same for each semi-transparent
+box lie outside the same edge of what the pass draws (the pre-pass
+[reaches past the picture](../renderer-port/enhancements-filters.md#the-band-past-the-picture)), and does the same for each semi-transparent
 primitive, which would otherwise be sorted and drawn on its own. The GPU would clip all of
 it, so the pixels are the same either way. On a frame with the overworld's bend, which moves
 corners up and down, only the left and right edges and the plane behind the camera are
@@ -32,7 +33,8 @@ A map with many semi-transparent primitives gains the most: the sample expansion
 village holds 96,000, of which about a tenth are in the picture.
 
 The play page leaves out the same primitives by the same test (`semiPrimsOff` in
-`webgl-tmd.js`) and whole placements by `boxOffScreen`. It sorts only what is left, and
+`webgl-tmd.js`) and whole placements by `boxOffScreen`, judged for all its passes against
+the pre-pass's wider frame (`cullReach`). It sorts only what is left, and
 writes each mesh's sorted indices to the GPU once a frame.
 
 <a id="the-crop-follows-the-framing"></a>

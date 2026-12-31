@@ -1,6 +1,7 @@
 use super::super::ui;
 use super::chunk_align::{Chunk, align_chunks_dp, nul_chunks, pool_text};
 use super::dialog::{crawl_page_map, crawl_pages, drop_baseline_text, has_prose};
+use super::script_align::{Step, is_filler_row, pair_record};
 use super::source_tables::{SourceBases, looks_like_name, source_build_for_exe};
 use super::string_pools::pinned_pool_pairs;
 use super::*;
@@ -339,4 +340,112 @@ fn name_shape_gate() {
     assert!(looks_like_name(&[0x01, b'K', b'e', b'y'])); // icon prefix
     assert!(!looks_like_name(b"")); // empty
     assert!(!looks_like_name(&[0x00, 0x03, 0x1f])); // control bytes / code
+}
+
+/// A record in shorthand: `o<byte>` an instruction, `p` a page break, `t` a
+/// text row, `f` a filler row. Rows are numbered from `base` in order.
+fn record(base: usize, spec: &str) -> Vec<Step> {
+    let mut off = base;
+    spec.split_whitespace()
+        .map(|w| {
+            let op = |b: u8| Step::Op {
+                op: (b, None),
+                bytes: vec![b, 0],
+            };
+            match w {
+                "p" => op(0x24),
+                "t" | "f" => {
+                    off += 1;
+                    Step::Text {
+                        off: off - 1,
+                        carrier: 0x1F,
+                        filler: w == "f",
+                    }
+                }
+                _ => op(u8::from_str_radix(&w[1..], 16).unwrap()),
+            }
+        })
+        .collect()
+}
+
+/// `target row -> source row`, both counted from 0.
+fn row_pairs(target: &str, source: &str) -> Vec<(usize, usize)> {
+    pair_record(&record(0, target), &record(100, source))
+        .into_iter()
+        .map(|(a, b)| (a, b - 100))
+        .collect()
+}
+
+#[test]
+fn filler_rows_are_blank_or_menu_option_rows() {
+    assert!(is_filler_row(b" \0"));
+    assert!(is_filler_row(b"\0abc"));
+    assert!(is_filler_row(&[0x81, 0xA6, b'x', 0]));
+    assert!(!is_filler_row(b" a\0"));
+    assert!(!is_filler_row(b"a\0"));
+}
+
+#[test]
+fn an_extra_row_does_not_slide_the_rows_after_it() {
+    // The source record has one more row in its first message. Counting rows
+    // would pair rows 1 and 2 with the rows before theirs.
+    assert_eq!(
+        row_pairs("o30 t o31 t o32 t", "o30 t f o31 t o32 t"),
+        [(0, 0), (1, 2), (2, 3)]
+    );
+    // An extra text row leaves its own message undecided and nothing else.
+    assert_eq!(
+        row_pairs("o30 t o31 t o32 t", "o30 t t o31 t o32 t"),
+        [(1, 2), (2, 3)]
+    );
+}
+
+#[test]
+fn a_message_only_one_disc_has_is_skipped() {
+    assert_eq!(
+        row_pairs("o30 t o31 t o32 t o33", "o30 t o31 o32 t o33"),
+        [(0, 0), (2, 1)]
+    );
+}
+
+#[test]
+fn a_reflowed_message_pairs_by_page_or_not_at_all() {
+    // The same rows on other pages: in order.
+    assert_eq!(
+        row_pairs("o30 t t p t o31", "o30 t p t t o31"),
+        [(0, 0), (1, 1), (2, 2)]
+    );
+    // One page more rows: only the page that agrees pairs.
+    assert_eq!(
+        row_pairs("o30 t t p t o31 t", "o30 t t p t t o31 t"),
+        [(0, 0), (1, 1), (3, 4)]
+    );
+    // Another number of pages and rows: nothing of that message.
+    assert_eq!(row_pairs("o30 t t p t o31 t", "o30 t t o31 t"), [(3, 2)]);
+}
+
+#[test]
+fn a_row_that_fits_two_places_stays_unpaired() {
+    // Either source message could be the target's: neither is taken.
+    assert_eq!(row_pairs("o30 t o30", "o30 t o30 t o30"), []);
+}
+
+#[test]
+fn cells_are_counted_apart_from_letters_and_tokens() {
+    assert_eq!(count_cells("a{82}b {c1:00}{cf:07}!"), (2, 1));
+    assert_eq!(count_cells("{1f}{ff}"), (0, 1));
+}
+
+#[test]
+fn a_font_of_letter_pairs_is_told_from_accents() {
+    let rep = |letters, high_cells| LiftReport {
+        letters,
+        high_cells,
+        ..Default::default()
+    };
+    // The measured extremes: the Spanish disc, and a patch with its own font.
+    assert!(!rep(100_000, 4_900).looks_like_custom_font());
+    assert!(rep(100_000, 58_500).looks_like_custom_font());
+    // Too little text to say.
+    assert!(!rep(100, 90).looks_like_custom_font());
 }

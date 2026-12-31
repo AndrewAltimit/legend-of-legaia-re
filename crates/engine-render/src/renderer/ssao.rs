@@ -37,6 +37,7 @@
 //! the frame is the one it always was. The numbers and the per-sample law
 //! are [`legaia_render_kernels::ssao`], which the browser twin shares.
 
+use super::stage_links::with_vertex_tail;
 use super::view_cull::Seen;
 use super::*;
 
@@ -75,7 +76,8 @@ fn ssao_is_actor(g: vec4<f32>) -> bool {
 }
 
 struct SsaoFrame {
-    // (kx, ky, kw, 0): `legaia_render_kernels::ssao::view_scale`.
+    // (kx, ky, kw): `legaia_render_kernels::ssao::view_scale`; w = the band the
+    // G-buffer holds past each side of the target, in pixels (`guard_px`).
     view_k: vec4<f32>,
     // The scene viewport in target pixels (x, y, w, h).
     viewport: vec4<f32>,
@@ -121,6 +123,21 @@ struct GBufferOut {
 const SSAO_PREPASS_COMMON_WGSL: &str = r#"
 @group(3) @binding(0) var<uniform> ssao_frame: SsaoFrame;
 
+// A corner's clip position in the pre-pass, whose viewport holds the picture
+// and the band round it: the picture's own pixels keep their places.
+fn ssao_widen(clip: vec4<f32>) -> vec4<f32> {
+    let size = ssao_frame.viewport.zw;
+    return vec4<f32>(clip.xy * (size / (size + 2.0 * ssao_frame.view_k.w)), clip.zw);
+}
+
+// A pre-pass fragment with its position counted from the picture's corner, as
+// the main pass counts it.
+fn ssao_in_picture(in: VsOut) -> VsOut {
+    var out = in;
+    out.clip_pos = vec4<f32>(in.clip_pos.xy - ssao_frame.view_k.w, in.clip_pos.zw);
+    return out;
+}
+
 fn ssao_gbuffer_word(frag: vec4<f32>) -> vec4<f32> {
     let w = 1.0 / max(frag.w, 1e-8);
     // An actor draw (`flags[2] == 0`, `OCCL_WORD_ACTOR`: the player, NPCs,
@@ -154,6 +171,10 @@ const SSAO_PREPASS_VRAM_WGSL: &str = r#"
 @fragment
 fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> GBufferOut {
     // affine entry
+    return ssao_prepass(ssao_in_picture(in), host_facing);
+}
+
+fn ssao_prepass(in: VsOut, host_facing: bool) -> GBufferOut {
     let front_facing = packet_facing(in, host_facing);
     let uv_dy = dpdy(in.uv_affine);
     let bary_dy = dpdy(in.prim_bary);
@@ -196,6 +217,10 @@ fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> GBuff
 const SSAO_PREPASS_COLOR_WGSL: &str = r#"
 @fragment
 fn fs_ssao_prepass(in: VsOut, @builtin(front_facing) host_facing: bool) -> GBufferOut {
+    return ssao_prepass(ssao_in_picture(in), host_facing);
+}
+
+fn ssao_prepass(in: VsOut, host_facing: bool) -> GBufferOut {
     let front_facing = host_facing != fill_apart_second(in);
     let g = ssao_gbuffer_word(in.clip_pos);
     if effect_clipped(in.world_pos) {
@@ -318,8 +343,9 @@ fn contact_from_hit(hit: f32, ndl: f32, strength: f32) -> f32 {
     return 1.0 - strength * clamp(hit, 0.0, 1.0) * facing;
 }
 
+// The target's size: the G-buffer's without its band.
 fn gbuf_dims() -> vec2<i32> {
-    return vec2<i32>(textureDimensions(t_depth));
+    return vec2<i32>(textureDimensions(t_depth)) - vec2<i32>(2 * guard());
 }
 
 fn ao_dims() -> vec2<i32> {
@@ -332,9 +358,28 @@ fn texel_pixel(t: vec2<i32>) -> vec2<i32> {
     return clamp(t * d + vec2<i32>(d / 2), vec2<i32>(0), gbuf_dims() - vec2<i32>(1));
 }
 
+fn guard() -> i32 {
+    return i32(f.view_k.w);
+}
+
 // The G-buffer word of a full-resolution pixel.
 fn gbuf_word(px: vec2<i32>) -> vec4<f32> {
-    return vec4<f32>(textureLoad(t_normal, px, 0).xyz, textureLoad(t_depth, px, 0).r);
+    let at = px + vec2<i32>(guard());
+    return vec4<f32>(textureLoad(t_normal, at, 0).xyz, textureLoad(t_depth, at, 0).r);
+}
+
+// Its depth alone. `px` may lie in the band past the target's edge.
+fn gbuf_depth(px: vec2<i32>) -> f32 {
+    return textureLoad(t_depth, px + vec2<i32>(guard()), 0).r;
+}
+
+// The first and the last pixel the G-buffer holds.
+fn gbuf_first() -> vec2<i32> {
+    return vec2<i32>(-guard());
+}
+
+fn gbuf_last() -> vec2<i32> {
+    return gbuf_dims() + vec2<i32>(guard() - 1);
 }
 
 struct AoOut {
@@ -362,11 +407,12 @@ fn ao_texel(in: VOut, c: vec2<i32>, g: vec4<f32>) -> vec4<f32> {
     let n = g.xyz;
     let ns = u32(f.p1.w);
     let s = spin(floor(in.pos.xy));
-    let hi = gbuf_dims() - vec2<i32>(1);
+    let lo = gbuf_first();
+    let hi = gbuf_last();
     var sum = 0.0;
     for (var i = 0u; i < ns; i = i + 1u) {
-        let q = clamp(vec2<i32>(round(pc + sample_offset(i, ns, s) * r)), vec2<i32>(0), hi);
-        let wq = textureLoad(t_depth, q, 0).r;
+        let q = clamp(vec2<i32>(round(pc + sample_offset(i, ns, s) * r)), lo, hi);
+        let wq = gbuf_depth(q);
         if (wq <= 0.0) {
             continue;
         }
@@ -387,7 +433,8 @@ fn contact_shadow(p: vec3<f32>, n: vec3<f32>, s: f32) -> f32 {
     }
     let steps = u32(f.p3.z);
     let origin = p + n * (f.p3.w * p.z);
-    let hi = gbuf_dims() - vec2<i32>(1);
+    let lo = gbuf_first();
+    let hi = gbuf_last();
     var hit = 0.0;
     for (var i = 0u; i < steps; i = i + 1u) {
         let t = (f32(i) + s) / f32(max(steps, 1u)) * f.p3.x;
@@ -396,10 +443,10 @@ fn contact_shadow(p: vec3<f32>, n: vec3<f32>, s: f32) -> f32 {
             break;
         }
         let px = vec2<i32>(floor(view_to_px(q)));
-        if (any(px < vec2<i32>(0)) || any(px > hi)) {
+        if (any(px < lo) || any(px > hi)) {
             break;
         }
-        let wq = textureLoad(t_depth, px, 0).r;
+        let wq = gbuf_depth(px);
         if (wq <= 0.0) {
             continue;
         }
@@ -514,19 +561,34 @@ fn fs_apply(in: VOut) -> @location(0) vec4<f32> {
 }
 "#;
 
-/// The pre-pass shader sources: the scene shader with the frame block and
-/// the pre-pass entry appended (WGSL declarations are order-free).
-pub(crate) fn prepass_vram_source() -> String {
+/// What the pre-pass adds at the end of the scene's vertex entry.
+const WIDEN_VERTEX_TAIL: &str = "    out.clip_pos = ssao_widen(out.clip_pos);\n";
+
+/// The pre-pass shader source: the scene shader, its corners placed in the
+/// wider viewport, with the frame block and the pre-pass entry appended (WGSL
+/// declarations are order-free).
+fn widened(scene: &str, entry: &str) -> String {
+    let scene = with_vertex_tail(&compose_scene_lit_shader(scene), WIDEN_VERTEX_TAIL);
     format!(
-        "{}\n{SSAO_FRAME_WGSL}\n{SSAO_GBUFFER_OUT_WGSL}\n{SSAO_PREPASS_COMMON_WGSL}\n{SSAO_PREPASS_VRAM_WGSL}",
-        compose_scene_lit_shader(VRAM_MESH_SHADER_SRC)
+        "{scene}\n{SSAO_FRAME_WGSL}\n{SSAO_GBUFFER_OUT_WGSL}\n{SSAO_PREPASS_COMMON_WGSL}\n{entry}"
     )
 }
 
+pub(crate) fn prepass_vram_source() -> String {
+    widened(VRAM_MESH_SHADER_SRC, SSAO_PREPASS_VRAM_WGSL)
+}
+
 pub(crate) fn prepass_color_source() -> String {
-    format!(
-        "{}\n{SSAO_FRAME_WGSL}\n{SSAO_GBUFFER_OUT_WGSL}\n{SSAO_PREPASS_COMMON_WGSL}\n{SSAO_PREPASS_COLOR_WGSL}",
-        compose_scene_lit_shader(COLOR_MESH_SHADER_SRC)
+    widened(COLOR_MESH_SHADER_SRC, SSAO_PREPASS_COLOR_WGSL)
+}
+
+/// A pre-pass source over the picture alone, for the stage's key pass, which
+/// takes its discards and has no frame block to read a band from.
+pub(crate) fn over_the_picture(prepass: &str) -> String {
+    (prepass.replacen(WIDEN_VERTEX_TAIL, "", 1)).replacen(
+        "ssao_prepass(ssao_in_picture(in),",
+        "ssao_prepass(in,",
+        1,
     )
 }
 
@@ -551,6 +613,11 @@ struct SsaoFrameUniform {
 /// the bind groups over them.
 struct SsaoTargets {
     size: (u32, u32),
+    /// The band round the target the G-buffer holds, in pixels: `guard_px`
+    /// under SSAO, none where the temporal pass alone reads the depth.
+    guard: u32,
+    /// The wider pre-pass's own depth; without a band it borrows the main one.
+    zbuf: Option<wgpu::TextureView>,
     downscale: u32,
     normal_view: wgpu::TextureView,
     depth_word_view: wgpu::TextureView,
@@ -605,7 +672,7 @@ impl SsaoPass {
         };
         let prepass_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ssao prepass frame bgl"),
-            entries: &[uniform_entry(wgpu::ShaderStages::FRAGMENT)],
+            entries: &[uniform_entry(wgpu::ShaderStages::VERTEX_FRAGMENT)],
         });
         let tex_entry = |binding| wgpu::BindGroupLayoutEntry {
             binding,
@@ -784,9 +851,27 @@ impl SsaoPass {
         }
     }
 
-    /// (Re)build the size-dependent targets for a `w x h` target.
-    fn ensure_targets(&mut self, device: &wgpu::Device, w: u32, h: u32) {
-        if self.targets.as_ref().is_some_and(|t| t.size == (w, h)) {
+    /// (Re)build the size-dependent targets for a `w x h` target and a band of
+    /// `guard` pixels round it.
+    /// `picture` is the target the frame draws into and `(w, h)` as much of it
+    /// as the 3D half covers, from the origin.
+    fn ensure_targets(
+        &mut self,
+        device: &wgpu::Device,
+        picture: (u32, u32),
+        (w, h): (u32, u32),
+        guard: u32,
+    ) {
+        // By the whole picture: a smaller 3D half must not cost more AO.
+        let d = legaia_render_kernels::ssao::ao_downscale(picture.0, picture.1);
+        // The main depth target serves where it is this size.
+        let own_depth = guard > 0 || picture != (w, h);
+        if (self.targets.as_ref()).is_some_and(|t| {
+            t.size == (w, h)
+                && t.guard == guard
+                && t.downscale == d
+                && t.zbuf.is_some() == own_depth
+        }) {
             return;
         }
         let tex = |label, tw: u32, th: u32, format| {
@@ -808,10 +893,11 @@ impl SsaoPass {
                 })
                 .create_view(&wgpu::TextureViewDescriptor::default())
         };
-        let d = legaia_render_kernels::ssao::ao_downscale(w, h);
         let (aw, ah) = (w.div_ceil(d), h.div_ceil(d));
-        let normal_view = tex("ssao normals", w, h, NORMAL_FORMAT);
-        let depth_word_view = tex("ssao depth words", w, h, DEPTH_WORD_FORMAT);
+        let (gw, gh) = (w + 2 * guard, h + 2 * guard);
+        let normal_view = tex("ssao normals", gw, gh, NORMAL_FORMAT);
+        let depth_word_view = tex("ssao depth words", gw, gh, DEPTH_WORD_FORMAT);
+        let zbuf = own_depth.then(|| tex("ssao prepass depth", gw, gh, DEPTH_FORMAT));
         let gsmall_view = tex("ssao g-buffer at ao size", aw, ah, GBUF_FORMAT);
         let a_view = tex("ssao ao a", aw, ah, AO_FORMAT);
         let b_view = tex("ssao ao b", aw, ah, AO_FORMAT);
@@ -845,6 +931,8 @@ impl SsaoPass {
         };
         self.targets = Some(SsaoTargets {
             size: (w, h),
+            guard,
+            zbuf,
             downscale: d,
             // The AO pass reads no AO and writes the small G-buffer; B and
             // the full one are bound only to fill the slots.
@@ -960,30 +1048,44 @@ impl Renderer {
     }
 
     /// Whether this frame runs SSAO: on (or its G-buffer wanted by the
-    /// temporal pass, `want_gbuf`), a camera staged and a usable projection.
+    /// `temporal` pass's motion), a camera staged and a usable projection.
     /// Sizes the pass's targets and writes the frame blocks.
     /// `Some(true)` runs the whole pass, `Some(false)` the pre-pass alone.
     pub(super) fn ssao_stage(
         &self,
         scene_vp: Option<(u32, u32, u32, u32)>,
-        want_gbuf: bool,
+        temporal: Option<super::temporal_aa::TemporalFrame>,
     ) -> Option<bool> {
         let full = self.ssao_on.get();
-        let k = ssao_gate(full || want_gbuf, self.ssao_camera.get())?;
+        let k = ssao_gate(
+            full || temporal.is_some_and(|f| f.moves),
+            self.ssao_camera.get(),
+        )?;
         let mut slot = self.ssao_pass.borrow_mut();
         let pass = &mut *slot;
-        let (w, h) = self.target_size();
-        pass.ensure_targets(&self.device, w, h);
+        let picture = self.target_size();
+        // Below the shown size a temporal frame draws in a corner of the
+        // target: that corner is all there is to read, clear and keep.
+        let (w, h) = match scene_vp {
+            Some((x, y, vw, vh)) if temporal.is_some() => (x + vw, y + vh),
+            _ => picture,
+        };
+        let params = self.ssao_params.get();
+        let guard = if full {
+            legaia_render_kernels::ssao::guard_px(&params, h)
+        } else {
+            0
+        };
+        pass.ensure_targets(&self.device, picture, (w, h), guard);
         let d = pass.targets.as_ref().map_or(1, |t| t.downscale) as f32;
         let (vx, vy, vw, vh) = scene_vp.unwrap_or((0, 0, w, h));
-        let params = self.ssao_params.get();
         let [p0, p1, p2, p3] = legaia_render_kernels::ssao::shader_words(&params);
         let mood = self.lighting_mood.get();
         let light = self.ssao_camera.get().map_or([0.0; 4], |cam| {
             contact_key_light(&params, &cam, &mood, self.dyn_lighting.get())
         });
         let base = SsaoFrameUniform {
-            view_k: [k[0], k[1], k[2], 0.0],
+            view_k: [k[0], k[1], k[2], guard as f32],
             viewport: [vx as f32, vy as f32, vw as f32, vh as f32],
             p0,
             p1,
@@ -1014,10 +1116,11 @@ impl Renderer {
         Some(full)
     }
 
-    /// The pre-pass's linear view depth, the temporal pass's motion source. `None` before the pass has run.
-    pub(super) fn ssao_depth_view(&self) -> Option<wgpu::TextureView> {
+    /// The pre-pass's linear view depth, the temporal pass's motion source, and
+    /// the band round the target it holds. `None` before the pass has run.
+    pub(super) fn ssao_depth_view(&self) -> Option<(wgpu::TextureView, u32)> {
         let slot = self.ssao_pass.borrow();
-        slot.targets.as_ref().map(|t| t.depth_word_view.clone())
+        (slot.targets.as_ref()).map(|t| (t.depth_word_view.clone(), t.guard))
     }
 
     /// Encode the pre-pass and (with `full`) the AO + blur passes for
@@ -1050,7 +1153,7 @@ impl Renderer {
                 label: Some("ssao prepass"),
                 color_attachments: &[attach(&t.normal_view), attach(&t.depth_word_view)],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.depth_view,
+                    view: t.zbuf.as_ref().unwrap_or(&self.depth_view),
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(DEPTH_CLEAR),
                         store: wgpu::StoreOp::Discard,
@@ -1061,9 +1164,12 @@ impl Renderer {
                 multiview_mask: None,
                 timestamp_writes: super::gpu_time::pass("ssao prepass"),
             });
-            if let Some((x, y, w, h)) = scene_vp {
-                rp.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
-            }
+            // The picture and the band round it; a draw is culled against both.
+            let (x, y, w, h) = scene_vp.unwrap_or((0, 0, t.size.0, t.size.1));
+            let [x, y, w, h] = [x, y, w, h].map(|v| v as f32);
+            let band = 2.0 * t.guard as f32;
+            rp.set_viewport(x, y, w + band, h + band, 0.0, 1.0);
+            let widen = Mat4::from_scale(glam::Vec3::new(w / (w + band), h / (h + band), 1.0));
             let bg_borrow = self.scene_uniforms_bg.borrow();
             let bg: &wgpu::BindGroup = &bg_borrow;
             let stride = self.uniform_offset_alignment;
@@ -1073,7 +1179,7 @@ impl Renderer {
             rp.set_pipeline(pass.prepass_vram.get(self.look()));
             let view_cull = self.view_cull();
             for (i, draw) in scene.draws.iter().enumerate() {
-                if view_cull.draw(&draw.mvp, &draw.mesh.bounds) == Seen::Out {
+                if view_cull.draw(&(widen * draw.mvp), &draw.mesh.bounds) == Seen::Out {
                     continue;
                 }
                 rp.set_bind_group(0, bg, &[(i as u32) * stride]);
@@ -1085,7 +1191,7 @@ impl Renderer {
                 let color_base = scene.draws.len() as u32 + scene.overlay_lines.is_some() as u32;
                 rp.set_pipeline(pass.prepass_color.get(self.look()));
                 for (i, draw) in scene.color_draws.iter().enumerate() {
-                    if view_cull.draw(&draw.mvp, &draw.mesh.bounds) == Seen::Out {
+                    if view_cull.draw(&(widen * draw.mvp), &draw.mesh.bounds) == Seen::Out {
                         continue;
                     }
                     rp.set_bind_group(0, bg, &[(color_base + i as u32) * stride]);
@@ -1192,11 +1298,15 @@ mod tests {
         ] {
             assert!(!src.contains("ssao"), "scene shader names ssao");
         }
-        assert!(prepass_vram_source().starts_with(&compose_scene_lit_shader(VRAM_MESH_SHADER_SRC)));
-        assert!(
-            prepass_color_source().starts_with(&compose_scene_lit_shader(COLOR_MESH_SHADER_SRC))
-        );
-        {}
+        for (pre, src) in [
+            (prepass_vram_source(), VRAM_MESH_SHADER_SRC),
+            (prepass_color_source(), COLOR_MESH_SHADER_SRC),
+        ] {
+            assert_eq!(pre.matches(WIDEN_VERTEX_TAIL).count(), 1);
+            let plain = over_the_picture(&pre);
+            assert!(!plain.contains("ssao_in_picture(in)"));
+            assert!(plain.starts_with(&compose_scene_lit_shader(src)));
+        }
     }
 
     /// Actor draws receive no AO but still occlude: the pre-pass word of an

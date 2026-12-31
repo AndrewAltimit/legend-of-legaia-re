@@ -223,8 +223,12 @@ pub fn validate_lang_pack(
 ///
 /// Returns `{ yaml, language, exe, build, summary, tables: [{name, located,
 /// pal_base, valid_pct, paired}], names_filled, names_unmapped, party_filled,
-/// party_total, man_total, man_paired, raw_total, raw_paired, folded,
-/// unfolded }`.
+/// party_total, man_total, man_paired, raw_total, raw_paired, undecided,
+/// folded, unfolded }`. `undecided` lists the keys of the dialog lines that stay
+/// English because the two scripts differ there.
+///
+/// A disc that draws its own font in the accent cells is refused: the lift
+/// cannot tell which letters those cells stand for.
 #[wasm_bindgen]
 pub fn lift_official_pack(
     target_image: Vec<u8>,
@@ -238,6 +242,9 @@ pub fn lift_official_pack(
         DiscPatcher::open(source_image).map_err(|e| err(format!("parse source disc: {e}")))?;
     let (mut pack, mut rep) =
         lift::lift_official(&target, &source).map_err(|e| err(format!("lift: {e}")))?;
+    if rep.looks_like_custom_font() {
+        return Err(err(rep.custom_font_message()));
+    }
     if let Some(lang) = language
         .map(|l| l.trim().to_string())
         .filter(|l| !l.is_empty())
@@ -291,10 +298,16 @@ pub fn lift_official_pack(
     Reflect::set(&out, &"names_unmapped".into(), &num(rep.names_unmapped))?;
     Reflect::set(&out, &"party_filled".into(), &num(rep.party_filled))?;
     Reflect::set(&out, &"party_total".into(), &num(rep.party_total))?;
-    Reflect::set(&out, &"man_total".into(), &num(rep.man_total))?;
-    Reflect::set(&out, &"man_paired".into(), &num(rep.man_paired))?;
-    Reflect::set(&out, &"raw_total".into(), &num(rep.raw_total))?;
-    Reflect::set(&out, &"raw_paired".into(), &num(rep.raw_paired))?;
+    Reflect::set(&out, &"man_total".into(), &num(rep.man.total))?;
+    Reflect::set(&out, &"man_paired".into(), &num(rep.man.paired))?;
+    Reflect::set(&out, &"raw_total".into(), &num(rep.raw.total))?;
+    Reflect::set(&out, &"raw_paired".into(), &num(rep.raw.paired))?;
+    let undecided: js_sys::Array = rep
+        .undecided
+        .iter()
+        .map(|k| JsValue::from(k.as_str()))
+        .collect();
+    Reflect::set(&out, &"undecided".into(), &undecided)?;
     Reflect::set(&out, &"folded".into(), &num(fold.folded))?;
     Reflect::set(&out, &"unfolded".into(), &num(fold.unmapped))?;
 
@@ -321,11 +334,17 @@ pub fn lift_official_pack(
          event-script text: {}/{} lines paired\n",
         rep.party_filled,
         rep.party_total,
-        rep.man_paired,
-        rep.man_total,
-        rep.raw_paired,
-        rep.raw_total
+        rep.man.paired,
+        rep.man.total,
+        rep.raw.paired,
+        rep.raw.total
     ));
+    if !rep.undecided.is_empty() {
+        summary.push_str(&format!(
+            "  {} dialog line(s) stay English: the two scripts differ there\n",
+            rep.undecided.len()
+        ));
+    }
     summary.push_str(&if fold_accents {
         format!(
             "  accents: {} folded to ASCII ({} non-accent symbol cell(s) left as-is)\n",

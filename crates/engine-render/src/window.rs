@@ -1082,7 +1082,15 @@ mod camera_tests {
 /// The display rate behind [`EngineWindow::refresh_hz`]: as `told`. Android's
 /// windowing never tells it, and the app's activity asks for 60 Hz.
 fn known_refresh_hz(told: Option<f32>, android: bool) -> Option<f32> {
-    told.or(android.then_some(60.0))
+    // An imitated display's, which the window system does not know of
+    // (scripts/profile/input-delay).
+    static FIXED: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
+    let fixed = FIXED.get_or_init(|| {
+        std::env::var("LEGAIA_DIAG_DISPLAY_HZ")
+            .ok()
+            .and_then(|v| v.parse().ok())
+    });
+    fixed.or(told).or(android.then_some(60.0))
 }
 
 #[cfg(test)]

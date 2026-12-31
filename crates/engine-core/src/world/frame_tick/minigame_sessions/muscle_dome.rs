@@ -388,8 +388,12 @@ impl World {
     /// follows (`jal 0x80042558`) has nothing to redo here: the saved record
     /// carries its own stat window.
     ///
+    /// The block holds the records' ailment words as well, so nothing a leg
+    /// inflicted, Rage included, leaves the arena. The engine's copies of the
+    /// records follow them: the ailment tracker and the party actors' pools.
+    ///
     /// PORT: FUN_801d0f60 (`0x801D0FBC..0x801D0FF4`)
-    fn restore_muscle_saved_party(&mut self) {
+    pub(in crate::world::frame_tick) fn restore_muscle_saved_party(&mut self) {
         let Some(saved) = self.muscle_saved_party.take() else {
             return;
         };
@@ -404,6 +408,8 @@ impl World {
         self.party.roster = roster;
         self.party.inventory = inventory;
         self.party.money = gold;
+        self.adopt_record_statuses();
+        self.resync_party_actors_from_roster();
     }
 
     /// Advance the Muscle Dome one frame, reading this frame's pad:

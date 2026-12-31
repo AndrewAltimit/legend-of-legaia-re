@@ -191,20 +191,14 @@ impl Renderer {
         if n == 0 || !self.dyn_shadows.get() {
             return;
         }
-        // Per-(light, draw) light-space MVPs. `model = view_proj^-1 * mvp`
-        // (same recovery as the main pass), so
-        // `light_mvp = light_vp * model`. The product keeps that order: the
-        // main pass shades `model * p` from the same `inv_vp * mvp`, and
-        // regrouping it as `(light_vp * inv_vp) * mvp` rounds the recovered
-        // model differently, by enough at field coordinates to sink a whole
-        // draw under its own shadow depth on some frames (a ground tile
-        // blinking dark under a lamp).
-        // A coplanar lift and the depth row's rounding come out first, in both
-        // (`without_depth_lift`).
+        // Per-(light, draw) light-space MVPs: `light_vp * model`, the model
+        // recovered from the draw's clip matrix as the main pass recovers it,
+        // so a draw's shadow depth and its shading agree on where it stands
+        // (`ModelRecovery`).
         let Some(vp) = self.scene_view_proj.get() else {
             return;
         };
-        let inv_vp = vp.inverse();
+        let to_world = crate::scene_lights::ModelRecovery::new(&vp);
         let n_draws = scene.draws.len() + scene.color_draws.len();
         if n_draws == 0 {
             return;
@@ -220,8 +214,7 @@ impl Renderer {
         let su_size = std::mem::size_of::<ShadowUniforms>();
         for (li, lvp) in light_vps.iter().enumerate() {
             let mut stage = |di: usize, mvp: Mat4, bounds: &([f32; 3], [f32; 3])| {
-                let caster = crate::scene_lights::without_depth_lift(mvp, &vp);
-                let smvp = *lvp * (inv_vp * caster);
+                let smvp = *lvp * to_world.caster(mvp);
                 if !crate::scene_lights::bounds_touch_frustum(&smvp, bounds) {
                     return;
                 }
@@ -439,15 +432,14 @@ impl Renderer {
         let palette = self.palette_grade.get();
         // Per-draw model matrix for the point-light layer: recovered from
         // the draw's MVP through the registered scene camera
-        // (`model = view_proj^-1 * mvp`). Identity when no camera is
+        // (`ModelRecovery`). Identity when no camera is
         // registered or the layer is inert - the shader then shades the
         // lights in mesh space, but with a zero light count it never reads
         // the matrix at all.
-        let inv_vp = if self.scene_lights_active() {
-            self.scene_view_proj.get().map(|vp| (vp, vp.inverse()))
-        } else {
-            None
-        };
+        let to_world = (self.scene_lights_active())
+            .then(|| self.scene_view_proj.get())
+            .flatten()
+            .map(|vp| crate::scene_lights::ModelRecovery::new(&vp));
         let effects = match self.stage_fx_from.get() {
             Some(from) if !self.psx_mode.get() => from..scene.draws.len(),
             _ => 0..0,
@@ -537,10 +529,8 @@ impl Renderer {
                     flags[2] += (2 * crate::LINK_WORD_STRIDE * (1 + base.min(0xFFFE))) as f32;
                 }
             }
-            let model = match inv_vp {
-                Some((vp, inv)) => {
-                    model_rows(&(inv * crate::scene_lights::standing_place(mvp, &vp)))
-                }
+            let model = match &to_world {
+                Some(to_world) => model_rows(&to_world.lit(mvp)),
                 None => MODEL_ROWS_IDENTITY,
             };
             // A per-draw cue overrides both the far colour and the

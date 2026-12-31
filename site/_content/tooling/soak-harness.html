@@ -121,6 +121,9 @@
   </aside>
   <h3 id="round-trip-catch">Round-trip findings</h3>
   <p>The round trips found a real defect. A field save copied actor slots 1 and 2 back into the party records, but in a field those slots belong to the scene, so <code>opurud+rt</code> lost two party records on resume. <code>World::save_party</code> now copies the actors' values back only in a battle. A separate test, <code>engine-session/tests/save_roundtrip_library.rs</code>, makes the same round trip with every save on the library cards, through the card code that both hosts use.</p>
+  <h3 id="window-runs">Window runs</h3>
+  <p>The runs above press pad buttons only. A window run drives the native play window's own frame code without a window or a renderer, so its input is everything a player at a keyboard has: keys, function keys and <code>Ctrl</code> chords, a controller's pad word, the window losing focus, rows of the Tools page, jumps from the scene list, a shop or a fight at any moment.</p>
+  <p>The first half of a run sends this input without looking at the game. Then everything is let go, and a player who does look must walk 48 units and open and close the pause menu, through whatever the first half left. A run that cannot is a finding, saved as a text tape that replays and reduces like a pad script. A panic, a logged error and a picture that stays black are findings too. GPU errors and sound need the real game and are out of its reach.</p>
 </section>
 
 <section class="doc-section" id="policies" data-doc="policies">
@@ -215,6 +218,7 @@
       <tr><td><code>LEGAIA_SOAK_MINIMIZE</code> / <code>_CONFIRM_MAX</code> / <code>_NO_CONFIRM</code></td><td>reduction budget per signature; how many to confirm; skip confirmation</td></tr>
       <tr><td><code>LEGAIA_SOAK_SAVE</code> / <code>_CARD</code></td><td>play every run from a library-card save</td></tr>
       <tr><td><code>LEGAIA_SOAK_NO_ENCOUNTERS</code></td><td>disarm the encounter roll - a battle that still starts is scripted</td></tr>
+      <tr><td><code>LEGAIA_SOAK_WINDOW</code> / <code>_TAPE</code></td><td>the long form of the window runs; replay one tape</td></tr>
       <tr><td><code>LEGAIA_SOAK_RETAIL</code></td><td>soak under the hosts' retail mode: the options' engine knobs and every fidelity toggle pinned to retail</td></tr>
       <tr><td><code>LEGAIA_SOAK_BARE</code></td><td>soak a bare <code>BootSession</code> without the hosts' arming</td></tr>
       <tr><td><code>LEGAIA_SOAK_REDUCE</code> / <code>_REDUCE_SIG</code> / <code>_REDUCE_OUT</code></td><td>re-reduce a saved replay, optionally toward a different signature</td></tr>
@@ -224,6 +228,16 @@
     </div>
   </details>
   <p>The headless engine ticks far faster than real time, so most of the time of a soak goes into reducing the findings, not into the runs. Overflow and debug-assertion coverage comes from building the same test with those checks on, into its own target directory.</p>
+</section>
+
+<section class="doc-section" id="long-sessions" data-doc="long-sessions">
+  <h2>Long sessions</h2>
+  <p>Two scripts repeat the same round of play and print what the process holds after each round. A figure that climbs from round to round is a leak. One that rises and settles is a cache, or memory the allocator keeps.</p>
+  <ul>
+    <li><code>scripts/engine/session-growth.py</code> plays the desktop game in its window and prints resident memory, GPU memory, open files, threads and CPU time a frame. With <code>--keys</code> it sends random keys and window sizes instead and prints every error line the game logs.</li>
+    <li><code>scripts/engine/session-growth-web.mjs</code> plays the play page in headless Chromium and prints wasm memory, the JS heap, DOM nodes, listeners, live WebGL objects, the browser's processes and page errors.</li>
+  </ul>
+  <p>Each prints how much it played. A round whose fights were all refused measures scene changes only.</p>
 </section>
 
 <section class="doc-section" id="triage" data-doc="reproducing-and-triaging-a-finding">

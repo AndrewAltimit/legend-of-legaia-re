@@ -439,6 +439,24 @@ pub fn talk_dispatch(bytes: &[u8], pc: usize) -> TalkDispatch {
 }
 
 impl InlineDialogue {
+    /// Follow an op-`0x45` beat at [`Self::pc`] into [`Self::staged_shot`]: a
+    /// CONFIGURE (`op0 & 0xC0 == 0`) stages the record's own shot, an APPLY
+    /// (`0xC0`) hands it back. `town0c` P1[24], Mei meeting Noa, frames the
+    /// room from beside the bed with three snaps and a glide inside the talk;
+    /// a placed object's record does the same (`tower` P0[4], the lift).
+    pub fn note_camera_op(&mut self) {
+        let b = self.bytecode.get(self.pc).copied().unwrap_or(0);
+        if b & 0x7F != 0x45 {
+            return;
+        }
+        let op0_at = self.pc + if b & 0x80 != 0 { 2 } else { 1 };
+        match self.bytecode.get(op0_at).map(|op0| op0 & 0xC0) {
+            Some(0x00) => self.staged_shot = true,
+            Some(0xC0) => self.staged_shot = false,
+            _ => {}
+        }
+    }
+
     /// Whether a leg the record armed on the player is still in flight.
     pub fn player_leg_in_flight(&self) -> bool {
         self.player_walk.is_some() || self.player_turn.is_some() || self.player_glide.is_some()

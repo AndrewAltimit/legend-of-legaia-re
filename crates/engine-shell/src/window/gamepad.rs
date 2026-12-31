@@ -1,8 +1,8 @@
 //! Controller input for the play window (and the launcher's screen, which
 //! moves its focus with the same folded word).
 //!
-//! gilrs reports every connected gamepad; this module renames its buttons to
-//! the W3C standard-mapping indices and folds them through the player's
+//! [`legaia_engine_controllers`] reads every connected gamepad and gives its
+//! buttons W3C standard-mapping indices; this module folds them through the player's
 //! controller table ([`legaia_engine_system::gamepad::GamepadMapping`], the
 //! `[gamepad]` half of `legaia-input.toml`, [`GamepadHost::set_mapping`]) at
 //! the player's stick dead zone ([`GamepadHost::set_dead_zone`]) - the fold
@@ -25,59 +25,12 @@
 //! Scripted and headless runs open no controller: the pad word there belongs
 //! to the script.
 
+use legaia_engine_controllers::watch::{ControllerStatus, Layout};
+#[cfg(gilrs)]
+use legaia_engine_controllers::{PadEvent, Reader};
 use legaia_engine_system::gamepad::{
     ButtonSpace, GamepadEdges, GamepadMapping, GlyphSet, STICK_DEAD_ZONE, StandardGamepad,
-    capture_name,
-};
-
-/// The W3C standard-mapping index of a gilrs button, or `None` for one the
-/// standard layout has no slot for (`Mode`, `C`, `Z`, `Unknown`).
-#[cfg(gilrs)]
-pub(crate) fn standard_index(button: gilrs::Button) -> Option<usize> {
-    use gilrs::Button::*;
-    Some(match button {
-        South => 0,
-        East => 1,
-        West => 2,
-        North => 3,
-        LeftTrigger => 4,
-        RightTrigger => 5,
-        LeftTrigger2 => 6,
-        RightTrigger2 => 7,
-        Select => 8,
-        Start => 9,
-        LeftThumb => 10,
-        RightThumb => 11,
-        DPadUp => 12,
-        DPadDown => 13,
-        DPadLeft => 14,
-        DPadRight => 15,
-        _ => return None,
-    })
-}
-
-/// Every gilrs button with a standard-mapping slot, for the per-poll fold.
-#[cfg(gilrs)]
-const MAPPED_BUTTONS: [gilrs::Button; 16] = {
-    use gilrs::Button::*;
-    [
-        South,
-        East,
-        West,
-        North,
-        LeftTrigger,
-        RightTrigger,
-        LeftTrigger2,
-        RightTrigger2,
-        Select,
-        Start,
-        LeftThumb,
-        RightThumb,
-        DPadUp,
-        DPadDown,
-        DPadLeft,
-        DPadRight,
-    ]
+    capture_name, parse_capture_name,
 };
 
 /// One poll's result: the edges against the last poll, plus every button
@@ -90,11 +43,18 @@ pub struct GamepadPoll {
     /// Config capture name (`"Pad3"`), and the maker's labels of the pad it
     /// was on.
     pub capture: Option<(&'static str, GlyphSet)>,
-    /// Controllers that appeared / left since the last poll, by name.
+    /// How [`Self::capture`]'s controller is labelled: by number when its
+    /// buttons are guessed, though its hat presses are standard ones.
+    pub labels: ButtonSpace,
+    /// The line for each controller that came since the last poll.
     pub connected: Vec<String>,
+    /// Those that left, by name.
     pub disconnected: Vec<String>,
     /// An on-screen button was pressed since the last poll.
     pub touched: bool,
+    /// The controller library failed, works again, or was given up: what to
+    /// tell the player.
+    pub trouble: Option<&'static str>,
 }
 
 /// What one backend poll read, before the edge tracker.
@@ -105,9 +65,12 @@ struct RawPoll {
     phys: u32,
     taps: u16,
     capture: Option<(&'static str, GlyphSet)>,
+    /// The captured controller's buttons are guessed.
+    guessed: bool,
     connected: Vec<String>,
     disconnected: Vec<String>,
     touched: bool,
+    trouble: Option<&'static str>,
 }
 
 /// What [`crate::touch_host::TouchHost`] read since the last poll, for a
@@ -120,36 +83,17 @@ pub(crate) struct PlatformInput {
     pub(crate) touch_taps: u16,
     /// Controller presses since the last poll.
     pub(crate) presses: Vec<(ButtonSpace, usize, GlyphSet)>,
-    pub(crate) connected: Vec<String>,
+    /// The name of each controller that came, and whether its buttons are
+    /// guessed.
+    pub(crate) connected: Vec<(String, bool)>,
     pub(crate) disconnected: Vec<String>,
-}
-
-/// A controller's name as the notices and the Controls page show it: without
-/// the maker's company name, and short enough for a line.
-#[cfg_attr(not(gilrs), allow(dead_code))]
-fn shown_name(name: &str) -> String {
-    const MAKERS: [&str; 3] = [
-        "Sony Interactive Entertainment ",
-        "Sony Computer Entertainment ",
-        "Microsoft Corporation ",
-    ];
-    const LONGEST: usize = 30;
-    let short = (MAKERS.iter())
-        .find_map(|m| name.strip_prefix(m))
-        .unwrap_or(name)
-        .trim();
-    if short.chars().count() <= LONGEST {
-        return short.to_string();
-    }
-    let cut: String = short.chars().take(LONGEST - 3).collect();
-    format!("{}...", cut.trim_end())
 }
 
 /// Where a [`GamepadHost`] reads its controllers from.
 enum Source {
     /// The platform backend.
     #[cfg(gilrs)]
-    Gilrs(Box<gilrs::Gilrs>),
+    Controllers(Box<Reader>),
     /// A folded word the caller sets (the headless window's controller,
     /// `HeadlessPlayWindow::set_controller`): the poll, the edges and the
     /// tick composition all run as for a real controller.
@@ -180,12 +124,10 @@ pub struct GamepadHost {
     /// until they are let go ([`Self::swallow_held`]).
     phys_held: u32,
     swallow: u32,
-    /// The two force-feedback effects (`[strong, weak]`) playing at full
-    /// magnitude on every rumble-capable controller, their gains the motors'
-    /// levels (`Self::set_rumble`). Built on the first rumble.
+    /// The controllers' motors ([`super::rumble`]), from the first rumble on.
     #[cfg(gilrs)]
-    rumble: Option<[gilrs::ff::Effect; 2]>,
-    /// The levels last handed to the effects.
+    rumble: Option<super::rumble::Motors>,
+    /// The levels last handed to the motors.
     rumble_last: legaia_engine_system::rumble::RumbleFrame,
 }
 
@@ -202,27 +144,11 @@ impl GamepadHost {
         }
         #[cfg(gilrs)]
         {
-            match gilrs::Gilrs::new() {
-                Ok(gilrs) => {
-                    for (_, gp) in gilrs.gamepads() {
-                        log::info!("gamepad: {} connected", gp.name());
-                    }
-                    Some(Self {
-                        source: Source::Gilrs(Box::new(gilrs)),
-                        tracker: StandardGamepad::default(),
-                        mapping: GamepadMapping::default(),
-                        dead_zone: STICK_DEAD_ZONE,
-                        phys_held: 0,
-                        swallow: 0,
-                        rumble: None,
-                        rumble_last: Default::default(),
-                    })
-                }
-                Err(e) => {
-                    log::warn!("gamepad: controller backend unavailable ({e}); keyboard only");
-                    None
-                }
-            }
+            // `super::rumble` drives the motors.
+            Reader::open().map(|reader| Self {
+                source: Source::Controllers(Box::new(reader)),
+                ..Self::scripted()
+            })
         }
         #[cfg(not(gilrs))]
         {
@@ -300,14 +226,37 @@ impl GamepadHost {
     /// connect and disconnect events instead.
     pub fn connected_names(&self) -> Vec<String> {
         #[cfg(gilrs)]
-        if let Source::Gilrs(g) = &self.source {
-            return g
-                .gamepads()
-                .filter(|(_, gp)| gp.is_connected())
-                .map(|(_, gp)| shown_name(gp.name()))
+        if let Source::Controllers(reader) = &self.source {
+            return (reader.statuses(self.dead_zone).into_iter())
+                .map(|p| p.name)
                 .collect();
         }
         Vec::new()
+    }
+
+    /// The controllers connected now, whether their buttons are known, and
+    /// what each holds: the launcher's Controls page. Empty for a scripted
+    /// controller.
+    pub fn controllers(&self) -> Vec<ControllerStatus> {
+        match &self.source {
+            #[cfg(gilrs)]
+            Source::Controllers(reader) => reader.statuses(self.dead_zone),
+            Source::Platform(_) => crate::platform::get()
+                .map_or_else(Vec::new, |p| p.controllers())
+                .into_iter()
+                .map(platform_status)
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The window got or lost the keyboard focus. Windows gives controller
+    /// input to the window in front alone, so the log says which it was.
+    pub fn note_focus(&mut self, focused: bool) {
+        log::info!(
+            "gamepad: window {} the focus",
+            if focused { "has" } else { "lost" }
+        );
     }
 
     /// Fold through `mapping` from the next poll (the window's live table,
@@ -339,7 +288,9 @@ impl GamepadHost {
         let swallow = self.swallow;
         let raw = match &mut self.source {
             #[cfg(gilrs)]
-            Source::Gilrs(gilrs) => poll_gilrs(gilrs, &self.mapping, self.dead_zone, swallow),
+            Source::Controllers(reader) => {
+                poll_reader(reader, &self.mapping, self.dead_zone, swallow)
+            }
             Source::Scripted(word) => RawPoll {
                 word: *word,
                 ..Default::default()
@@ -386,22 +337,29 @@ impl GamepadHost {
                 )
             }
         };
-        // The effects are built for the controllers connected at the time:
-        // one that comes later gets its own at the next rumble.
         #[cfg(gilrs)]
-        if !raw.connected.is_empty() || !raw.disconnected.is_empty() {
-            self.rumble = None;
-            self.rumble_last = Default::default();
+        if let Source::Controllers(reader) = &mut self.source
+            && reader.take_pads_changed()
+            && let Some(motors) = &self.rumble
+        {
+            motors.set_pads(reader.rumble_pads());
         }
         self.phys_held = raw.phys;
         self.swallow &= raw.phys;
+        let space = raw.capture.and_then(|(name, _)| parse_capture_name(name));
         GamepadPoll {
+            labels: match space {
+                _ if raw.guessed => ButtonSpace::Raw,
+                Some((space, _)) => space,
+                None => ButtonSpace::default(),
+            },
             edges: self.tracker.update(raw.word),
             taps: raw.taps,
             capture: raw.capture,
             connected: raw.connected,
             disconnected: raw.disconnected,
             touched: raw.touched,
+            trouble: raw.trouble,
         }
     }
 
@@ -410,25 +368,30 @@ impl GamepadHost {
     /// scripted controller has no motors; it only records the levels.
     pub(crate) fn set_rumble(&mut self, frame: legaia_engine_system::rumble::RumbleFrame) {
         let close = |a: f32, b: f32| (a - b).abs() < 1.0 / 64.0;
-        if close(frame.strong, self.rumble_last.strong) && close(frame.weak, self.rumble_last.weak)
-        {
-            return;
+        let same = close(frame.strong, self.rumble_last.strong)
+            && close(frame.weak, self.rumble_last.weak)
+            && frame.is_active() == self.rumble_last.is_active();
+        if !same {
+            self.rumble_last = frame;
+            if matches!(self.source, Source::Platform(_))
+                && let Some(p) = crate::platform::get()
+            {
+                p.rumble(frame.strong, frame.weak);
+            }
+            #[cfg(gilrs)]
+            if let Source::Controllers(reader) = &self.source
+                && self.rumble.is_none()
+            {
+                let pads = reader.rumble_pads();
+                if !pads.is_empty() {
+                    self.rumble = super::rumble::Motors::start(pads);
+                }
+            }
         }
-        self.rumble_last = frame;
-        if matches!(self.source, Source::Platform(_))
-            && let Some(p) = crate::platform::get()
-        {
-            p.rumble(frame.strong, frame.weak);
-        }
+        // Said every frame: the motors stop on their own when the frames do.
         #[cfg(gilrs)]
-        if let Source::Gilrs(gilrs) = &mut self.source {
-            if self.rumble.is_none() && frame.is_active() {
-                self.rumble = rumble_effects(gilrs);
-            }
-            if let Some([strong, weak]) = &self.rumble {
-                let _ = strong.set_gain(frame.strong);
-                let _ = weak.set_gain(frame.weak);
-            }
+        if let Some(motors) = &self.rumble {
+            motors.set(self.rumble_last);
         }
     }
 
@@ -449,6 +412,15 @@ impl GamepadHost {
 /// button shares: raw indices start above them.
 const RAW_PHYS_SHIFT: usize = legaia_engine_system::gamepad::STANDARD_BUTTON_COUNT;
 
+/// The bit of [`GamepadHost::swallow_held`]'s word a button takes.
+fn phys_slot(space: ButtonSpace, i: usize) -> usize {
+    match space {
+        ButtonSpace::Standard => i,
+        // The last raw buttons share a bit; a swallow only outlasts a bind.
+        ButtonSpace::Raw => (RAW_PHYS_SHIFT + i).min(31),
+    }
+}
+
 /// One poll of the platform's controllers and the on-screen controls. `next`
 /// keeps what outlives the poll: the on-screen buttons still held.
 fn poll_platform(
@@ -460,21 +432,18 @@ fn poll_platform(
     swallow: u32,
 ) -> RawPoll {
     next.touch_held = input.touch_held;
-    let slot = |space, i: usize| match space {
-        ButtonSpace::Standard => i,
-        // The last raw buttons share a bit; a swallow only outlasts a bind.
-        ButtonSpace::Raw => (RAW_PHYS_SHIFT + i).min(31),
-    };
     let mut out = RawPoll {
         word: input.touch_held,
         taps: input.touch_taps,
         touched: input.touch_taps != 0,
-        connected: input.connected,
+        connected: (input.connected.iter())
+            .map(|(name, guessed)| connected_line(name, layout_of(*guessed)))
+            .collect(),
         disconnected: input.disconnected,
         ..Default::default()
     };
     for (space, index, glyphs) in input.presses {
-        if swallow & (1 << slot(space, index)) == 0
+        if swallow & (1 << phys_slot(space, index)) == 0
             && let Some(b) = mapping.button_for(space, index)
         {
             out.taps |= b.mask();
@@ -487,7 +456,7 @@ fn poll_platform(
     for c in controllers {
         for (space, held) in [(ButtonSpace::Standard, c.held), (ButtonSpace::Raw, c.raw)] {
             for i in (0..32).filter(|i| held & (1 << i) != 0) {
-                let bit = 1 << slot(space, i);
+                let bit = 1 << phys_slot(space, i);
                 out.phys |= bit;
                 if swallow & bit != 0 {
                     continue;
@@ -505,157 +474,92 @@ fn poll_platform(
     out
 }
 
-/// The `[strong, weak]` pair of endless full-magnitude effects on every
-/// connected controller that supports force feedback, playing at gain `0`
-/// until [`GamepadHost::set_rumble`] raises them. `None` when no controller
-/// can rumble (logged once by gilrs' own refusal).
-#[cfg(gilrs)]
-fn rumble_effects(gilrs: &mut gilrs::Gilrs) -> Option<[gilrs::ff::Effect; 2]> {
-    use gilrs::ff::{BaseEffect, BaseEffectType, EffectBuilder, Replay, Ticks};
-    let ids: Vec<gilrs::GamepadId> = gilrs
-        .gamepads()
-        .filter(|(_, gp)| gp.is_connected() && gp.is_ff_supported())
-        .map(|(id, _)| id)
-        .collect();
-    if ids.is_empty() {
-        return None;
+/// The notice for a controller that came. With the longest name it fits the
+/// notice line of a 4:3 window.
+fn connected_line(name: &str, layout: Layout) -> String {
+    match layout {
+        Layout::Known => format!("Controller connected: {name}"),
+        Layout::Guessed => format!("Buttons guessed: {name}"),
     }
-    let mut build = |kind| {
-        let effect = EffectBuilder::new()
-            .add_effect(BaseEffect {
-                kind,
-                scheduling: Replay {
-                    play_for: Ticks::from_ms(1000),
-                    ..Default::default()
-                },
-                ..Default::default()
-            })
-            .gamepads(&ids)
-            .finish(gilrs)
-            .map_err(|e| log::warn!("gamepad: rumble unavailable ({e})"))
-            .ok()?;
-        let _ = effect.set_gain(0.0);
-        effect.play().ok()?;
-        Some(effect)
-    };
-    let strong = build(BaseEffectType::Strong {
-        magnitude: u16::MAX,
-    })?;
-    let weak = build(BaseEffectType::Weak {
-        magnitude: u16::MAX,
-    })?;
-    Some([strong, weak])
 }
 
-/// One gilrs poll: the word every connected controller holds through
-/// `mapping`, every button pressed since the last poll (a tap shorter than a
-/// frame), the first such press as a capture name, and the controllers that
-/// came and went.
+fn layout_of(guessed: bool) -> Layout {
+    if guessed {
+        Layout::Guessed
+    } else {
+        Layout::Known
+    }
+}
+
+/// A platform's controller as the Controls page shows it.
+fn platform_status(c: crate::platform::Controller) -> ControllerStatus {
+    let bits = |word: u32, space| {
+        (0..32usize)
+            .filter(move |i| word & (1 << i) != 0)
+            .map(move |i| (space, i))
+    };
+    ControllerStatus {
+        held: bits(c.held, ButtonSpace::Standard)
+            .chain(bits(c.raw, ButtonSpace::Raw))
+            .collect(),
+        name: c.name,
+        layout: layout_of(c.guessed),
+        glyphs: c.glyphs,
+        ..Default::default()
+    }
+}
+
+/// One poll of the controller library: the word every connected controller
+/// holds through `mapping`, every button pressed since the last poll (a tap
+/// shorter than a frame), the first such press as a capture name, and the
+/// controllers that came and went.
 #[cfg(gilrs)]
-fn poll_gilrs(
-    gilrs: &mut gilrs::Gilrs,
+fn poll_reader(
+    reader: &mut Reader,
     mapping: &GamepadMapping,
     dead_zone: f32,
     swallow: u32,
 ) -> RawPoll {
     let mut out = RawPoll::default();
-    while let Some(ev) = gilrs.next_event() {
-        match ev.event {
-            gilrs::EventType::ButtonPressed(b, _) => {
-                if let Some(index) = standard_index(b) {
-                    if let Some(btn) = mapping
-                        .button_for(ButtonSpace::Standard, index)
-                        .filter(|_| swallow & (1 << index) == 0)
-                    {
-                        out.taps |= btn.mask();
-                    }
-                    if out.capture.is_none() {
-                        let pad = gilrs.gamepad(ev.id);
-                        let glyphs = legaia_engine_system::pad_identity::identify(
-                            pad.vendor_id(),
-                            pad.product_id(),
-                            pad.name(),
-                        );
-                        out.capture =
-                            capture_name(ButtonSpace::Standard, index).map(|n| (n, glyphs));
-                    }
+    for ev in reader.poll() {
+        out.trouble = ev.trouble().or(out.trouble);
+        match ev {
+            PadEvent::Pressed {
+                space,
+                index,
+                glyphs,
+                layout,
+            } => {
+                if swallow & (1 << phys_slot(space, index)) == 0
+                    && let Some(btn) = mapping.button_for(space, index)
+                {
+                    out.taps |= btn.mask();
+                }
+                if out.capture.is_none() {
+                    out.capture = capture_name(space, index).map(|n| (n, glyphs));
+                    out.guessed = layout == Layout::Guessed;
                 }
             }
-            gilrs::EventType::Connected => {
-                let name = shown_name(gilrs.gamepad(ev.id).name());
-                log::info!("gamepad: {name} connected");
-                out.connected.push(name);
+            PadEvent::Connected(name, layout) => {
+                out.connected.push(connected_line(&name, layout));
             }
-            gilrs::EventType::Disconnected => {
-                let name = shown_name(gilrs.gamepad(ev.id).name());
-                log::info!("gamepad: {name} disconnected");
-                out.disconnected.push(name);
-            }
-            _ => {}
+            PadEvent::Disconnected(name) => out.disconnected.push(name),
+            PadEvent::Failed | PadEvent::Recovered | PadEvent::GaveUp => {}
         }
     }
-    let mut buttons = Vec::with_capacity(16);
-    let mut sticks = Vec::new();
-    for (_, gp) in gilrs.gamepads() {
-        if !gp.is_connected() {
-            continue;
+    let mut free = Vec::with_capacity(16);
+    for (space, i) in reader.pads().flat_map(|p| p.held()) {
+        let bit = 1 << phys_slot(space, i);
+        out.phys |= bit;
+        if swallow & bit == 0 {
+            free.push((space, i));
         }
-        for (i, b) in MAPPED_BUTTONS.iter().enumerate() {
-            let value = if gp.is_pressed(*b) {
-                1.0
-            } else {
-                gp.button_data(*b).map_or(0.0, |d| d.value())
-            };
-            if value > legaia_engine_system::gamepad::BUTTON_PRESS_THRESHOLD {
-                out.phys |= 1 << i;
-            }
-            if swallow & (1 << i) == 0 {
-                buttons.push((i, value));
-            }
-        }
-        // gilrs' stick Y is up-positive; the layout reads the W3C
-        // down-positive axis.
-        sticks.push((
-            gp.value(gilrs::Axis::LeftStickX),
-            -gp.value(gilrs::Axis::LeftStickY),
-        ));
     }
-    out.word = mapping.fold(buttons, sticks, dead_zone);
+    out.word = (free.into_iter())
+        .filter_map(|(space, i)| mapping.button_for(space, i))
+        .fold(0, |word, b| word | b.mask());
+    out.word |= mapping.fold([], reader.pads().map(|p| p.stick), dead_zone);
     out
-}
-
-#[cfg(all(test, gilrs))]
-mod tests {
-    use super::*;
-    use legaia_engine_system::gamepad::{STANDARD_BUTTONS, standard_button};
-
-    #[test]
-    fn a_long_controller_name_fits_its_line() {
-        assert_eq!(shown_name("Xbox 360 Controller"), "Xbox 360 Controller");
-        assert_eq!(
-            shown_name("Sony Interactive Entertainment DualSense Wireless Controller"),
-            "DualSense Wireless Controller"
-        );
-        let long = shown_name("Generic Maker   USB  Joystick With Twelve Buttons");
-        assert!(long.len() <= 30 && long.ends_with("..."), "{long}");
-    }
-
-    #[test]
-    fn gilrs_buttons_land_on_the_shared_layout_by_position() {
-        for (i, b) in MAPPED_BUTTONS.iter().enumerate() {
-            assert_eq!(standard_index(*b), Some(i), "{b:?}");
-        }
-        assert_eq!(MAPPED_BUTTONS.len(), STANDARD_BUTTONS.len());
-        use legaia_engine_system::input::PadButton;
-        // A PlayStation pad through gilrs: South is Cross, East Circle,
-        // West Square, North Triangle.
-        let psx = |b| standard_index(b).and_then(standard_button);
-        assert_eq!(psx(gilrs::Button::South), Some(PadButton::Cross));
-        assert_eq!(psx(gilrs::Button::East), Some(PadButton::Circle));
-        assert_eq!(psx(gilrs::Button::West), Some(PadButton::Square));
-        assert_eq!(psx(gilrs::Button::North), Some(PadButton::Triangle));
-        assert_eq!(psx(gilrs::Button::Mode), None);
-    }
 }
 
 #[cfg(test)]

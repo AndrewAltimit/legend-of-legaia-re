@@ -4436,6 +4436,7 @@ impl eframe::App for App {
                 PadInput::Disconnected(name) => {
                     self.explorer.status = Some(format!("Controller disconnected: {name}"));
                 }
+                PadInput::Trouble(line) => self.explorer.status = Some(line.into()),
             }
         }
     }

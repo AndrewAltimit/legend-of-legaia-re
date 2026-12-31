@@ -568,6 +568,7 @@ impl<'a> BattleActionHost for BattleHostImpl<'a> {
         // ...and arm the per-frame tick phase `0x70` holds on. Retail's
         // `0x6F` exit zeroes `ctx[+0x279]` (`0x801E5048`) right before it
         // hands over, which is the same reset this does.
+        self.world.despawn_summon_actor();
         self.world.arm_capture_cast_module(idx);
     }
     /// The capture band's **per-frame module tick** (`0x70`): retail's
@@ -1065,6 +1066,11 @@ impl World {
                 a.battle.params[2] = SUMMON_CAST_EFFECT_ID;
                 a.battle.params[3] = 0xFF;
             }
+            // A creature still on the seat belongs to no cast by now. Left
+            // there, it would take the clip this cast's module stages on its
+            // own creature, whose installer then clears the byte: the module
+            // waits for the end of a clip that never plays.
+            self.despawn_summon_actor();
             self.arm_summon_stager(party_slot, spell_id);
         } else {
             let pairs: Vec<(u8, u8)> = self

@@ -15,16 +15,13 @@
 //!    and the textured entries take their texel at the unjittered pixel
 //!    (`taa_dejittered`, the jitter staged in the scene-lights block), so a
 //!    magnified point-sampled texel keeps its footprint frame to frame;
-//! 2. **prep** - one pass at the internal size that copies the colour out of
-//!    the internal rect and builds the motion vectors: the SSAO pre-pass
-//!    G-buffer's linear depth (run alone when SSAO itself is off) and the
-//!    unjittered pixel give the world point through the current camera
-//!    ([`legaia_render_kernels::temporal_aa::reproject_basis`]); the
-//!    previous camera puts it where it was. It also writes an inverted depth
-//!    an upscaler can take;
-//! 3. **resolve** - at the shown rect: the current pixel at Native, below it
+//! 2. **resolve** - at the shown rect: the current pixel at Native, below it
 //!    a Gaussian-weighted 3x3 gather of the internal pixels around each
-//!    shown pixel (the upsample), the history
+//!    shown pixel (the upsample), the motion of the nearest surface beside it
+//!    (the SSAO pre-pass G-buffer's linear depth, run alone when SSAO itself
+//!    is off, and the unjittered pixel give the world point through the current
+//!    camera ([`legaia_render_kernels::temporal_aa::reproject_basis`]); the
+//!    previous camera puts it where it was), the history
 //!    fetched at the reprojected position through a five-tap Catmull-Rom,
 //!    clipped to the neighbourhood's YCoCg variance box, and blended at a
 //!    weight that grows with the pixel's motion; written to the presented
@@ -43,8 +40,9 @@
 //! vectors; the neighbourhood clip is what keeps it from trailing (a faint
 //! softening on a fast-moving body, not a ghost).
 //!
-//! The upscaler seam ([`TemporalUpscaler`]) takes the prep pass's outputs in
-//! place of the resolve: NVIDIA DLSS on a build with the `dlss` feature.
+//! The upscaler seam ([`TemporalUpscaler`]) runs in place of the resolve:
+//! NVIDIA DLSS on a build with the `dlss` feature. A **prep** pass of its own
+//! hands it the internal rect's colour, motion vectors and an inverted depth.
 //! Without one (or when it is unavailable) the `Dlss` setting resolves with
 //! the engine's TAA.
 //!
@@ -90,9 +88,9 @@ pub(crate) fn set_dlss_status(reason: Option<String>) {
     }
 }
 
-/// The compact colour, motion and history format.
+/// The history's format, and an upscaler's colour, motion and output.
 const TAA_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
-/// The compact inverted-depth format an upscaler reads.
+/// The inverted-depth format an upscaler reads.
 const TAA_DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 
 pub(crate) const TAA_SHADER_SRC: &str = r#"
@@ -106,7 +104,8 @@ struct TaaU {
     jitter: vec4<f32>,
     // (alpha_min, alpha_max, velocity_full_px, clip_gamma).
     params: vec4<f32>,
-    // xy = 1 / the presented target's size, z = internal / shown ratio.
+    // xy = 1 / the presented target's size, z = internal / shown ratio, w = the
+    // band the G-buffer holds past each side of the target.
     hist: vec4<f32>,
     // The current camera's reprojection basis and the previous camera.
     cur_inv: mat4x4<f32>,
@@ -124,12 +123,14 @@ struct VOut {
 };
 
 // The texel reads, in top-down pixels (the page's twins flip GL's rows).
+// `p` counts from the internal rect's origin.
 fn ld_color(p: vec2<i32>) -> vec4<f32> {
-    return textureLoad(t_color, p, 0);
+    return textureLoad(t_color, vec2<i32>(tu.in_rect.xy) + p, 0);
 }
 
-fn ld_aux(p: vec2<i32>) -> vec4<f32> {
-    return textureLoad(t_aux, p, 0);
+// The linear depth the SSAO pre-pass left there, past its band; 0 = no surface.
+fn ld_depth(p: vec2<i32>) -> f32 {
+    return textureLoad(t_aux, vec2<i32>(tu.in_rect.xy) + p + vec2<i32>(i32(tu.hist.w)), 0).r;
 }
 
 fn hist_at(uv: vec2<f32>) -> vec3<f32> {
@@ -176,18 +177,17 @@ struct PrepOut {
     @location(2) depth: vec4<f32>,
 };
 
-// Prep: the internal rect's colour, its motion and its depth, at the
-// internal size from the origin. `t_aux` is the SSAO pre-pass depth (r = linear
-// depth); with no motion source it is never read.
+// Prep, for an upscaler alone: the internal rect's colour, its motion and its
+// depth, at the internal size from the origin. With no motion source the depth
+// is never read.
 @fragment
 fn fs_prep(in: VOut) -> PrepOut {
     let p = floor(in.pos.xy);
-    let src = vec2<i32>(tu.in_rect.xy + p);
     var out: PrepOut;
-    out.color = vec4<f32>(textureLoad(t_color, src, 0).rgb, 1.0);
+    out.color = vec4<f32>(ld_color(vec2<i32>(p)).rgb, 1.0);
     var w = 0.0;
     if (tu.jitter.w > 0.5) {
-        w = textureLoad(t_aux, src, 0).r;
+        w = ld_depth(vec2<i32>(p));
     }
     out.motion = vec4<f32>(taa_motion(p + 0.5, w), w, 0.0);
     out.depth = vec4<f32>(upscaler_depth(w), 0.0, 0.0, 0.0);
@@ -216,6 +216,11 @@ fn sample_history(pos: vec2<f32>) -> vec3<f32> {
     let inv = tu.hist.xy;
     let t1 = floor(pos - 0.5) + 0.5;
     let f = pos - t1;
+    // On a pixel the five taps are that pixel, to the filter's own precision:
+    // every pixel of a camera that stands still.
+    if (all(abs(f) < vec2<f32>(1.0 / 512.0))) {
+        return max(hist_at(t1 * inv), vec3<f32>(0.0));
+    }
     let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
     let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
     let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
@@ -252,7 +257,8 @@ struct ResolveOut {
 };
 
 // The resolved colour of the shown pixel `o` (centre, shown-rect pixels).
-// `t_color` / `t_aux` are the prep pass's colour and motion.
+// The motion is that of the nearest surface among the five internal pixels
+// about it, worked out for that one alone.
 fn taa_resolve(o: vec2<f32>) -> vec3<f32> {
     let uv = o / tu.out_rect.zw;
     let size = tu.in_rect.zw;
@@ -266,28 +272,32 @@ fn taa_resolve(o: vec2<f32>) -> vec3<f32> {
     var nmax = vec3<f32>(-1e9);
     var nearest = 1e9;
     var best_w = 1e30;
-    var mv = vec2<f32>(0.0);
+    var best = vec2<f32>(0.0);
+    let up = tu.hist.z < 0.999;
+    let moves = tu.jitter.w > 0.5;
     for (var dy = -1; dy <= 1; dy = dy + 1) {
         for (var dx = -1; dx <= 1; dx = dx + 1) {
             let i = clamp(base + vec2<f32>(f32(dx), f32(dy)), vec2<f32>(0.0), size - 1.0);
             let ip = vec2<i32>(i);
             let c = ld_color(ip).rgb;
-            let d = i + 0.5 - tu.jitter.xy - pin;
-            let d2 = dot(d, d);
-            let wt = exp(-2.29 * d2);
-            sum = sum + c * wt;
-            wsum = wsum + wt;
+            if (up) {
+                let d = i + 0.5 - tu.jitter.xy - pin;
+                let d2 = dot(d, d);
+                let wt = exp(-2.29 * d2);
+                sum = sum + c * wt;
+                wsum = wsum + wt;
+                nearest = min(nearest, d2);
+            }
             let y = rgb_to_ycocg(c);
             m1 = m1 + y;
             m2 = m2 + y * y;
             nmin = min(nmin, y);
             nmax = max(nmax, y);
-            nearest = min(nearest, d2);
-            if (dx == 0 || dy == 0) {
-                let m = ld_aux(ip);
-                if (m.z > 0.0 && m.z < best_w) {
-                    best_w = m.z;
-                    mv = m.xy;
+            if (moves && (dx == 0 || dy == 0)) {
+                let w = ld_depth(ip);
+                if (w > 0.0 && w < best_w) {
+                    best_w = w;
+                    best = i;
                 }
             }
         }
@@ -297,11 +307,15 @@ fn taa_resolve(o: vec2<f32>) -> vec3<f32> {
     // already the unjittered one (`taa_dejittered` in the scene shaders), so
     // the jitter-shifted gather would only blur the texture; the edges, whose
     // coverage still moves with the jitter, average out in the history.
-    if (tu.hist.z >= 0.999) {
+    if (!up) {
         cur = ld_color(vec2<i32>(clamp(floor(pin), vec2<f32>(0.0), size - 1.0))).rgb;
     }
     if (tu.jitter.z < 0.5) {
         return cur;
+    }
+    var mv = vec2<f32>(0.0);
+    if (best_w < 1e29) {
+        mv = taa_motion(best + 0.5, best_w);
     }
     let prev_uv = uv + mv;
     if (any(prev_uv < vec2<f32>(0.0)) || any(prev_uv > vec2<f32>(1.0))) {
@@ -317,7 +331,7 @@ fn taa_resolve(o: vec2<f32>) -> vec3<f32> {
     var alpha = mix(tu.params.x, tu.params.y, clamp(vel_px / tu.params.z, 0.0, 1.0));
     // Upsampling: a shown pixel no internal sample landed near leans on
     // the history.
-    if (tu.hist.z < 0.999) {
+    if (up) {
         let r2 = tu.hist.z * tu.hist.z;
         alpha = alpha * max(exp(-2.29 * nearest / r2), 0.2);
     }
@@ -376,6 +390,9 @@ pub(crate) struct TemporalFrame {
     pub(crate) history_ok: bool,
     /// Whether the upscaler resolves this frame (TAA otherwise).
     pub(crate) upscaler: bool,
+    /// Whether the resolve reads the G-buffer's depth: not while the camera
+    /// stands still, when every motion vector is zero.
+    pub(crate) moves: bool,
 }
 
 impl TemporalFrame {
@@ -441,21 +458,48 @@ pub trait TemporalUpscaler {
 
 /// The size-dependent half.
 struct TaaTargets {
-    key: ((u32, u32), (u32, u32), (u32, u32)),
+    target: (u32, u32),
     scene_view: wgpu::TextureView,
-    color_view: wgpu::TextureView,
-    motion_view: wgpu::TextureView,
-    depth_view: wgpu::TextureView,
     hist_views: [wgpu::TextureView; 2],
-    /// The upscaler's output at the shown size, built on its first frame.
-    up_out: Option<((u32, u32), wgpu::TextureView)>,
+    /// Built on an upscaler's first frame.
+    up: Option<UpscalerTargets>,
+}
+
+/// What an upscaler reads, at the render size, and writes, at the shown one.
+struct UpscalerTargets {
+    key: ((u32, u32), (u32, u32)),
+    color: wgpu::TextureView,
+    motion: wgpu::TextureView,
+    depth: wgpu::TextureView,
+    out: wgpu::TextureView,
+}
+
+impl UpscalerTargets {
+    fn new(device: &wgpu::Device, internal: (u32, u32), shown: (u32, u32)) -> Self {
+        let (iw, ih) = internal;
+        let at_internal = |label, format| make_texture(device, label, iw, ih, format, false);
+        Self {
+            key: (internal, shown),
+            color: at_internal("taa colour", TAA_FORMAT),
+            motion: at_internal("taa motion", TAA_FORMAT),
+            depth: at_internal("taa depth", TAA_DEPTH_FORMAT),
+            out: make_texture(
+                device,
+                "taa upscaler output",
+                shown.0,
+                shown.1,
+                TAA_FORMAT,
+                true,
+            ),
+        }
+    }
 }
 
 /// The pass's GPU resources, built on the first temporal frame.
 pub(crate) struct TaaPass {
-    prep: wgpu::RenderPipeline,
+    /// The prep pass and the blit, where the device has an upscaler to run them for.
+    upscale: Option<[wgpu::RenderPipeline; 2]>,
     resolve: wgpu::RenderPipeline,
-    blit: wgpu::RenderPipeline,
     bgl: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     ubuf: wgpu::Buffer,
@@ -513,7 +557,7 @@ impl TemporalState {
 }
 
 impl TaaPass {
-    fn new(device: &wgpu::Device, view_format: wgpu::TextureFormat) -> Self {
+    fn new(device: &wgpu::Device, view_format: wgpu::TextureFormat, upscaler: bool) -> Self {
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("taa shader"),
             source: wgpu::ShaderSource::Wgsl(TAA_SHADER_SRC.into()),
@@ -593,9 +637,13 @@ impl TaaPass {
                 },
             )
         };
-        let prep = pipeline("fs_prep", &[TAA_FORMAT, TAA_FORMAT, TAA_DEPTH_FORMAT]);
         let resolve = pipeline("fs_resolve", &[view_format, TAA_FORMAT]);
-        let blit = pipeline("fs_blit", &[view_format]);
+        let upscale = upscaler.then(|| {
+            [
+                pipeline("fs_prep", &[TAA_FORMAT, TAA_FORMAT, TAA_DEPTH_FORMAT]),
+                pipeline("fs_blit", &[view_format]),
+            ]
+        });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("taa history sampler"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -612,9 +660,8 @@ impl TaaPass {
         });
         let dummy = make_texture(device, "taa dummy", 1, 1, TAA_FORMAT, false);
         Self {
-            prep,
+            upscale,
             resolve,
-            blit,
             bgl,
             sampler,
             ubuf,
@@ -624,24 +671,19 @@ impl TaaPass {
         }
     }
 
-    fn ensure_targets(&mut self, device: &wgpu::Device, target: (u32, u32), internal: (u32, u32)) {
-        let key = (target, internal, target);
-        if self.targets.as_ref().is_some_and(|t| t.key == key) {
+    fn ensure_targets(&mut self, device: &wgpu::Device, target: (u32, u32)) {
+        if self.targets.as_ref().is_some_and(|t| t.target == target) {
             return;
         }
         let (tw, th) = target;
-        let (iw, ih) = internal;
         self.targets = Some(TaaTargets {
-            key,
+            target,
             scene_view: make_texture(device, "taa scene", tw, th, self.scene_format, false),
-            color_view: make_texture(device, "taa colour", iw, ih, TAA_FORMAT, false),
-            motion_view: make_texture(device, "taa motion", iw, ih, TAA_FORMAT, false),
-            depth_view: make_texture(device, "taa depth", iw, ih, TAA_DEPTH_FORMAT, false),
             hist_views: [
                 make_texture(device, "taa history a", tw, th, TAA_FORMAT, false),
                 make_texture(device, "taa history b", tw, th, TAA_FORMAT, false),
             ],
-            up_out: None,
+            up: None,
         });
     }
 
@@ -918,10 +960,10 @@ impl Renderer {
         let tracked = t.tracker.begin(&key, self.ssao_camera.get());
         t.prev_cam = tracked.prev_cam;
         let history_ok = tracked.history_ok;
-        let pass = t
-            .pass
-            .get_or_insert_with(|| TaaPass::new(&self.device, self.view_format));
-        pass.ensure_targets(&self.device, (tw, th), (internal.2, internal.3));
+        let pass = t.pass.get_or_insert_with(|| {
+            TaaPass::new(&self.device, self.view_format, t.upscaler.is_some())
+        });
+        pass.ensure_targets(&self.device, (tw, th));
         let jitter_px = ltaa::jitter(tracked.index, ratio);
         let frame = TemporalFrame {
             shown,
@@ -931,6 +973,8 @@ impl Renderer {
             jitter_ndc: ltaa::jitter_ndc(jitter_px, (internal.2, internal.3)),
             history_ok,
             upscaler,
+            // An upscaler reads the depth whether or not anything moves.
+            moves: upscaler || t.prev_cam != self.ssao_camera.get(),
         };
         self.temporal_frame.set(Some(frame));
         Some(frame)
@@ -948,7 +992,7 @@ impl Renderer {
             .map(|x| x.scene_view.clone())
     }
 
-    /// Encode the prep and the resolve (or the upscaler and its blit) onto
+    /// Encode the resolve (or the upscaler, its prep and its blit) onto
     /// `present`, whose area outside the shown rect takes `clear`. An
     /// upscaler's command buffer is submitted here, after everything `enc`
     /// holds, and `enc` is replaced by a fresh encoder for the rest of the
@@ -962,13 +1006,13 @@ impl Renderer {
         let Some(frame) = self.temporal_frame.get() else {
             return;
         };
-        let gbuf = self.ssao_depth_view();
+        let (gbuf, band) = self.ssao_depth_view().unzip();
         let cam = self.ssao_camera.get();
         let mut guard = self.temporal.borrow_mut();
         let t = &mut *guard;
         let prev_cam = t.prev_cam;
         let basis = cam.and_then(ktaa::reproject_basis);
-        let motion_ok = gbuf.is_some() && basis.is_some() && prev_cam.is_some();
+        let motion_ok = frame.moves && gbuf.is_some() && basis.is_some() && prev_cam.is_some();
         let (tw, th) = self.target_size();
         let (sx, sy, sw, sh) = frame.shown;
         let (ix, iy, iw, ih) = frame.internal;
@@ -982,7 +1026,12 @@ impl Renderer {
                 if motion_ok { 1.0 } else { 0.0 },
             ],
             params: ktaa::resolve_params(),
-            hist: [1.0 / tw as f32, 1.0 / th as f32, frame.ratio, 0.0],
+            hist: [
+                1.0 / tw as f32,
+                1.0 / th as f32,
+                frame.ratio,
+                band.unwrap_or(0) as f32,
+            ],
             cur_inv: basis.unwrap_or(Mat4::IDENTITY).to_cols_array_2d(),
             prev_vp: prev_cam.unwrap_or(Mat4::IDENTITY).to_cols_array_2d(),
         };
@@ -997,41 +1046,32 @@ impl Renderer {
             return;
         };
         let aux = gbuf.as_ref().unwrap_or(&pass.dummy);
-        let bg_prep = pass.bind(&self.device, &tg.scene_view, aux, &pass.dummy);
         let black = wgpu::Color::BLACK;
-        draw_fullscreen(
-            enc,
-            "taa prep",
-            &pass.prep,
-            &bg_prep,
-            &[
-                (&tg.color_view, black),
-                (&tg.motion_view, black),
-                (&tg.depth_view, black),
-            ],
-            None,
-        );
         if frame.upscaler
             && let Some(up) = t.upscaler.as_mut()
+            && let Some([prep, blit]) = pass.upscale.clone()
         {
-            let out_ok = tg.up_out.as_ref().is_some_and(|(s, _)| *s == (sw, sh));
-            if !out_ok {
-                let view = make_texture(
-                    &self.device,
-                    "taa upscaler output",
-                    sw,
-                    sh,
-                    TAA_FORMAT,
-                    true,
-                );
-                pass.targets.as_mut().expect("targets").up_out = Some(((sw, sh), view));
+            let bg_prep = pass.bind(&self.device, &tg.scene_view, aux, &pass.dummy);
+            let key = ((iw, ih), (sw, sh));
+            let slot = &mut pass.targets.as_mut().expect("targets").up;
+            if slot.as_ref().is_none_or(|u| u.key != key) {
+                *slot = Some(UpscalerTargets::new(&self.device, key.0, key.1));
             }
             let tg = pass.targets.as_ref().expect("targets");
-            let out = &tg.up_out.as_ref().expect("built above").1;
+            let ut = tg.up.as_ref().expect("built above");
+            draw_fullscreen(
+                enc,
+                "taa prep",
+                &prep,
+                &bg_prep,
+                &[(&ut.color, black), (&ut.motion, black), (&ut.depth, black)],
+                None,
+            );
+            let out = &ut.out;
             let inputs = UpscaleInputs {
-                color: &tg.color_view,
-                depth: &tg.depth_view,
-                motion: &tg.motion_view,
+                color: &ut.color,
+                depth: &ut.depth,
+                motion: &ut.motion,
                 exposure: None,
                 output: out,
                 jitter_px: frame.jitter_px,
@@ -1052,7 +1092,7 @@ impl Renderer {
                     draw_fullscreen(
                         enc,
                         "taa upscaler blit",
-                        &pass.blit,
+                        &blit,
                         &bg,
                         &[(present, clear)],
                         Some(frame.shown),
@@ -1071,12 +1111,8 @@ impl Renderer {
             }
         }
         let tg = pass.targets.as_ref().expect("targets");
-        let bg = pass.bind(
-            &self.device,
-            &tg.color_view,
-            &tg.motion_view,
-            &tg.hist_views[read],
-        );
+        let aux = gbuf.as_ref().unwrap_or(&pass.dummy);
+        let bg = pass.bind(&self.device, &tg.scene_view, aux, &tg.hist_views[read]);
         draw_fullscreen(
             enc,
             "taa resolve",
@@ -1144,6 +1180,7 @@ mod tests {
             jitter_ndc: ltaa::jitter_ndc([0.25, -0.25], (320, 240)),
             history_ok: false,
             upscaler: false,
+            moves: true,
         }
         .jitter_matrix();
         // A point at the centre moves a quarter pixel right and up.

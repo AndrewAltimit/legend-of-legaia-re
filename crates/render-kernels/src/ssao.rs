@@ -167,6 +167,20 @@ pub fn ao_downscale(_width: u32, height: u32) -> u32 {
     if height <= FULL_RES_MAX_HEIGHT { 1 } else { 2 }
 }
 
+/// How far past each side of the picture the pre-pass draws, in pixels, for a
+/// picture `height` pixels high.
+///
+/// The AO reads the G-buffer up to [`radius_px`] away. With nothing past the
+/// picture's edge to read, the shade at a wall's foot went as soon as the wall
+/// left the picture, and came back with it: a flicker along the border while the
+/// camera moves. The band is the longest radius and the sample's rounding, and
+/// even, so the pixels keep their places in the 2 x 2 blocks a GPU takes
+/// derivatives over.
+pub fn guard_px(p: &SsaoParams, height: u32) -> u32 {
+    let reach = (p.max_radius_frac * height as f32).ceil() as u32 + 1;
+    reach.next_multiple_of(2)
+}
+
 /// The view-space reconstruction factors `(kx, ky, kw)` of a world-to-clip
 /// matrix (column-major, as `glam::Mat4::to_cols_array` lays it out).
 ///
@@ -534,5 +548,19 @@ mod tests {
     fn full_resolution_on_the_native_target() {
         assert_eq!(ao_downscale(320, 240), 1);
         assert_eq!(ao_downscale(960, 720), 2);
+    }
+
+    /// The band past the picture holds every sample a pixel on its edge takes,
+    /// and keeps the pixels' places in the 2 x 2 derivative blocks.
+    #[test]
+    fn the_guard_holds_the_longest_radius() {
+        let p = SsaoParams::default();
+        for h in [240u32, 480, 540, 720, 1080, 1440, 2160] {
+            let g = guard_px(&p, h);
+            let longest = radius_px(&p, 1.0, [0.6, 0.6, 1.0], h as f32);
+            assert!(g as f32 >= longest + 0.5, "{h}: {g} < {longest}");
+            assert!(g as f32 <= longest + 4.0, "{h}: {g} > {longest}");
+            assert_eq!(g % 2, 0);
+        }
     }
 }

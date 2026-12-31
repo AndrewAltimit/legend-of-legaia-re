@@ -212,6 +212,24 @@ impl PlayWindowApp {
         held.then_some("Automatic quality holds it down for now.")
     }
 
+    /// Whether the frame just drawn is one to judge the computer by: no
+    /// pipelines still building beside it, no load, no movie, the game not
+    /// held.
+    pub(in crate::window) fn ordinary_frame(&self) -> bool {
+        (self.pipelines_ready || self.scripted_run())
+            && !self.loading_shown
+            && !self.load.window.visible()
+            && self.cutscene.is_none()
+            && !self.focus_paused
+            && !self.panel_holds_game()
+    }
+
+    /// The window presents in another way from here on: its measuring starts
+    /// over.
+    pub(in crate::window) fn quality_settles(&mut self) {
+        self.auto_quality.ladder.settle();
+    }
+
     /// One redraw that began at `began` and has just returned.
     pub(in crate::window) fn sample_quality(&mut self, began: std::time::Instant) {
         let waited = (self.win.renderer.as_ref()).map_or_else(Default::default, |r| r.take_wait());
@@ -231,16 +249,8 @@ impl PlayWindowApp {
             self.auto_quality.ladder.set_miss_ms(miss_ms_for(hz));
         }
         self.auto_quality.ask_rate -= 1;
-        // A frame that says nothing of the graphics card: pipelines still
-        // building beside it, a load, a movie, the game held, or a window
-        // that is not in front (another program has the card).
-        let counts = (self.pipelines_ready || self.scripted_run())
-            && !self.loading_shown
-            && !self.load.window.visible()
-            && self.cutscene.is_none()
-            && !self.focus_paused
-            && !self.panel_holds_game()
-            && (self.win.has_focus() || self.scripted_run());
+        // Behind another window, that program can have the card.
+        let counts = self.ordinary_frame() && (self.win.has_focus() || self.scripted_run());
         let ms = |d: std::time::Duration| d.as_secs_f32() * 1e3;
         let applies = QualityRung::ALL.map(|r| self.quality_applies(r));
         let stepped = self
@@ -248,6 +258,7 @@ impl PlayWindowApp {
             .ladder
             .sample(ms(began - last), ms(cost), counts, |r| applies[r as usize]);
         if let Some(rung) = stepped {
+            self.low_latency.look_again();
             self.apply_quality();
             log::info!("play-window: automatic quality: {}", rung.words());
             let touch = self.last_pad == Some(crate::window::mobile::TOUCH_STYLE);

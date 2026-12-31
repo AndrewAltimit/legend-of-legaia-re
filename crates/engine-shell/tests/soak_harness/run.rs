@@ -362,6 +362,10 @@ pub(super) fn value_checks(
         if id != 0
             && (lo..hi).contains(&i)
             && let Some(prev) = seen.insert(id, i)
+            // A member who played alone kept a bag of their own in one half of
+            // the array, and joining the party lays the two halves side by
+            // side, stacks and all.
+            && (prev < 128) == (i < 128)
         {
             out.push((
                 "value",

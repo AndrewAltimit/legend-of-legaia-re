@@ -14,6 +14,8 @@ use legaia_engine_system::gamepad::ButtonSpace;
 use legaia_engine_system::input::PadButton::{self, *};
 use std::time::Duration;
 
+use super::native_new_game_save_continue::scratch_dir;
+
 /// The buttons the journeys press: the default key, the rebound key (as the
 /// binding table and as `KeyboardEvent.code` spell it), the controller button
 /// that drives it after the rebind.
@@ -98,11 +100,7 @@ fn state(w: &HeadlessPlayWindow) -> String {
 
 /// The screens' states tick by tick.
 fn run(disc: &std::path::Path, j: Journey, hands: Hands) -> Vec<String> {
-    let dir = std::env::temp_dir().join(format!(
-        "legaia-rebound-{j:?}-{hands:?}-{}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&dir).expect("scratch");
+    let dir = scratch_dir("rebound");
     let mut w = match j {
         Journey::TitleAndContinue => {
             HeadlessPlayWindow::open_boot_ui_in(disc, "town01", None, &dir)
@@ -154,7 +152,6 @@ fn run(disc: &std::path::Path, j: Journey, hands: Hands) -> Vec<String> {
         w.frame_after(Duration::from_secs_f64(1.0 / 60.0));
         out.push(state(&w));
     }
-    let _ = std::fs::remove_dir_all(&dir);
     out
 }
 

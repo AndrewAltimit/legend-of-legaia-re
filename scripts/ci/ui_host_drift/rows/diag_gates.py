@@ -352,6 +352,7 @@ DIAG_GATES: list[dict[str, object]] = [
     {"env": "LEGAIA_DIAG_CAST_SEQ_END_RAND", "additive": False, "note": "end film harness seat: stand retail's rand() word of the end signal on the stream the tick after the engine's signal; draws nothing"},
     {"env": "LEGAIA_DIAG_DOOR_AUDIT_SCENE", "additive": False, "note": "door audit test: walk only the named scene's doorways; draws nothing"},
     {"env": "LEGAIA_DIAG_HAND_BACK_SCENE", "additive": False, "note": "hand-back sweep test: play only the named scenes' beats; draws nothing"},
+    {"env": "LEGAIA_DIAG_CAMERA_STEP_SCENE", "additive": False, "note": "camera settings test: play only the named scenes' shots; draws nothing"},
     {"env": "LEGAIA_DIAG_DOOR_AUDIT_MAP", "additive": False, "note": "door audit test: print the wall sub-cells round x,z; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_END_ROUND", "additive": False, "note": "end film harness seat: stand the recording's round counter on the fight at the Done band; draws nothing"},
     {"env": "LEGAIA_DIAG_CAST_SEQ_END_XP", "additive": False, "note": "end film harness seat: stand roster slots one experience point short of a level at the Done band; draws nothing"},
@@ -555,6 +556,26 @@ DIAG_GATES: list[dict[str, object]] = [
         "additive": False,
         "note": "startup_guard's unit tests: the child that faults inside the guard; draws nothing",
     },
+    {
+        "env": "LEGAIA_DIAG_FRAME_LATENCY",
+        "additive": False,
+        "note": "pictures queued ahead of a desktop window's display, to measure input delay against missed refreshes; the browser queues its own; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_DISPLAY_HZ",
+        "additive": False,
+        "note": "the refresh rate the desktop window takes its display to have, for the imitated display of scripts/profile/input-delay; the browser counts its own; draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_INPUT_TIMES",
+        "additive": False,
+        "note": "prints when the desktop window read a button and when a tick had it (scripts/profile/input-delay); draws nothing",
+    },
+    {
+        "env": "LEGAIA_DIAG_PAD_FAULT",
+        "additive": False,
+        "note": "makes the desktop's controller library fail, to test that it is opened again; draws nothing, and the browser has no such library",
+    },
 ]
 
 
@@ -564,6 +585,7 @@ DIAG_GATES: list[dict[str, object]] = [
 DIAG_ROOTS = [
     REPO / "crates" / "engine-shell",
     REPO / "crates" / "engine-render",
+    REPO / "crates" / "engine-controllers",
     REPO / "crates" / "engine-core",
     REPO / "crates" / "engine-menu-runtime",
     REPO / "crates" / "engine-scene-host",

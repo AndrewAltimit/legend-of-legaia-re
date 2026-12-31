@@ -57,20 +57,25 @@ fn plan_scus_str(
         report.issue(&entry.key, "VA not in the SCUS data segment");
         return None;
     };
-    // The string as it stands on this disc, up to (not including) its NUL.
-    // A strict system-text pool reads token-aware: `{c1:00}` carries a `0x00`
-    // argument that is not the terminator.
+    // The string as it stands on this disc, up to (not including) its NUL,
+    // read token-aware: `{c1:00}` carries a `0x00` argument that is not the
+    // terminator.
     let Some(tail) = scus.get(off..) else {
         report.issue(&entry.key, "string span past end of SCUS");
         return None;
     };
-    let strict = ui::pool_for(usize::MAX, va).is_some_and(|p| p.strict);
-    let Some(cur_len) = ui::pool_strlen(scus, off, strict).filter(|&l| l <= MAX_SCUS_STRLEN) else {
+    let token_aware = pool.is_name(va) || ui::pool_for(usize::MAX, va).is_some_and(|p| p.strict);
+    let Some(cur_len) = ui::pool_strlen(scus, off, token_aware).filter(|&l| l <= MAX_SCUS_STRLEN)
+    else {
         report.issue(&entry.key, "no NUL-terminated string at this VA - skipped");
         return None;
     };
     let cur = &tail[..cur_len];
-    if cur == translated.as_slice() {
+    // A pack exported by an older patcher measured a name holding `{c1:00}`
+    // up to that token's `0x00` argument: such an entry still applies.
+    let short_len = ui::pool_strlen(scus, off, false).unwrap_or(cur_len);
+    let short = &tail[..short_len];
+    if cur == translated.as_slice() || (short_len + 1 == cur_len && short == translated) {
         report.already_applied += 1;
         report.already_keys.push(entry.key.clone());
         return None;
@@ -82,6 +87,7 @@ fn plan_scus_str(
     report.room(&entry.key, entry.budget.min(writable));
     if let Some(src) = &source
         && cur != src.as_slice()
+        && short != src.as_slice()
     {
         report.issue_as(
             &entry.key,
@@ -92,7 +98,10 @@ fn plan_scus_str(
         return None;
     }
     // Source-less pack: the measured span is the only wrong-disc guard there is.
-    if source.is_none() && !hint_agrees(entry, writable, report) {
+    if source.is_none()
+        && entry.budget != scus_writable_span(scus, off, short_len)
+        && !hint_agrees(entry, writable, report)
+    {
         return None;
     }
     if translated.len() > entry.budget.min(writable)
@@ -389,6 +398,22 @@ pub(crate) fn apply_scus_work(
             report.applied_keys.push(e.key.clone());
         }
     }
+    // A system string that outgrew its span goes into the zero tail a
+    // shortened name leaves, when one is long enough: then no name moves and
+    // the pack imports a second time without a write.
+    if let Some(sys) = sys
+        && !sys_grow.is_empty()
+        && grow.is_empty()
+    {
+        let mut trial = scus.to_vec();
+        let sreloc = sys.relocate(&mut trial, &sys_grow, &pool.zero_tails(scus));
+        if sreloc.no_room.is_empty() {
+            scus.copy_from_slice(&trial);
+            written.extend(sreloc.written.iter().copied());
+            record_code_moves(&sreloc, usize::MAX, &sys_grow, &sys_entries, report);
+            sys_grow.clear();
+        }
+    }
     // Names that outgrew their span: move them into the pools' free bytes
     // (the in-place writes above already freed every shortened tail). With
     // nothing to move this only measures the pools as written - unless a
@@ -419,7 +444,7 @@ pub(crate) fn apply_scus_work(
             ),
         );
     }
-    // System strings that outgrew their span: move them, with every
+    // System strings still without room: move them, with every
     // reference, into their own pools' compaction or the name pools' free
     // runs (zero now: the compaction above just laid them out).
     if let Some(sys) = sys

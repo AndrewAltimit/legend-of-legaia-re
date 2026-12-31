@@ -35,6 +35,7 @@ mod battle_cam;
 mod boot_cutscene;
 #[path = "window/camera.rs"]
 mod camera;
+mod low_latency;
 
 mod cheats_panel;
 #[cfg(feature = "test-control")]
@@ -55,6 +56,7 @@ pub mod film_host;
 #[cfg(test)]
 #[path = "window/fog_texture_tests.rs"]
 mod fog_texture_tests;
+mod frame_pace;
 #[path = "window/gamepad.rs"]
 mod gamepad;
 #[path = "window/geometry.rs"]
@@ -64,6 +66,7 @@ mod headless;
 #[path = "window/hud.rs"]
 mod hud;
 mod idle_cursor;
+mod input_times;
 #[path = "window/load_screen.rs"]
 mod load_screen;
 #[path = "window/menu_draws.rs"]
@@ -82,6 +85,8 @@ mod panel_mouse;
 pub(crate) mod player_screenshot;
 #[path = "window/record.rs"]
 mod record;
+#[cfg(gilrs)]
+mod rumble;
 #[path = "window/run.rs"]
 mod run;
 #[path = "window/save_rack_disk.rs"]

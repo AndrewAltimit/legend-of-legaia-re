@@ -5,13 +5,14 @@
 //! the engine binary's bytes (which is also the image child's), the disc
 //! (`PROT.DAT`, `SCUS_942.54`, `CDNAME.TXT` by content, every other file under
 //! the extracted root by path, size and mtime), the state file and memory card
-//! by content, the state's manifest row, a resident disc's stamp, the run's
+//! by content with the state's displayed-frame sidecar, the state's manifest row, a resident disc's stamp, the run's
 //! frame mode and seed order, and every `LEGAIA_*` / `WGPU_*` variable in the
-//! environment. A rebuilt binary, a re-extracted disc or a re-captured state
-//! therefore misses; what stays outside the key is the GPU driver.
+//! environment, and the graphics driver's and kernel's versions. A rebuilt binary
+//! that differs, a re-extracted disc or a re-captured state therefore misses.
 //!
-//! A cache is for iterating. The ratchet never reads one: the CLI refuses
-//! `--cache` with `--write-baseline` / `--check-baseline`, and a state that
+//! A cache is for iterating. A baseline is never written from one, and
+//! `--check-baseline` reads one only with `--reuse`, for a check between two
+//! merges; the full gate passes neither. A state that
 //! failed for a transient reason (an image child with no frame, a failed seed)
 //! is not stored. Entries hold retail pixels and live under the gitignored
 //! `target/`; `docs/tooling/retail-compare.md` has the operator's view.
@@ -27,7 +28,7 @@ use sha2::{Digest, Sha256};
 use crate::retail_compare::{CorpusEntry, RunOptions, StateReport};
 
 /// Bumped when the entry format or what a report means changes.
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;
 /// Per-binary generations kept; older ones are deleted on open.
 const KEEP_GENERATIONS: usize = 3;
 
@@ -50,6 +51,28 @@ fn hash_file(h: &mut Sha256, path: &Path) -> Result<()> {
     }
     h.update(len.to_le_bytes());
     Ok(())
+}
+
+/// A save state's bytes and those of the displayed-frame sidecar beside it, which is read with
+/// it ([`crate::retail_compare::displayed_sidecar`]).
+fn hash_state(h: &mut Sha256, path: &Path) -> Result<()> {
+    hash_file(h, path)?;
+    let mut sidecar = path.as_os_str().to_owned();
+    sidecar.push(crate::retail_compare::displayed_sidecar::SUFFIX);
+    let sidecar = PathBuf::from(sidecar);
+    if sidecar.is_file() {
+        hash_file(h, &sidecar)
+    } else {
+        hash_str(h, "no displayed-frame sidecar");
+        Ok(())
+    }
+}
+
+/// The graphics driver and kernel the pictures are drawn on.
+fn driver() -> String {
+    ["/proc/driver/nvidia/version", "/proc/version"]
+        .map(|f| std::fs::read_to_string(f).unwrap_or_default())
+        .concat()
 }
 
 fn hash_str(h: &mut Sha256, s: &str) {
@@ -112,6 +135,7 @@ fn report_floats(r: &mut StateReport) -> Vec<&mut f64> {
             &mut i.within,
             &mut i.exact,
             &mut i.exact_step,
+            &mut i.moved,
             &mut i.retail_luma,
             &mut i.engine_luma,
         ]);
@@ -143,6 +167,7 @@ impl ResultCache {
             &mut h,
             &format!("{:?}", crate::retail_compare_image::frame_render()),
         );
+        hash_str(&mut h, &driver());
         let env: BTreeMap<String, String> = std::env::vars_os()
             .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
             .filter(|(k, _)| k.starts_with("LEGAIA_") || k.starts_with("WGPU_"))
@@ -174,36 +199,36 @@ impl ResultCache {
         hash_str(&mut h, &format!("{:?}", entry.entered_under_flags));
         hash_str(&mut h, &format!("{:?}", entry.kept_bgm));
         hash_str(&mut h, &format!("{:?}", entry.arrival));
-        hash_file(&mut h, &entry.path).ok()?;
+        hash_state(&mut h, &entry.path).ok()?;
         match &entry.staging_source {
             Some((emulator, source)) => {
                 hash_str(&mut h, emulator);
-                hash_file(&mut h, source).ok()?;
+                hash_state(&mut h, source).ok()?;
             }
             None => hash_str(&mut h, "no staging source"),
         }
         match &entry.cast_start_source {
             Some((emulator, source)) => {
                 hash_str(&mut h, emulator);
-                hash_file(&mut h, source).ok()?;
+                hash_state(&mut h, source).ok()?;
             }
             None => hash_str(&mut h, "no cast start source"),
         }
         match &entry.strike_source {
             Some((emulator, source)) => {
                 hash_str(&mut h, emulator);
-                hash_file(&mut h, source).ok()?;
+                hash_state(&mut h, source).ok()?;
             }
             None => hash_str(&mut h, "no strike source"),
         }
         if let Some((emulator, source)) = &entry.displayed_source {
             hash_str(&mut h, emulator);
-            hash_file(&mut h, source).ok()?;
+            hash_state(&mut h, source).ok()?;
         }
         match &entry.cast_ground_source {
             Some((emulator, source)) => {
                 hash_str(&mut h, emulator);
-                hash_file(&mut h, source).ok()?;
+                hash_state(&mut h, source).ok()?;
             }
             None => hash_str(&mut h, "no cast ground source"),
         }
@@ -374,6 +399,29 @@ mod tests {
             serde_json::to_string(&e.report).unwrap(),
             serde_json::to_string(&r).unwrap()
         );
+    }
+
+    /// The sidecar beside a state is an input of its result: adding, changing
+    /// and removing one each move the key.
+    #[test]
+    fn a_states_sidecar_moves_its_key() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = dir.path().join("a.sstate");
+        std::fs::write(&state, "state").unwrap();
+        let digest = || {
+            let mut h = Sha256::new();
+            hash_state(&mut h, &state).unwrap();
+            hex(&h.finalize())
+        };
+        let sidecar = dir.path().join("a.sstate.displayed.csv");
+        let without = digest();
+        std::fs::write(&sidecar, "1").unwrap();
+        let with = digest();
+        std::fs::write(&sidecar, "2").unwrap();
+        let changed = digest();
+        std::fs::remove_file(&sidecar).unwrap();
+        assert!(without != with && with != changed && changed != without);
+        assert_eq!(digest(), without);
     }
 
     #[test]

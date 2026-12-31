@@ -1,12 +1,16 @@
 //! A panic on any thread of a running game ends the game.
 //!
 //! The play window runs code of ours on threads it does not own - the audio
-//! mixer inside cpal's output callback, the controller reader - and a panic
+//! mixer inside cpal's output callback, the rumble writer - and a panic
 //! there kills only that thread: the window plays on, silent or deaf to the
 //! pad, and the launcher waiting on the process never learns anything
 //! happened. With [`install`], the panic message prints as usual (the
 //! launcher's log picks it up, `failure_detail`) and the process aborts,
 //! which the launcher reports as a crash.
+//!
+//! The exception is a panic of the controller library itself, and of nothing
+//! of ours around it: the reader recovers from that one
+//! (`legaia_engine_controllers::fault`).
 //!
 //! What this is not about: a `kill -SEGV` / `kill -ABRT` sent to a running
 //! game can be survived, and that is not a hang. The Rust runtime's
@@ -30,6 +34,10 @@ pub(crate) fn is_fatal(name: Option<&str>) -> bool {
 pub(crate) fn install() {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        // The controller reader opens its library again (`GamepadHost`).
+        if legaia_engine_controllers::fault::contain(info) {
+            return;
+        }
         default(info);
         // A launcher-started desktop game leaves the place it was at, which
         // the launcher offers to continue (`launcher::write_crash_copy`).
@@ -63,10 +71,17 @@ mod tests {
         if std::env::var_os("LEGAIA_FATAL_PANIC_COPY").is_some() {
             crate::launcher::publish_crash_copy(Some(b"the game as it stood".to_vec()));
         }
-        std::thread::Builder::new()
-            .name("audio".into())
+        let name = std::env::var("LEGAIA_FATAL_PANIC_THREAD").unwrap_or("audio".into());
+        let library = name == "gilrs";
+        let thread = std::thread::Builder::new()
+            .name(name)
             .spawn(|| panic!("mixer index out of range"))
             .unwrap();
+        if library {
+            assert!(thread.join().is_err());
+            println!("the game goes on");
+            return;
+        }
         loop {
             std::thread::sleep(std::time::Duration::from_secs(1));
         }
@@ -91,6 +106,25 @@ mod tests {
         assert_eq!(out.status.signal(), Some(6), "{out:?}");
         let err = String::from_utf8_lossy(&out.stderr);
         assert!(err.contains("mixer index out of range"), "{err}");
+    }
+
+    /// A panic of the controller library is not ours: the process goes on.
+    #[test]
+    fn a_controller_library_panic_does_not_end_the_process() {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "app::fatal_panic::tests::child_panics_on_a_background_thread",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("LEGAIA_FATAL_PANIC_CHILD", "1")
+            .env("LEGAIA_FATAL_PANIC_THREAD", "gilrs")
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let said = String::from_utf8_lossy(&out.stdout);
+        assert!(said.contains("the game goes on"), "{said}");
     }
 
     /// A crash of a launcher-started game leaves the copy it held, in the

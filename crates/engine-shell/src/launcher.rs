@@ -2022,6 +2022,10 @@ pub enum OptionRow {
     /// Step the picture down where the graphics card cannot keep up
     /// (`OptionsState::auto_quality`).
     AutoQuality,
+    /// Pictures queued ahead of the display (`OptionsState::low_latency`).
+    LowLatency,
+    /// The most frames a second (`OptionsState::frame_limit`).
+    FrameLimit,
     /// Scripted scenes at 4:3 while the rest is widened.
     PillarboxCutscenes,
     /// Where the HUD, dialogue and menus sit in widescreen
@@ -2122,7 +2126,7 @@ pub enum OptionRow {
 
 /// The option rows in screen order, with the heading each group starts
 /// under (`Some` on a group's first row).
-pub const OPTION_ROWS: [(Option<&str>, OptionRow); 70] = [
+pub const OPTION_ROWS: [(Option<&str>, OptionRow); 72] = [
     (Some("Start here"), OptionRow::Preset),
     (None, OptionRow::Picture),
     (Some("Window"), OptionRow::Fullscreen),
@@ -2131,6 +2135,8 @@ pub const OPTION_ROWS: [(Option<&str>, OptionRow); 70] = [
     (None, OptionRow::Aspect),
     (None, OptionRow::RenderScale),
     (None, OptionRow::AutoQuality),
+    (None, OptionRow::LowLatency),
+    (None, OptionRow::FrameLimit),
     (None, OptionRow::UiLayout),
     (None, OptionRow::UiLayoutFile),
     (None, OptionRow::PillarboxCutscenes),
@@ -2407,7 +2413,7 @@ pub fn find_option(query: &str, from: usize) -> Option<usize> {
 /// What a player types who knows what is wrong and not which setting it is,
 /// with the settings that bear on it. A word finds its line from its first
 /// three letters on.
-const PROBLEM_WORDS: [(&[&str], &[OptionRow]); 11] = [
+const PROBLEM_WORDS: [(&[&str], &[OptionRow]); 14] = [
     (
         &[
             "slowly",
@@ -2431,6 +2437,18 @@ const PROBLEM_WORDS: [(&[&str], &[OptionRow]); 11] = [
             OptionRow::AmbientOcclusion,
             OptionRow::GroundFog,
         ],
+    ),
+    (
+        &["laggy", "delayed", "input", "responsive"],
+        &[OptionRow::LowLatency],
+    ),
+    (
+        &["delayed", "input", "responsive"],
+        &[OptionRow::InstantControls],
+    ),
+    (
+        &["fans", "noise", "noisy", "battery", "heat", "power"],
+        &[OptionRow::FrameLimit, OptionRow::RenderScale],
     ),
     (
         &["blurry", "blurred", "fuzzy", "soft", "sharper"],
@@ -2946,6 +2964,8 @@ impl OptionRow {
             Self::MonoDownmix => "Mono output",
             Self::PauseOnFocusLoss => "Pause when not focused",
             Self::AutoQuality => "Automatic quality",
+            Self::LowLatency => "Low latency",
+            Self::FrameLimit => "Frame rate limit",
             Self::CastSpeed => "Cast speed controls",
             Self::ScriptWalk => "Walk in scenes",
             Self::ButtonPictures => "Controller buttons",
@@ -3047,7 +3067,7 @@ impl OptionRow {
                 "Smooths edges and flickering leaves over several frames. DLSS needs an NVIDIA RTX card. In game: Ins."
             }
             Self::TemporalAaQuality => {
-                "How many pixels the 3D is drawn with before temporal AA enlarges it. Native draws them all; the lower steps run faster."
+                "The 3D is drawn smaller, then enlarged: Quality at 67% of each side, Balanced 58%, Performance 50%, Ultra 33%. Lower runs faster."
             }
             Self::AmbientOcclusion => {
                 "Soft shadows where walls meet floors and under characters. In game: Home."
@@ -3111,6 +3131,15 @@ impl OptionRow {
             }
             Self::AutoQuality => {
                 "If the game runs slow for a while, turns off the effects that cost the most until you close it. Your settings do not change."
+            }
+            Self::LowLatency if crate::platform::get().is_some() => {
+                "On shows a button press sooner, but the picture can stutter. Auto turns it off when it would."
+            }
+            Self::LowLatency => {
+                "Shows a button press one screen refresh sooner. Auto turns it off while your computer needs the time to keep the picture smooth."
+            }
+            Self::FrameLimit => {
+                "The most frames drawn each second. A lower limit saves power and fan noise. Game speed does not change."
             }
             Self::PauseOnFocusLoss => {
                 "Pauses the game and its music while you use another window. Off: it keeps running, which streaming needs."
@@ -3274,6 +3303,8 @@ impl OptionRow {
                 | Self::WholeStepScale
                 | Self::RenderScale
                 | Self::AutoQuality
+                | Self::LowLatency
+                | Self::FrameLimit
                 | Self::TemporalAaQuality
                 | Self::Theme
                 | Self::PalClock
@@ -3319,6 +3350,8 @@ impl OptionRow {
             Self::Aspect => aspect_label(opts.view_aspect).to_string(),
             Self::RenderScale => render_scale_label(opts.render_scale).to_string(),
             Self::AutoQuality => on_off(opts.auto_quality),
+            Self::LowLatency => opts.low_latency.name().to_string(),
+            Self::FrameLimit => opts.frame_limit.name().to_string(),
             Self::PillarboxCutscenes => on_off(opts.pillarbox_cutscenes),
             Self::UiLayout if opts.ui_layout_follows_touch() => "Auto".to_string(),
             Self::UiLayout => opts.ui_layout.title().to_string(),
@@ -3432,6 +3465,8 @@ impl OptionRow {
             | Self::WholeStepScale
             | Self::RenderScale
             | Self::AutoQuality
+            | Self::LowLatency
+            | Self::FrameLimit
             | Self::TemporalAaQuality
             | Self::Theme
             | Self::TimeOfDay
@@ -3649,6 +3684,8 @@ impl OptionRow {
             Self::MonoDownmix => opts.downmix_mono = o.downmix_mono,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss = o.pause_on_focus_loss,
             Self::AutoQuality => opts.auto_quality = o.auto_quality,
+            Self::LowLatency => opts.low_latency = o.low_latency,
+            Self::FrameLimit => opts.frame_limit = o.frame_limit,
             Self::CastSpeed => opts.cast_speed_controls = o.cast_speed_controls,
             Self::ScriptWalk => opts.script_walk = o.script_walk,
             Self::ButtonPictures => opts.button_pictures = o.button_pictures,
@@ -3793,6 +3830,8 @@ impl OptionRow {
             Self::MonoDownmix => opts.downmix_mono ^= true,
             Self::PauseOnFocusLoss => opts.pause_on_focus_loss ^= true,
             Self::AutoQuality => opts.auto_quality ^= true,
+            Self::LowLatency => opts.low_latency = opts.low_latency.stepped(dir),
+            Self::FrameLimit => opts.frame_limit = opts.frame_limit.stepped(dir),
             Self::CastSpeed => opts.cast_speed_controls ^= true,
             Self::ScriptWalk => opts.script_walk ^= true,
             Self::ButtonPictures => opts.button_pictures = opts.button_pictures.stepped(dir),
@@ -5422,6 +5461,9 @@ mod tests {
             // The page's canvas takes the size its layout gives it, and its
             // menus the site's theme.
             WindowSize | Theme => return None,
+            // The browser queues the page's pictures and calls it once per
+            // refresh; the page has a say in neither.
+            LowLatency | FrameLimit => return None,
             AutoQuality => "play-auto-quality",
             // The page's on-screen pad has its own switch beside the canvas,
             // shown by the pointer the browser reports.
@@ -5809,6 +5851,10 @@ mod tests {
         for (query, wants) in [
             ("slow", OptionRow::AutoQuality),
             ("lag", OptionRow::RenderScale),
+            ("lag", OptionRow::LowLatency),
+            ("input lag", OptionRow::LowLatency),
+            ("delay", OptionRow::InstantControls),
+            ("fan noise", OptionRow::FrameLimit),
             ("fps", OptionRow::AmbientOcclusion),
             ("blurry", OptionRow::Sharpen),
             ("black bars", OptionRow::Aspect),

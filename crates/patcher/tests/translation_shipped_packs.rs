@@ -6,7 +6,7 @@
 //! - a **disc-free content gate** (always runs, including in CI): every shipped
 //!   pack parses, carries no `source:` / `context:` field (the repo must never
 //!   hold the game's own script), keys are well-formed and unique, every
-//!   translation encodes into the retail glyph set, and every name / label
+//!   translation encodes under the pack's `accents:` header, and every name / label
 //!   fits its byte budget (a dialog line may not: the importer relocates it
 //!   inside its own scene, which the disc-gated layer proves). This is what
 //!   keeps a bad pack from being committed.
@@ -21,7 +21,8 @@ use std::path::{Path, PathBuf};
 
 use legaia_disc_patch::disc::DiscPatcher;
 use legaia_randomizer::drops::DropMode;
-use legaia_translate::markup::{self, Target};
+use legaia_translate::accents::{self, AccentMode};
+use legaia_translate::markup::Target;
 use legaia_translate::{LanguagePack, import_pack};
 use psx_iso::raw::SECTOR_SIZE;
 
@@ -52,6 +53,122 @@ fn shipped_packs() -> Vec<(String, LanguagePack)> {
 fn load_disc() -> Option<Vec<u8>> {
     let p = PathBuf::from(std::env::var_os("LEGAIA_DISC_BIN")?);
     p.is_file().then(|| std::fs::read(&p).ok()).flatten()
+}
+
+/// The speaker a dialog line opens with: a single capitalised word or a party
+/// name token (with the box colour tokens before it) followed by a colon.
+fn speaker(line: &str) -> Option<String> {
+    let (head, _) = line.split_once(": ").or_else(|| line.split_once(':'))?;
+    let mut rest = head.trim_end();
+    let mut tokens = String::new();
+    while let Some(end) = rest.strip_prefix('{').and_then(|r| r.find('}')) {
+        tokens.push_str(&rest[..end + 2]);
+        rest = rest[end + 2..].trim_start();
+    }
+    let word = rest.starts_with(|c: char| c.is_ascii_uppercase())
+        && rest.len() > 1
+        && rest[1..].chars().all(|c| c.is_ascii_lowercase());
+    match (tokens.is_empty(), rest.is_empty()) {
+        (true, _) if word => Some(rest.to_string()),
+        (false, true) => Some(tokens),
+        _ => None,
+    }
+}
+
+/// The dialog lines of a pack by key.
+fn dialog(pack: &LanguagePack) -> std::collections::BTreeMap<&str, &str> {
+    let lines = pack
+        .sections
+        .scene_dialog
+        .iter()
+        .chain(&pack.sections.inline_text);
+    lines
+        .map(|e| (e.key.as_str(), e.translation.as_str()))
+        .collect()
+}
+
+/// Share of the lines where either pack opens with a speaker known to both,
+/// and the other does not open with the same one.
+fn speaker_mismatch(a: &LanguagePack, b: &LanguagePack) -> (usize, usize) {
+    let (a, b) = (dialog(a), dialog(b));
+    let of = |d: &std::collections::BTreeMap<&str, &str>| -> std::collections::BTreeSet<String> {
+        d.values().filter_map(|t| speaker(t)).collect()
+    };
+    let both: std::collections::BTreeSet<String> = of(&a).intersection(&of(&b)).cloned().collect();
+    let (mut wrong, mut total) = (0, 0);
+    for (key, line) in &b {
+        let Some(other) = a.get(key) else { continue };
+        let (x, y) = (speaker(other), speaker(line));
+        if [&x, &y]
+            .iter()
+            .any(|s| s.as_ref().is_some_and(|s| both.contains(s)))
+        {
+            total += 1;
+            wrong += usize::from(x != y);
+        }
+    }
+    (wrong, total)
+}
+
+#[test]
+fn speaker_reads_names_and_party_tokens() {
+    assert_eq!(speaker("Abc: d").as_deref(), Some("Abc"));
+    assert_eq!(speaker("{c1:01}: d").as_deref(), Some("{c1:01}"));
+    assert_eq!(
+        speaker("{cf:09}{c7:00}{cf:07}: d").as_deref(),
+        Some("{cf:09}{c7:00}{cf:07}")
+    );
+    assert_eq!(speaker("two words: d"), None);
+    assert_eq!(speaker("no speaker"), None);
+}
+
+/// Each line sits on its own row. A batch of lines that slid by one or more
+/// rows still parses, encodes and fits, and shows one text box's words in
+/// another; what gives it away is the speaker, whose name every language
+/// keeps. The French pack is the reference.
+#[test]
+fn shipped_dialog_lines_sit_on_their_own_rows() {
+    let packs = shipped_packs();
+    let (_, reference) = packs
+        .iter()
+        .find(|(n, _)| n == "fr")
+        .expect("the French pack ships");
+    for (name, pack) in packs.iter().filter(|(n, _)| n != "fr") {
+        let (wrong, total) = speaker_mismatch(reference, pack);
+        assert!(total > 2000, "{name}.yaml: only {total} speaker lines");
+        assert!(
+            wrong * 100 <= total * 8,
+            "{name}.yaml: {wrong} of {total} speaker lines are on another line's row"
+        );
+    }
+}
+
+/// A line the translation tool gave up on belongs out of the pack, so the
+/// original shows.
+#[test]
+fn shipped_packs_hold_no_tool_placeholders() {
+    for (name, pack) in shipped_packs() {
+        for (section, entries) in pack.sections.iter() {
+            for e in entries {
+                let t = e.translation.to_ascii_lowercase();
+                assert!(
+                    ![
+                        "(continued)",
+                        "[untranslated]",
+                        "(fragment",
+                        "[powin zaznacz]",
+                        "(break",
+                        "(section incomplete)",
+                    ]
+                    .iter()
+                    .any(|p| t.contains(p)),
+                    "{name}.yaml [{section}] {}: placeholder {:?}",
+                    e.key,
+                    e.translation
+                );
+            }
+        }
+    }
 }
 
 /// A shipped pack is a `key -> our text` lookup table and nothing else: no
@@ -93,9 +210,25 @@ fn shipped_packs_carry_no_source_text() {
     }
 }
 
-/// Every translation encodes into the retail glyph set (printable ASCII - the
-/// font has no accented Latin, so packs must be ASCII-folded), and every name
-/// and label fits the byte budget of the string it replaces. A dialog line's
+/// Labels a pack writes past the span of the English one, because no short form
+/// of the word reads well: the importer moves each and rewrites what points at
+/// it ([`shipped_packs_apply_to_a_real_disc`] proves they land).
+const MOVED_LABELS: &[(&str, &str)] = &[
+    ("pt-BR", "ui:899:0x801ce8cc"),   // Run (field movement)
+    ("pt-BR", "ui:899:0x801ce948"),   // Far (battle camera)
+    ("pt-BR", "ui:899:0x801cea00"),   // Load
+    ("pt-BR", "ui:899:0x801cea8c"),   // No
+    ("pt-BR", "scus:str:0x8007b684"), // Run (battle)
+    ("es", "ui:899:0x801ce8cc"),      // Run (field movement)
+    ("es", "ui:899:0x801ce948"),      // Far (battle camera)
+    ("es", "scus:str:0x8007b684"),    // Run (battle)
+    ("de", "ui:897:0x801cf110"),      // No (coin counter)
+];
+
+/// Every translation encodes under its pack's `accents:` header (plain ASCII
+/// without one, the accent font's cells with `font`), and every name and
+/// label fits the byte budget of the string it replaces, save the
+/// [`MOVED_LABELS`]. A dialog line's
 /// `budget` is the English line's length, not a bound: a longer (or shorter)
 /// line is relocated inside its scene's MAN and the whole scene must fit its
 /// compressed footprint - which only a disc can check
@@ -103,8 +236,10 @@ fn shipped_packs_carry_no_source_text() {
 #[test]
 fn shipped_pack_translations_encode_within_budget() {
     for (name, pack) in shipped_packs() {
+        let mode = AccentMode::of(&pack);
         let mut keys = std::collections::BTreeSet::new();
         let mut filled = 0usize;
+        let mut moved = 0usize;
         for (section, entries) in pack.sections.iter() {
             for e in entries {
                 assert!(
@@ -121,7 +256,9 @@ fn shipped_pack_translations_encode_within_budget() {
                     Target::Segment
                 };
                 let dialog = e.key.starts_with("man:") || e.key.starts_with("raw:");
-                match markup::encode(&e.translation, target) {
+                let movable = MOVED_LABELS.contains(&(name.as_str(), e.key.as_str()));
+                match accents::encode_as_imported(&e.translation, target, mode) {
+                    Ok(bytes) if movable => moved += usize::from(bytes.len() > e.budget),
                     Ok(bytes) => assert!(
                         dialog || bytes.len() <= e.budget,
                         "{name}.yaml [{section}] {}: {} bytes over its {} byte budget",
@@ -130,14 +267,16 @@ fn shipped_pack_translations_encode_within_budget() {
                         e.budget
                     ),
                     Err(issues) => panic!(
-                        "{name}.yaml [{section}] {}: not encodable in the retail glyph \
-                         set - {} (ASCII-fold it)",
+                        "{name}.yaml [{section}] {}: not encodable under its \
+                         accents header - {} (fold it, or set `accents: font`)",
                         e.key, issues[0]
                     ),
                 }
                 filled += 1;
             }
         }
+        let listed = MOVED_LABELS.iter().filter(|(n, _)| *n == name).count();
+        assert_eq!(moved, listed, "{name}.yaml: a listed label fits its budget");
         assert!(
             filled > 500,
             "{name}.yaml has only {filled} entries - the name tables should all be filled"
@@ -190,7 +329,7 @@ fn shipped_packs_cover_ui_menu() {
     }
 }
 
-/// Key shapes are the four disc coordinates the importer understands.
+/// Key shapes are the disc coordinates the importer understands.
 #[test]
 fn shipped_pack_keys_are_disc_coordinates() {
     for (name, pack) in shipped_packs() {
@@ -203,6 +342,8 @@ fn shipped_pack_keys_are_disc_coordinates() {
                         .and_then(|h| u32::from_str_radix(h, 16).ok())
                         .is_some(),
                     ["scus", "party", n] => n.parse::<usize>().is_ok(),
+                    // `mon:<id>` - a record of the monster archive.
+                    ["mon", id] => id.parse::<u16>().is_ok_and(|id| id > 0),
                     // `scus:cell:0x<va>` - a fixed 0x20-byte SCUS cell (the
                     // world-map place names).
                     ["scus", "cell", va] => va
@@ -313,6 +454,14 @@ fn shipped_packs_apply_to_a_real_disc() {
         assert!(
             hits > 100,
             "{name}: only {hits} translated item names visible through ItemNameTable"
+        );
+
+        // `{c1:00} Fist` keeps its second word: the token's `0x00` argument is
+        // not the end of the name, and a moved name is copied whole.
+        let fist = items.name(0x1A).expect("the first weapon is named");
+        assert!(
+            fist.split_whitespace().count() > 1,
+            "{name}: item 0x1a reads {fist:?}"
         );
 
         // Idempotent: re-importing writes nothing.

@@ -266,6 +266,25 @@ pub const UI_STRING_POOLS: &[UiStringPool] = &[
     },
 ];
 
+/// Pooled strings no routine draws, as `(prot, va)`: the field overlay's own
+/// `Sell` and `Buy`. Their only references are the first two words of the
+/// pointer table at `0x801F29B0`, and the table's one reader (`FUN_801F16C0`,
+/// `0x801F1750..0x801F1760`) starts at the third. The `Buy` is broken in the
+/// original as well, `{cf:7b}uy`: the colour byte `07` and the letter `B` were
+/// assembled as one hex escape. The shop draws the menu overlay's `@Buy` /
+/// `@Sell` / `@Quit` (`0x801CEB94..`).
+pub const UNDRAWN: &[(usize, u32)] = &[(897, 0x801C_F07C), (897, 0x801C_F084)];
+
+/// The pack `context` line of the pooled string at `va`.
+pub fn context(pool: &UiStringPool, va: u32) -> String {
+    let undrawn = if UNDRAWN.contains(&(pool.prot_index, va)) {
+        ", never drawn by the game (leave it empty)"
+    } else {
+        ""
+    };
+    format!("{} overlay UI label{undrawn}", pool.label)
+}
+
 /// How a renderer finds the token whose operand byte it patches in a pooled
 /// template before drawing it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -698,6 +717,15 @@ mod tests {
         assert!(!qualifies(&[0xce]));
         assert!(!qualifies(&[0x40, 0xc1]));
         assert!(!qualifies(b"."));
+    }
+
+    #[test]
+    fn an_undrawn_string_says_so_and_sits_in_a_pool() {
+        for &(prot, va) in UNDRAWN {
+            let pool = pool_for(prot, va).expect("in a pool");
+            assert!(context(pool, va).contains("never drawn"));
+            assert!(!context(pool, 0x801C_F0F0).contains("never drawn"));
+        }
     }
 
     #[test]

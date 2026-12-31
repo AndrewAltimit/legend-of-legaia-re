@@ -24,7 +24,7 @@ pub(in crate::renderer) use mesh::{vram_vertex_attributes, vram_vertex_layout};
 pub(in crate::renderer) use scene::{color_mesh_vertex_attributes, color_mesh_vertex_layout};
 #[cfg(feature = "dlss")]
 pub(in crate::renderer) use surface::{SurfaceParts, configure_surface};
-pub(in crate::renderer) use surface::{device_descriptor, power_preference};
+pub(in crate::renderer) use surface::{device_descriptor, fixed_frame_latency, power_preference};
 
 /// Builds a static-offset uniform bind group: a one-entry `BindGroupLayout`,
 /// a `create_buffer_init` buffer, and the matching one-entry bind group.
@@ -69,6 +69,13 @@ fn make_uniform_bind_group(
     (bgl, buf, bg)
 }
 
+/// Whether a texel of `format` is four 8-bit channels, which is what
+/// [`Renderer::capture_rgba`] reads back.
+pub(crate) fn reads_as_bytes(format: wgpu::TextureFormat) -> bool {
+    use wgpu::TextureFormat as F;
+    matches!(format.remove_srgb_suffix(), F::Bgra8Unorm | F::Rgba8Unorm)
+}
+
 /// Pick the swapchain format to configure, and the format the frame is
 /// *viewed* (and so rendered) as.
 ///
@@ -88,13 +95,21 @@ fn make_uniform_bind_group(
 /// display gets. The two formats differ only when the surface offers nothing
 /// but sRGB formats, in which case the sRGB surface texture is viewed as its
 /// UNORM twin (declared in `view_formats`).
+///
+/// An 8-bit format wins wherever it stands in the list. A driver on a
+/// high-dynamic-range desktop can list `Rgba16Float` or `Rgb10a2Unorm` first,
+/// and a frame drawn through one cannot be read back as the four bytes a
+/// texel the captures (a fight's opening, a scene crossing) work on.
 pub(crate) fn choose_surface_format(
     formats: &[wgpu::TextureFormat],
 ) -> (wgpu::TextureFormat, wgpu::TextureFormat) {
-    let format = formats
-        .iter()
-        .copied()
-        .find(|f| !f.is_srgb())
+    let first = |wanted: fn(wgpu::TextureFormat) -> bool| {
+        let mut offered = formats.iter().copied();
+        offered.find(|&f| wanted(f))
+    };
+    let format = first(|f| reads_as_bytes(f) && !f.is_srgb())
+        .or_else(|| first(reads_as_bytes))
+        .or_else(|| first(|f| !f.is_srgb()))
         .unwrap_or(formats[0]);
     (format, format.remove_srgb_suffix())
 }
@@ -354,7 +369,9 @@ impl Renderer {
             adapter_line,
             surface,
             wait: std::cell::Cell::new(std::time::Duration::ZERO),
+            latency_due: std::cell::Cell::new(false),
             unseen: std::cell::Cell::new(false),
+            hidden: std::cell::Cell::new(false),
             window_overlay: std::cell::RefCell::new(None),
             device,
             queue,

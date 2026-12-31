@@ -458,6 +458,10 @@ pub(super) struct PlayWindowApp {
     pub(super) loading_shown: bool,
     /// *Automatic quality* ([`crate::window::auto_quality`]).
     pub(super) auto_quality: super::auto_quality::AutoQuality,
+    /// *Low latency* ([`crate::window::low_latency`]).
+    pub(super) low_latency: super::low_latency::LowLatencyState,
+    /// The most frames a second it draws ([`crate::window::frame_pace`]).
+    pub(super) frame_pace: super::frame_pace::FramePace,
     /// The loading window over a New Game or a card load (`load_screen`).
     pub(super) load: super::load_screen::LoadScreen,
     /// The touch-aware UI layout's reading of the on-screen controls, and

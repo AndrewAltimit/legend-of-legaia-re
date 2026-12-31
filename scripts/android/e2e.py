@@ -276,8 +276,13 @@ def axis(code, lo=-32768, hi=32767, flat=0):
 # sends (canonical names: the `uinput` command knows BTN_SOUTH, not BTN_A).
 # The codes follow the device's key layout file on the emulator (or
 # Generic.kl): pressing "south" sends what that controller's south button
-# sends. The Xbox layout file reads 0x132 as BUTTON_X and 0x134 as L1. The Retroid entry is the research's hypothesis of its default mode
+# sends. The layout file of the Xbox pad 02e0 reads 0x132 as BUTTON_X and 0x134
+# as L1. The Retroid entry is the research's hypothesis of its default mode
 # (the east button sends BUTTON_A), not a capture of the device.
+# "glyphs" is the button set the app shows for the pad: its maker's only when
+# the ids are the pad's own (crates/engine-system/src/pad_identity.rs). Other
+# makers' pads borrow 045e:02e0, so it gets the game's own set; the Series X|S
+# pad's 045e:0b13 is Xbox.
 PADS = {
     "retroid": {
         "spec": {"name": "Retroid Pocket Controller", "vid": 0x2022, "pid": 0x3001, "bus": "usb"},
@@ -291,6 +296,13 @@ PADS = {
         "buttons": {"south": "BTN_SOUTH", "east": "BTN_EAST", "west": "BTN_C", "north": "BTN_NORTH",
                     "l1": "BTN_WEST", "r1": "BTN_Z", "select": "BTN_TL", "start": "BTN_TR"},
         "triggers": ("ABS_Z", "ABS_RZ"),
+        "glyphs": "Retail",
+    },
+    "xbox-series": {
+        "spec": {"name": "Xbox Wireless Controller", "vid": 0x045E, "pid": 0x0B13, "bus": "bluetooth"},
+        "buttons": {"south": "BTN_SOUTH", "east": "BTN_EAST", "west": "BTN_NORTH", "north": "BTN_WEST",
+                    "l1": "BTN_TL", "r1": "BTN_TR", "select": "BTN_SELECT", "start": "BTN_START"},
+        "triggers": ("ABS_BRAKE", "ABS_GAS"),
         "glyphs": "Xbox",
     },
     "dualsense": {
@@ -338,6 +350,29 @@ class Pad(Uinput):
     def trigger(self, side, value):
         code = self.kind["triggers"][0 if side == "l" else 1]
         self.events(["EV_ABS", code, value])
+
+
+class NumberedPad(Uinput):
+    """A USB joystick no key layout names: Android sends BUTTON_1 and up."""
+
+    BUTTONS = ("BTN_TRIGGER", "BTN_THUMB", "BTN_THUMB2", "BTN_TOP", "BTN_TOP2", "BTN_PINKIE",
+               "BTN_BASE", "BTN_BASE2", "BTN_BASE3", "BTN_BASE4", "BTN_BASE5", "BTN_BASE6")
+
+    def __init__(self, dev):
+        super().__init__(dev, {
+            "name": "Numbered Joystick", "vid": 0x1209, "pid": 0x0002, "bus": "usb",
+            "configuration": [{"type": "UI_SET_EVBIT", "data": ["EV_KEY", "EV_ABS"]},
+                              {"type": "UI_SET_KEYBIT", "data": list(self.BUTTONS)},
+                              {"type": "UI_SET_ABSBIT", "data": ["ABS_X", "ABS_Y", "ABS_HAT0X", "ABS_HAT0Y"]}],
+            "abs_info": [axis("ABS_X"), axis("ABS_Y"), axis("ABS_HAT0X", -1, 1), axis("ABS_HAT0Y", -1, 1)]})
+
+    def tap(self, number):
+        self.events(["EV_KEY", self.BUTTONS[number], 1])
+        time.sleep(0.15)
+        self.events(["EV_KEY", self.BUTTONS[number], 0])
+        time.sleep(0.25)
+
+    hat = Pad.hat
 
 
 class KeyboardButtons(Uinput):
@@ -514,6 +549,23 @@ class Run:
         self.check("back on the screen after leaving", lit_fraction(img) > 0.2 and d.pid() == pid,
                    f"lit {lit_fraction(img):.2f}")
 
+        # A direction held as the app leaves and let go meanwhile is not
+        # held on the way back: a held one keeps moving the focus.
+        pad.events(["EV_ABS", "ABS_HAT0Y", 1])
+        time.sleep(0.3)
+        d.sh("input keyevent KEYCODE_HOME")
+        time.sleep(2)
+        pad.events(["EV_ABS", "ABS_HAT0Y", 0])
+        time.sleep(0.5)
+        self.start()
+        time.sleep(3)
+        seen = []
+        for _ in range(4):
+            seen.append(log.state("launcher")["focus"])
+            time.sleep(0.7)
+        self.check("a direction let go away from the app is not held on the way back",
+                   len(set(seen)) == 1, seen)
+
         # Suspend and resume with the power key.
         d.sh("input keyevent KEYCODE_SLEEP")
         time.sleep(3)
@@ -535,18 +587,32 @@ class Run:
         pad.close()
         log.state("launcher", touch="true")
 
-        for kind in ("xbox", "dualsense"):
+        for kind in ("xbox", "xbox-series", "dualsense"):
             p = Pad(d, kind)
             log.state("launcher", touch="false")
             # Select names the pad and does nothing on this screen.
             p.tap("select")
             st = log.state("launcher", pad_last=f"Some({PADS[kind]['glyphs']})")
-            self.check(f"{kind}: detected, named by its labels", True, st["pad_last"])
+            self.check(f"{kind}: detected, shown with the right buttons", True, st["pad_last"])
             p.trigger("r", 255)
             time.sleep(0.4)
             p.trigger("r", 0)
             p.close()
             log.state("launcher", touch="true")
+
+        # A joystick with numbered buttons: the second one is Cross.
+        p = NumberedPad(d)
+        log.wait("Buttons guessed: Numbered Joystick", timeout=30)
+        self.focus_choose_disc(p)
+        d.screenshot("numbered-joystick")
+        p.tap(1)
+        time.sleep(3)
+        top = d.sh("dumpsys window | grep mCurrentFocus")
+        self.check("a joystick with numbered buttons plays by the guess", "documentsui" in top.lower(), top.strip())
+        d.sh("input keyevent KEYCODE_BACK")
+        log.state("launcher", status="No file chosen.")
+        p.close()
+        log.state("launcher", touch="true")
 
         fp = Fingerprint(d)
         time.sleep(2)
@@ -634,7 +700,7 @@ class Run:
     def focus_choose_disc(self, pad):
         """Walk to Choose disc. Only the buttons above it are named, so one
         added below it does not turn the walk back."""
-        for _ in range(12):
+        for _ in range(20):
             focus = self.log.state("launcher")["focus"]
             if focus == "ChooseDisc":
                 return

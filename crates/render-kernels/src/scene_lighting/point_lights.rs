@@ -447,20 +447,41 @@ pub fn place_prop_lights(
     out
 }
 
+/// How near the cut a lamp starts to fade ([`nearest_lights`]), in world units:
+/// two field tiles.
+pub const LIGHT_FADE: f32 = 256.0;
+
+/// The most of the way from the nearest lamp to the cut the fade may take, so
+/// the lamps close by keep their light where many stand together.
+pub const LIGHT_FADE_SHARE: f32 = 0.6;
+
 /// The up-to-[`MAX_SCENE_LIGHTS`] lights nearest `focus` (typically the
 /// player), nearest first - the per-frame selection over
 /// [`cluster_all_scene_lights`]'s full set. Distance is measured to the
 /// light's influence sphere (`dist - radius`), so a big nearby light
 /// never loses its slot to a tiny slightly-closer one.
+///
+/// A scene can hold far more lamps than that (`uru` over two hundred), and the
+/// lamp the cut falls on changes as the player walks. Cut hard, its whole pool,
+/// shadow and halo went between two frames. So a lamp dims over the last
+/// [`LIGHT_FADE`] units before the cut, which is the place of the nearest lamp
+/// left out, and is dark when it changes hands. With no lamp left out nothing
+/// fades.
 pub fn nearest_lights(lights: &[ScenePointLight], focus: [f32; 3]) -> Vec<ScenePointLight> {
     let f = Vec3::from(focus);
+    let reach = |l: &ScenePointLight| Vec3::from(l.pos).distance(f) - l.radius;
     let mut sorted: Vec<ScenePointLight> = lights.to_vec();
-    sorted.sort_by(|a, b| {
-        let da = Vec3::from(a.pos).distance(f) - a.radius;
-        let db = Vec3::from(b.pos).distance(f) - b.radius;
-        da.total_cmp(&db)
-    });
+    sorted.sort_by(|a, b| reach(a).total_cmp(&reach(b)));
+    let cut = sorted.get(MAX_SCENE_LIGHTS).map(reach);
     sorted.truncate(MAX_SCENE_LIGHTS);
+    if let Some(cut) = cut {
+        let span = LIGHT_FADE.min(LIGHT_FADE_SHARE * (cut - reach(&sorted[0])));
+        for l in &mut sorted {
+            let t = ((cut - reach(l)) / span.max(1e-3)).clamp(0.0, 1.0);
+            let keep = t * t * (3.0 - 2.0 * t);
+            l.color = l.color.map(|c| c * keep);
+        }
+    }
     sorted
 }
 

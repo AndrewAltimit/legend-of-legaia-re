@@ -479,9 +479,9 @@ pub fn widened_ground_window(window: [i8; 4], scale: f32) -> [i8; 4] {
 /// so the visible-tile crop still applies, widened ([`widened_window`]).
 pub fn preset_only_scale(camera: &Camera) -> Option<f32> {
     (camera.distance != CameraDistance::Retail
-        && camera.manual_orbit == 0.0
-        && camera.manual_tilt == 0.0
-        && camera.manual_zoom == 1.0)
+        && camera.blended_orbit() == 0.0
+        && camera.blended_tilt() == 0.0
+        && camera.blended_zoom() == 1.0)
         .then(|| camera.blended_distance_scale())
 }
 
@@ -804,9 +804,9 @@ impl ViewCells {
 /// sense under it.
 pub fn framing_is_retail(camera: &Camera) -> bool {
     camera.distance == CameraDistance::Retail
-        && camera.manual_orbit == 0.0
-        && camera.manual_tilt == 0.0
-        && camera.manual_zoom == 1.0
+        && camera.blended_orbit() == 0.0
+        && camera.blended_tilt() == 0.0
+        && camera.blended_zoom() == 1.0
 }
 
 /// What the decoration gate needs to know about one terrain draw: its grid

@@ -784,6 +784,9 @@ bool maskedFlatQuadDropped(mat4 m, uint tsb, bool clean) {
  * and its row step the right way up (fragTopPx, frontFacing). 0 - the GL
  * default - draws the right way up. Shared by both stages. */
 uniform int u_flip_y;
+/* The band the SSAO pre-pass draws past each side of the picture, in pixels;
+ * 0 in every other pass (the native ssao_widen). */
+uniform int u_gbuf_guard;
 
 /* Snap a clip-space position down to the integer pixel of the vp_w x vp_h
  * PSX stage (320 x 240, rows top-down) - the GTE's truncated screen
@@ -1575,6 +1578,9 @@ void main() {
   v_stage_link_w = 0.0;
   v_corner_w = vec4(0.0);
   if (u_stage_link != 0) stageLink(drawMvp, gl_Position.w);
+  /* The SSAO pre-pass's viewport holds the picture and the band round it (the
+   * native ssao_widen): the picture's own pixels keep their places. */
+  if (u_gbuf_guard > 0) gl_Position.xy *= u_psx.xy / (u_psx.xy + 2.0 * float(u_gbuf_guard));
 }
 `;
 
@@ -1706,11 +1712,16 @@ uniform vec4 u_gte_sat;
 uniform float u_dither_cut_w;
 /* The scene pass drawn upside down (see the vertex stage). */
 uniform int u_flip_y;
+/* The band the SSAO pre-pass draws past each side of the picture, in pixels
+ * (see the vertex stage); 0 in every other pass. */
+uniform int u_gbuf_guard;
 
-/* gl_FragCoord the right way up: on a flipped pass the copy's row r is the
- * frame's row h - 1 - r once it is flipped back. */
+/* gl_FragCoord counted from the picture's corner, the right way up: on a
+ * flipped pass the copy's row r is the frame's row h - 1 - r once it is flipped
+ * back. */
 vec4 fragCoord() {
   vec4 c = gl_FragCoord;
+  c.xy -= float(u_gbuf_guard);
   if (u_flip_y != 0) c.y = u_psx.y - c.y;
   return c;
 }

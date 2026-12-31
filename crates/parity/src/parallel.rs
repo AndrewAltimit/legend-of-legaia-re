@@ -43,6 +43,20 @@ pub fn parallel_map<T: Sync, R: Send>(
     out.into_iter().map(|(_, r)| r).collect()
 }
 
+/// [`parallel_map`] handing each result to `sink` in input order: as it is made on one
+/// thread, and once all are there on several.
+pub fn parallel_in_order<T: Sync, R: Send>(
+    items: &[T],
+    jobs: usize,
+    f: impl Fn(&T) -> R + Sync,
+    mut sink: impl FnMut(R) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    if jobs <= 1 {
+        return items.iter().try_for_each(|i| sink(f(i)));
+    }
+    parallel_map(items, jobs, f).into_iter().try_for_each(sink)
+}
+
 /// The core count a CPU-only corpus pass uses by default.
 pub fn default_jobs() -> usize {
     std::thread::available_parallelism().map_or(1, |n| n.get().min(8))

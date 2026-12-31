@@ -81,7 +81,8 @@ pub fn identify_browser_id(id: &str) -> GlyphSet {
     }
 }
 
-fn ids_in_browser_id(id: &str) -> Option<(u16, u16)> {
+/// The vendor and product id in a browser's `Gamepad.id`.
+pub fn ids_in_browser_id(id: &str) -> Option<(u16, u16)> {
     let hex = |s: &str| {
         let s = s.trim_start();
         let end = s.find(|c: char| !c.is_ascii_hexdigit()).unwrap_or(s.len());

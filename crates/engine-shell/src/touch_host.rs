@@ -179,7 +179,7 @@ impl TouchHost {
                     };
                     presses.push((space, index, glyphs(controller)));
                 }
-                Event::Connected(name) => connected.push(name),
+                Event::Connected(name, guessed) => connected.push((name, guessed)),
                 Event::Disconnected(name) => disconnected.push(name),
                 Event::Key { code, pressed } => {
                     if pressed {

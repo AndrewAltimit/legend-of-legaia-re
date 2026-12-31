@@ -1,0 +1,26 @@
+[package]
+name = "legaia-engine-controllers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "legaia_engine_controllers"
+path = "src/lib.rs"
+
+[features]
+default = ["read"]
+# Read real controllers through gilrs. Without it (a keyboard-only window) the
+# crate is only the types a host shows controllers with.
+read = ["dep:gilrs"]
+
+[dependencies]
+legaia-engine-system.workspace = true
+log.workspace = true
+
+# Android's controllers come through the app's own activity.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+gilrs = { workspace = true, optional = true }
+
+[lints]
+workspace = true

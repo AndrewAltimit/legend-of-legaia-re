@@ -71,7 +71,7 @@
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, LazyLock, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, OnceLock, Weak};
 use std::thread::JoinHandle;
 use std::time::Instant;
 
@@ -990,6 +990,9 @@ impl Pipes {
         }
         let _ = self.cache.set(cache.clone());
         let stop = Arc::new(AtomicBool::new(false));
+        // Held by the threads, as the mark is.
+        let at_work = Arc::new(());
+        let warming = Arc::downgrade(&at_work);
         let pipes = self.declared;
         let look = Arc::new(AtomicU8::new(Look::Clean as u8));
         if warm {
@@ -1016,11 +1019,12 @@ impl Pipes {
                 let (stop, queue, ui_left) = (stop.clone(), queue.clone(), ui_left.clone());
                 let cache = cache.clone();
                 let mark = mark.clone();
+                let at_work = at_work.clone();
                 let spawned = std::thread::Builder::new()
                     .name("legaia-pipelines".into())
                     .spawn(move || {
                         WARMING.set(true);
-                        let _mark = mark;
+                        let _held = (mark, at_work);
                         while let Some(m) = modules.get(next_module.fetch_add(1, Ordering::Relaxed))
                         {
                             if stop.load(Ordering::Relaxed) {
@@ -1109,6 +1113,7 @@ impl Pipes {
             }
         }
         PipeKeeper {
+            warming,
             stop,
             look,
             cache,
@@ -1147,6 +1152,8 @@ fn warm_threads() -> usize {
 /// goes.
 pub(crate) struct PipeKeeper {
     stop: Arc<AtomicBool>,
+    /// Dangling once the last warm-up thread has ended.
+    warming: Weak<()>,
     cache: Option<Arc<Cache>>,
     /// The window's picture mode, which the warm-up reads ([`Queue`]).
     look: Arc<AtomicU8>,
@@ -1154,6 +1161,11 @@ pub(crate) struct PipeKeeper {
 }
 
 impl PipeKeeper {
+    /// Whether a warm-up thread is at work.
+    pub(crate) fn warming(&self) -> bool {
+        self.warming.strong_count() > 0
+    }
+
     /// How much of the building of the declared pipelines up to `tier` is
     /// done, of how much ([`build_weight`]): equal once every one is built.
     pub(crate) fn built(&self, tier: PipelineTier) -> (usize, usize) {

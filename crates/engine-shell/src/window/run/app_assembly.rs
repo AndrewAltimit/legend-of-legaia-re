@@ -307,6 +307,8 @@ impl PlayWindowApp {
             close_prompt: None,
             notice: None,
             auto_quality: Default::default(),
+            low_latency: Default::default(),
+            frame_pace: Default::default(),
             player_shot_pending: false,
             player_shot_key_down: false,
             focus_paused: false,

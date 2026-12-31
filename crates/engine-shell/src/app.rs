@@ -594,6 +594,8 @@ fn run_command(cmd: Cmd) -> Result<()> {
             render_scale,
             temporal_aa,
             temporal_aa_quality,
+            low_latency,
+            frame_limit,
             pillarbox_cutscenes,
             ui_layout,
             ui_layout_file,
@@ -709,7 +711,8 @@ fn run_command(cmd: Cmd) -> Result<()> {
                         )
                         .with_pillarbox(pillarbox_cutscenes)
                         .with_ui_layout(ui_layout)
-                        .with_temporal_aa(temporal_aa, temporal_aa_quality),
+                        .with_temporal_aa(temporal_aa, temporal_aa_quality)
+                        .with_pacing(low_latency, frame_limit),
                     pal_clock: pal_50hz,
                     // Held off with the rest, and known: a save made
                     // meanwhile must still say it was not taken over.
@@ -790,6 +793,7 @@ fn run_command(cmd: Cmd) -> Result<()> {
                         .with_pillarbox(pillarbox_cutscenes)
                         .with_ui_layout(ui_layout)
                         .with_temporal_aa(temporal_aa, temporal_aa_quality)
+                        .with_pacing(low_latency, frame_limit)
                         .with_display_filter(display_filter)
                         .with_texture_filter(texture_filter),
                 }

@@ -21,6 +21,8 @@ use legaia_engine_shell::window::HeadlessPlayWindow;
 use legaia_engine_system::input::PadButton;
 use legaia_engine_title::title::TitlePhase;
 
+use super::native_new_game_save_continue::scratch_dir;
+
 #[test]
 fn boot_ui_logos_title_new_game_enters_the_opening() {
     let Some(disc) = std::env::var_os("LEGAIA_DISC_BIN") else {
@@ -291,12 +293,7 @@ fn boot_ui_continue_is_reachable_on_the_arrows_with_no_save() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
         return;
     };
-    let save_dir = std::env::temp_dir().join(format!(
-        "legaia-native-front-end-no-save-{}",
-        std::process::id()
-    ));
-    let _ = std::fs::remove_dir_all(&save_dir);
-    std::fs::create_dir_all(&save_dir).expect("scratch save dir");
+    let save_dir = scratch_dir("no-save");
     let mut w = HeadlessPlayWindow::open_boot_ui_in(Path::new(&disc), "town01", None, &save_dir)
         .expect("open the boot-UI window");
     let start = PadButton::Start.mask();
@@ -353,7 +350,6 @@ fn boot_ui_continue_is_reachable_on_the_arrows_with_no_save() {
         back,
         "Circle backs out of the empty Continue screen to the title"
     );
-    let _ = std::fs::remove_dir_all(&save_dir);
 }
 
 /// The title's Continue screen is placed by the UI layout as the pause menu's

@@ -43,8 +43,11 @@
 //! needs the same table.
 
 use crate::runtime::LegaiaRuntime;
+use legaia_engine_controllers::browser::{PadReader, held_names, parse_held_names};
+use legaia_engine_system::gamepad::ButtonSpace;
 use legaia_engine_system::input::Mapping;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
 
 /// `localStorage` key the page's edited binding table round-trips through -
@@ -191,41 +194,117 @@ pub fn note_pad(space: legaia_engine_system::gamepad::ButtonSpace, id: &str) {
     }
 }
 
-/// Fold one `navigator.getGamepads()` pad through the live controller
-/// table into a PSX pad word - the fold the native window runs gilrs
-/// through (`GamepadMapping::fold_pad`).
+thread_local! {
+    /// The controllers the page reads, by `Gamepad.index`, each with the id it
+    /// was first read under.
+    static READERS: RefCell<BTreeMap<u32, (String, PadReader)>> =
+        const { RefCell::new(BTreeMap::new()) };
+}
+
+/// Read one `navigator.getGamepads()` pad: the buttons it holds, as capture
+/// names (`"Pad0,Pad12"`, `"Raw3"`), which [`gamepad_fold`] and [`pad_rebind`]
+/// take. The d-pad and the triggers are named wherever the pad has them
+/// ([`legaia_engine_controllers::browser`]).
 ///
-/// `standard` is `Gamepad.mapping === "standard"`; a pad without it folds
-/// through the table's raw half, with a d-pad read off a hat found from
-/// `rest` (the pad's axes as first seen, nothing held). `buttons` is each
-/// button's value (`1` for a pressed digital button), `axes` the axes now,
-/// `id` the pad's `Gamepad.id` (whose maker labels the prompts once it is
-/// pressed), `dead_zone` the stick's in percent (`stick_dead_zone`).
+/// `standard` is `Gamepad.mapping === "standard"`, `id` its `Gamepad.id`,
+/// `buttons` each button's value (`1` for a pressed digital one) and `axes`
+/// the axes. `user_agent` is the browser's, looked at for a pad not read
+/// before.
+#[wasm_bindgen]
+pub fn gamepad_read(
+    index: u32,
+    standard: bool,
+    id: &str,
+    user_agent: &str,
+    buttons: &[f32],
+    axes: &[f32],
+) -> String {
+    READERS.with_borrow_mut(|readers| {
+        if readers.get(&index).is_none_or(|(known, _)| known != id) {
+            let new = PadReader::new(standard, id, user_agent, buttons.len(), axes);
+            readers.insert(index, (id.to_string(), new));
+        }
+        let (_, reader) = readers.get_mut(&index).expect("just put there");
+        held_names(&reader.read(buttons, axes))
+    })
+}
+
+/// The pad at `index` left: the next one there is a new pad.
+#[wasm_bindgen]
+pub fn gamepad_forget(index: u32) {
+    READERS.with_borrow_mut(|readers| readers.remove(&index));
+}
+
+/// The pad that is not `standard` is the one the live table's guess is for,
+/// from the number of its buttons (`GamepadMapping::adopt_raw_guess`). Call
+/// it before the table is used for that pad.
+#[wasm_bindgen]
+pub fn gamepad_guess(buttons: usize) {
+    LIVE_BINDINGS.with(|c| {
+        let mut c = c.borrow_mut();
+        let m = c.0.get_or_insert_with(load_persisted_mapping);
+        m.gamepad.adopt_raw_guess(buttons);
+    });
+}
+
+/// Fold what one pad holds ([`gamepad_read`]) and its left stick through the
+/// live controller table into a PSX pad word - the fold the native window
+/// runs gilrs through.
+///
+/// `id` is the pad's `Gamepad.id`, whose maker labels the prompts once it is
+/// pressed, `dead_zone` the stick's in percent (`stick_dead_zone`).
 #[wasm_bindgen]
 pub fn gamepad_fold(
     standard: bool,
-    buttons: &[f32],
-    axes: &[f32],
-    rest: &[f32],
+    held: &str,
+    stick_x: f32,
+    stick_y: f32,
     id: &str,
     dead_zone: u8,
 ) -> u16 {
-    use legaia_engine_system::gamepad::ButtonSpace;
-    let space = if standard {
+    let stick = (stick_x, stick_y);
+    let dz = dead_zone_fraction(dead_zone);
+    let word = with_live_mapping(|m| m.gamepad.fold_held(parse_held_names(held), stick, dz));
+    if word != 0 {
+        note_pad(space_of(standard), id);
+    }
+    word
+}
+
+/// What a pad holds, in words (`"Btn 3, D-Up, Stick left"`), as the native
+/// window's Controls page says it.
+#[wasm_bindgen]
+pub fn gamepad_held_words(
+    held: &str,
+    stick_x: f32,
+    stick_y: f32,
+    id: &str,
+    dead_zone: u8,
+) -> String {
+    use legaia_engine_system::{gamepad::stick_dpad_with, pad_identity::identify_browser_id};
+    legaia_engine_controllers::watch::ControllerStatus {
+        glyphs: identify_browser_id(id),
+        held: parse_held_names(held).collect(),
+        stick: stick_dpad_with(stick_x, stick_y, dead_zone_fraction(dead_zone)),
+        ..Default::default()
+    }
+    .held_words(PICTURES.get().0)
+}
+
+fn space_of(standard: bool) -> ButtonSpace {
+    if standard {
         ButtonSpace::Standard
     } else {
         ButtonSpace::Raw
-    };
-    let dz = legaia_engine_menus::options::OptionsState {
-        stick_dead_zone: dead_zone,
+    }
+}
+
+fn dead_zone_fraction(percent: u8) -> f32 {
+    legaia_engine_menus::options::OptionsState {
+        stick_dead_zone: percent,
         ..Default::default()
     }
-    .stick_dead_zone_fraction();
-    let word = with_live_mapping(|m| m.gamepad.fold_pad(space, buttons, axes, rest, dz));
-    if word != 0 {
-        note_pad(space, id);
-    }
-    word
+    .stick_dead_zone_fraction()
 }
 
 /// What a prompt names for pad button `button`: the live table's key, or
@@ -328,10 +407,13 @@ pub fn pad_bindings_reset() {
 /// (L3 / R3 left out, as the launcher leaves them). `key` is the key name
 /// (`"Z"`), `label` what the page shows for it
 /// (`legaia_engine_system::input::key_label`: `"LBracket"` reads `[`),
-/// `pad` the controller button's label; each is empty unbound.
+/// `pad` the button's label on the controller with `Gamepad.id` `id`, whose
+/// mapping is `standard` or not; each is empty unbound.
 #[wasm_bindgen]
-pub fn pad_rebind_rows_json() -> String {
-    let session = legaia_engine_menus::key_rebind::KeyRebindSession::new(live_mapping());
+pub fn pad_rebind_rows_json(standard: bool, id: &str) -> String {
+    let mut session = legaia_engine_menus::key_rebind::KeyRebindSession::new(live_mapping());
+    let glyphs = legaia_engine_system::pad_identity::identify_browser_id(id);
+    session.set_pad_style(PICTURES.get().0.resolve(glyphs), space_of(standard));
     let rows: Vec<serde_json::Value> = session
         .rows()
         .iter()
@@ -514,17 +596,52 @@ impl LegaiaRuntime {
         pad_note_touch();
     }
 
+    /// See [`gamepad_read`].
+    pub fn gamepad_read(
+        &self,
+        index: u32,
+        standard: bool,
+        id: &str,
+        user_agent: &str,
+        buttons: &[f32],
+        axes: &[f32],
+    ) -> String {
+        gamepad_read(index, standard, id, user_agent, buttons, axes)
+    }
+
+    /// See [`gamepad_forget`].
+    pub fn gamepad_forget(&self, index: u32) {
+        gamepad_forget(index);
+    }
+
+    /// See [`gamepad_guess`].
+    pub fn gamepad_guess(&self, buttons: usize) {
+        gamepad_guess(buttons);
+    }
+
     /// See [`gamepad_fold`].
     pub fn gamepad_fold(
         &self,
         standard: bool,
-        buttons: &[f32],
-        axes: &[f32],
-        rest: &[f32],
+        held: &str,
+        stick_x: f32,
+        stick_y: f32,
         id: &str,
         dead_zone: u8,
     ) -> u16 {
-        gamepad_fold(standard, buttons, axes, rest, id, dead_zone)
+        gamepad_fold(standard, held, stick_x, stick_y, id, dead_zone)
+    }
+
+    /// See [`gamepad_held_words`].
+    pub fn gamepad_held_words(
+        &self,
+        held: &str,
+        stick_x: f32,
+        stick_y: f32,
+        id: &str,
+        dead_zone: u8,
+    ) -> String {
+        gamepad_held_words(held, stick_x, stick_y, id, dead_zone)
     }
 }
 
@@ -554,37 +671,39 @@ mod tests {
         use legaia_engine_system::input::PadButton;
         note_keyboard();
         let cross = PadButton::Cross.mask();
-        assert_eq!(gamepad_fold(true, &[1.0], &[0.0, 0.0], &[], "x", 50), cross);
+        let fold = |held: &str, x: f32, dz: u8| gamepad_fold(true, held, x, 0.0, "x", dz);
+        assert_eq!(fold("Pad0", 0.0, 50), cross);
+        assert_eq!(fold("", 0.3, 50), 0, "inside the dead zone");
+        assert_eq!(fold("", 0.3, 20), PadButton::Right.mask());
+        // A numbered pad: its own table by its button count, the d-pad off
+        // its hat.
+        let id = "054c-0268-PLAYSTATION(R)3";
+        let read = |buttons: &[f32], axes: &[f32]| gamepad_read(0, false, id, "", buttons, axes);
+        assert_eq!(read(&[0.0; 12], &[0.0; 6]), "");
+        let held = read(&[0.0, 1.0], &[0.0, 0.0, 0.0, 0.0, 0.0, -1.0]);
+        assert_eq!(held, "Raw1,Pad12");
         assert_eq!(
-            gamepad_fold(true, &[], &[0.3, 0.0], &[], "x", 50),
-            0,
-            "inside the dead zone"
+            gamepad_held_words(&held, -1.0, 0.0, id, 50),
+            "Btn 2, D-Up, Stick left"
         );
-        assert_eq!(
-            gamepad_fold(true, &[], &[0.3, 0.0], &[], "x", 20),
-            PadButton::Right.mask()
-        );
-        let rest = [0.0; 6];
-        let mut axes = rest;
-        axes[5] = -1.0;
-        assert_eq!(
-            gamepad_fold(
-                false,
-                &[0.0, 1.0],
-                &axes,
-                &rest,
-                "054c-0268-PLAYSTATION(R)3",
-                50
-            ),
-            PadButton::Circle.mask() | PadButton::Up.mask()
-        );
+        let up = PadButton::Up.mask();
+        for (buttons, button) in [(12, PadButton::Cross), (11, PadButton::Circle)] {
+            gamepad_guess(buttons);
+            let word = gamepad_fold(false, &held, 0.0, 0.0, id, 50);
+            assert_eq!(word, button.mask() | up, "{buttons} buttons");
+        }
+        let rows: Vec<serde_json::Value> =
+            serde_json::from_str(&pad_rebind_rows_json(false, id)).unwrap();
+        assert_eq!(rows[0]["pad"], "Btn 1", "Cross, as numbered on this pad");
+        gamepad_forget(0);
+        gamepad_guess(0);
         // A pad in its driver's order: the game's own names.
         assert_eq!(prompt_label("Circle").as_deref(), Some("Circle"));
         // An Xbox 360 identity is anybody's; a known pad is not; the
         // player's choice wins over both.
         use legaia_engine_system::pad_identity::ButtonPictures;
         let press = |id: &str| {
-            gamepad_fold(true, &[1.0], &[], &[], id, 50);
+            gamepad_fold(true, "Pad0", 0.0, 0.0, id, 50);
             prompt_label("Triangle").unwrap()
         };
         let generic = "Xbox 360 Controller (XInput STANDARD GAMEPAD)";
@@ -640,7 +759,7 @@ mod page_rebind_tests {
     fn a_page_rebind_lands_in_the_live_table_under_the_swap_rule() {
         pad_bindings_reset();
         let rows: Vec<serde_json::Value> =
-            serde_json::from_str(&pad_rebind_rows_json()).expect("rows");
+            serde_json::from_str(&pad_rebind_rows_json(true, "")).expect("rows");
         assert_eq!(rows.len(), PAGE_REBIND_ROWS);
         assert_eq!(rows[0]["button"], "Cross");
         let was = rows[0]["key"].as_str().unwrap().to_string();

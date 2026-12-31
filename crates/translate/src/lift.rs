@@ -4,8 +4,8 @@
 //! Every Latin-script release is 1:1 with the USA disc at the container level
 //! (see `docs/tooling/pal-localizations.md`): a USA PROT coordinate names the
 //! same logical asset on every disc, the five SCUS name tables exist id-for-id
-//! at build-shifted VAs, and the `0x1F`-segment dialog corpus pairs by position
-//! within each PROT entry. This module re-keys the source disc's text onto the
+//! at build-shifted VAs, and the lines of the `0x1F`-segment dialog corpus pair
+//! through the script of each PROT entry. This module re-keys the source disc's text onto the
 //! USA coordinate space the [importer](super::import) patches. The source may be
 //!
 //! - one of the three **measured** official PAL localizations
@@ -27,12 +27,12 @@
 //!   blind.
 //! - **Dialog** (`man:` scene-bundle MANs, `raw:` streaming-scene MANs):
 //!   structural. Each MAN is walked record by record with the field-VM
-//!   disassembler and a line is keyed `(record ordinal, ordinal among that
-//!   record's text leads)` - the same coordinate on every build, because the
-//!   script is one program with different strings (byte offsets differ - the
-//!   localized MAN repacks). A line the walk does not place falls back to the
-//!   scan ordinal (the Nth qualifying segment of the entry), which is what a
-//!   line the other disc's quality gate drops would otherwise shift.
+//!   disassembler, and the two walks of a record are aligned on the
+//!   instructions between the texts, which translation does not touch. A line
+//!   pairs only with the line the same instruction prints. Where the two
+//!   scripts differ and no line can be shown to be the counterpart, the entry
+//!   stays English and its key is listed in [`LiftReport::undecided`]. When
+//!   both discs are the USA build, a line is read at its own offset first.
 //! - **String pools** (`ui:` overlay pools, `system_text` SCUS strings,
 //!   `place_names` cells): NUL-chunk lists of the same window on both builds,
 //!   anchored on byte-identical chunks and paired by ordinal inside each
@@ -53,12 +53,13 @@ use legaia_game_tables::{item_names, new_game, spell_names};
 
 use legaia_disc_patch::disc::DiscPatcher;
 
-use super::export::{SceneManText, export_pack};
+use super::export::export_pack;
+use super::markup;
 use super::pack::LanguagePack;
-use super::{markup, segments};
 
 mod chunk_align;
 mod dialog;
+mod script_align;
 mod source_tables;
 mod string_pools;
 
@@ -71,7 +72,8 @@ use source_tables::{
     SourceBases, TABLES, locate_base, locate_party_base, looks_like_name, read_cstr, read_ptr,
 };
 use string_pools::{
-    lift_monster_names, lift_place_cells, lift_scus_pools, lift_ui_pools, pool_ref_pairs,
+    lift_monster_names, lift_place_cells, lift_pools_by_address, lift_scus_pools, lift_ui_pools,
+    pool_ref_pairs,
 };
 
 /// Per-table outcome for the lift report.
@@ -88,17 +90,20 @@ pub struct TableStat {
 /// How one dialog domain's lines were paired (counts only).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PairStats {
-    /// Lines paired **structurally**: the same `(record, ordinal)` on both
-    /// discs' clean script walks ([`walk_texts`]).
-    pub structural: usize,
-    /// Lines the walk does not reach on the USA side (operand runs, text
-    /// past a record's first decode error) or whose entry has a different
-    /// record shape on the source disc, paired by scan ordinal instead.
-    pub positional: usize,
-    /// Of the structural pairs, how many the scan-ordinal pairing would have
-    /// matched to a **different** source line - the lines an added, removed
-    /// or gate-failing segment earlier in the same entry shifted.
-    pub shifted: usize,
+    /// Pack entries of the domain.
+    pub total: usize,
+    /// Entries that took a source line. The rest are in
+    /// [`LiftReport::undecided`] and stay English.
+    pub paired: usize,
+    /// Of the entries, how many were looked up by their USA offset because
+    /// both discs are the USA build and the text had not moved.
+    pub by_offset: usize,
+}
+
+impl PairStats {
+    pub fn unpaired(&self) -> usize {
+        self.total - self.paired
+    }
 }
 
 /// Whole-lift outcome (counts only - no text).
@@ -119,15 +124,12 @@ pub struct LiftReport {
     /// `scus:party:*` entries filled.
     pub party_filled: usize,
     pub party_total: usize,
-    /// `man:` dialog: pack entries, order-paired (filled), unpaired.
-    pub man_total: usize,
-    pub man_paired: usize,
-    /// `raw:` carriers: same three.
-    pub raw_total: usize,
-    pub raw_paired: usize,
-    /// How the `man:` / `raw:` pairs were made.
-    pub man_pairing: PairStats,
-    pub raw_pairing: PairStats,
+    /// `man:` dialog (scene bundles) and `raw:` dialog (streaming scenes).
+    pub man: PairStats,
+    pub raw: PairStats,
+    /// Keys of the dialog lines left English because the two scripts differ
+    /// there and no source line could be shown to be theirs.
+    pub undecided: Vec<String>,
     /// Overlay `ui:` pool strings paired / total, and per pool.
     pub ui_paired: usize,
     pub ui_total: usize,
@@ -141,9 +143,69 @@ pub struct LiftReport {
     /// Monster names paired / total.
     pub monsters_paired: usize,
     pub monsters_total: usize,
+    /// Over the lines whose text differs from the USA disc's: ASCII letters,
+    /// and single glyph cells at `0x80` and above.
+    pub letters: usize,
+    pub high_cells: usize,
     /// Pool strings paired through a code / data reference (the rest pair by
     /// the pool's chunk list).
     pub pool_ref_paired: usize,
+}
+
+/// High cells per 100 ASCII letters from which a lift is taken to come from a
+/// redrawn font. The official translations stay under 6; a patch whose font
+/// has two-letter tiles in the accent cells is near 60.
+const CUSTOM_FONT_PERCENT: usize = 25;
+
+/// Fewer letters than this say nothing about the font.
+const CUSTOM_FONT_MIN_LETTERS: usize = 1000;
+
+impl LiftReport {
+    /// High cells per 100 ASCII letters of the lifted text.
+    pub fn high_cell_percent(&self) -> f64 {
+        100.0 * self.high_cells as f64 / self.letters.max(1) as f64
+    }
+
+    /// `true` when the text uses the cells above ASCII far more than accented
+    /// letters can account for. The source disc then draws something else in
+    /// those cells (two-letter tiles, another alphabet), and the lift reads
+    /// them as accents: the pack looks filled and is unreadable.
+    pub fn looks_like_custom_font(&self) -> bool {
+        self.letters >= CUSTOM_FONT_MIN_LETTERS
+            && self.high_cells * 100 >= self.letters * CUSTOM_FONT_PERCENT
+    }
+
+    /// Why a lift with [`looks_like_custom_font`](Self::looks_like_custom_font)
+    /// is refused, for the user.
+    pub fn custom_font_message(&self) -> String {
+        format!(
+            "the lifted text has {:.0} special glyphs per 100 letters; an accented translation \
+             has fewer than 6. This disc draws its own font in those glyph cells (two-letter \
+             tiles, for example), so the lift cannot tell which letters they stand for and the \
+             pack would be unreadable",
+            self.high_cell_percent()
+        )
+    }
+}
+
+/// Count `(ASCII letters, single cells at 0x80 and above)` in markup.
+fn count_cells(text: &str) -> (usize, usize) {
+    let (mut letters, mut high) = (0, 0);
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let mut step = c.len_utf8();
+        if c == '{'
+            && let Some(end) = rest.find('}')
+        {
+            // `{82}` is one glyph cell; `{c1:00}` is a control token.
+            high += usize::from(u8::from_str_radix(&rest[1..end], 16).is_ok_and(|b| b >= 0x80));
+            step = end + 1;
+        } else if c.is_ascii_alphabetic() {
+            letters += 1;
+        }
+        rest = &rest[step..];
+    }
+    (letters, high)
 }
 
 /// One string pool's pairing outcome.
@@ -154,39 +216,11 @@ pub struct PoolStat {
     pub total: usize,
 }
 
-impl LiftReport {
-    pub fn man_unpaired(&self) -> usize {
-        self.man_total - self.man_paired
-    }
-    pub fn raw_unpaired(&self) -> usize {
-        self.raw_total - self.raw_paired
-    }
-}
-
-/// MAN-domain segment texts of a PROT entry, in the exact scan order the pack
-/// keys follow. `allow_high` widens the gate for a PAL build's accented lines.
-fn man_seg_texts(entry: &[u8], allow_high: bool) -> Vec<(usize, Vec<u8>)> {
-    match SceneManText::locate(entry) {
-        Some(man) => segments::scan_man(&man.decoded, allow_high)
-            .iter()
-            .map(|s| {
-                (
-                    s.text_off,
-                    man.decoded[s.text_off..s.text_off + s.len].to_vec(),
-                )
-            })
-            .collect(),
-        None => Vec::new(),
-    }
-}
-
-/// Raw-carrier segment texts of a PROT entry (mirrors [`super::export`]): gated
-/// on the dialog-carrier check, skipping anything inside the compressed MAN.
-fn raw_seg_texts(entry: &[u8], allow_high: bool) -> Vec<(usize, Vec<u8>)> {
-    segments::scan_raw_carrier(entry, allow_high)
-        .iter()
-        .map(|s| (s.text_off, entry[s.text_off..s.text_off + s.len].to_vec()))
-        .collect()
+/// `true` when both discs boot the same executable: a source patched from the
+/// target's own build, whose strings stand where the target's do.
+fn same_build(target: &DiscPatcher, source: &DiscPatcher) -> Result<bool> {
+    let exe = legaia_disc_patch::disc::boot_exe_name;
+    Ok(exe(target)? == exe(source)?)
 }
 
 /// Parse the PROT entry index out of a `man:<idx>:0x..` / `raw:<idx>:0x..` key.
@@ -381,35 +415,27 @@ pub fn lift_official(
     // ---- Monster names: record for record ----
     lift_monster_names(target, source, &mut pack, &mut report);
 
-    // ---- Dialog: structural pairing per PROT entry ----
-    // Group MAN / raw pack entries by PROT index (they are already in scan
-    // order within a group, matching the USA scan the pack was built from).
-    let man_stats = fill_dialog(
+    // ---- Dialog: by the script around each line, per PROT entry ----
+    report.man = fill_dialog(
         target,
         source,
         &mut pack.sections.scene_dialog,
         DialogDomain {
-            seg_texts: man_seg_texts,
             man_of: man_of_scene,
             keys_are_entry_offsets: false,
         },
-        &mut report.man_total,
-        &mut report.man_paired,
+        &mut report.undecided,
     )?;
-    report.man_pairing = man_stats;
-    let raw_stats = fill_dialog(
+    report.raw = fill_dialog(
         target,
         source,
         &mut pack.sections.inline_text,
         DialogDomain {
-            seg_texts: raw_seg_texts,
             man_of: man_of_stream,
             keys_are_entry_offsets: true,
         },
-        &mut report.raw_total,
-        &mut report.raw_paired,
+        &mut report.undecided,
     )?;
-    report.raw_pairing = raw_stats;
 
     // ---- Overlay UI pools, SCUS system strings, place-name cells ----
     let by_ref = pool_ref_pairs(target, source, &usa_exe, &pal_exe, &exe_name, &pack);
@@ -425,6 +451,18 @@ pub fn lift_official(
     lift_scus_pools(&usa_exe, &pal_exe, drift, &by_ref, &mut pack, &mut report);
     lift_place_cells(&usa_exe, &pal_exe, drift, &mut pack, &mut report);
 
+    if same_build(target, source)? {
+        lift_pools_by_address(
+            target,
+            source,
+            &usa_exe,
+            &pal_exe,
+            &by_ref,
+            &mut pack,
+            &mut report,
+        );
+    }
+
     // The source-side text is written to fit its own slots, padded with
     // trailing spaces where a translator kept a line same-size; those spaces
     // draw nothing and only cost budget on the target, so they are dropped.
@@ -434,6 +472,14 @@ pub fn lift_official(
             if !trimmed.is_empty() && trimmed.len() != e.translation.len() {
                 e.translation.truncate(trimmed.len());
             }
+        }
+    }
+
+    for (_, entries) in pack.sections.iter() {
+        for e in entries.iter().filter(|e| e.translation != e.source) {
+            let (letters, high) = count_cells(&e.translation);
+            report.letters += letters;
+            report.high_cells += high;
         }
     }
 

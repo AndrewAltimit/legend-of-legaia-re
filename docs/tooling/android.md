@@ -60,8 +60,9 @@ python3 scripts/android/e2e.py --serial 127.0.0.1:6520 --apk app.apk [--tier dis
 Controllers are virtual kernel devices made with Android's `uinput`
 command, so they go through the system's input stack and the app's own
 detection; the harness builds a Retroid-like pad (vendor `0x2022`, Nintendo
-arrangement), an Xbox pad, a DualSense, a keyboard-like button device, a
-fingerprint reader and a multi-touch screen. What it checks comes from
+arrangement), two Xbox pads (one with an id that other makers' pads borrow,
+which shows the PlayStation's buttons), a DualSense, a keyboard-like button
+device, a fingerprint reader and a multi-touch screen. What it checks comes from
 screenshots and from the `state:` lines the app writes to logcat while the
 `debug.legaia.state` property is `1` (focus, panel, touch visibility, the
 last controller, the play window's screen, scene, frame count and rate, the
@@ -96,6 +97,21 @@ on this device, whose field draws at one or two frames a second. Its waits
 are counted in the game's own frames (the state line's `frames`), so a loaded
 host slows the tier without failing it; the wall clock only bounds each
 search.
+
+<a id="in-the-full-gate"></a>
+
+### In the full gate
+
+[`full-gate.py`](build-and-test-speed.md#the-full-gate) runs the `nodisc` tier before a merge, with the job's own build and test commands. `--only 'android-*'` runs it alone.
+
+| Setting | What it names | Default |
+|---|---|---|
+| `ANDROID_HOME` | The SDK, with the NDK and build tools | `~/.cache/legaia-android/sdk` |
+| `LEGAIA_CF_CACHE` | The unpacked device build | `~/.cache/legaia-android/cuttlefish` |
+
+`scripts/android/device-test-ready.sh` checks for the SDK, the Rust target, `javac`, Docker, `/dev/kvm`, `/dev/net/tun` and the unpacked device build. If one is missing, both steps print `[skip] Android device test NOT RUN:` with its name, they show as `SKIP`, and the gate's verdict is `PARTIAL`. The gate does not fetch the device build. `cuttlefish.sh up` does that once, and a run by hand fills the cache.
+
+### The device
 
 The device is Cuttlefish (`aosp_cf_arm64_only_phone`, Android 17), because
 Google's emulator has no aarch64 Linux build, run in a container by
@@ -441,10 +457,10 @@ turns into `LEGAIA_DIAG_UPDATE_SERVER`). It needs two release-package builds
 of two versions signed with the same key, and `adb root`:
 
 ```bash
-scripts/android/build-apk.sh 1.90.0 throwaway legend-of-legaia-1.90.0-android-arm64.apk
-scripts/android/build-apk.sh 1.91.0 throwaway legend-of-legaia-1.91.0-android-arm64.apk
+scripts/android/build-apk.sh 1.69.0 throwaway legend-of-legaia-1.69.0-android-arm64.apk
+scripts/android/build-apk.sh 1.70.0 throwaway legend-of-legaia-1.70.0-android-arm64.apk
 python3 scripts/android/e2e_update.py --serial "$LEGAIA_CF_SERIAL" \
-    --old legend-of-legaia-1.90.0-android-arm64.apk --new legend-of-legaia-1.91.0-android-arm64.apk
+    --old legend-of-legaia-1.69.0-android-arm64.apk --new legend-of-legaia-1.70.0-android-arm64.apk
 ```
 
 (`LEGAIA_ANDROID_DEV_KEY_DIR` keeps the throwaway key the same for both.) It

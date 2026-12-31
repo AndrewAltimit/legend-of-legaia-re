@@ -311,6 +311,14 @@ The restore raises **current** HP only, so the fighter can start a later leg bel
 
 Port: `muscle_dome::apply_contest_start_restore`, handed to the host by `DomeContest::take_start_restore` and applied in `World::enter_muscle_dome`, which saves the party window; `World::settle_muscle_contest` restores it.
 
+### Ailments in a contest
+
+An ailment lasts for the contest and ends with it. The battle exit skips its clear while the special-battle word has the arena bit `0x100` (`0x80046E90..0x80046EA0`), so the record keeps the whole word `+0x12E` and the next leg's setup reads it back (`0x80051718`). The settlement's copy covers the records, and the word returns to its value from before the contest.
+
+A PCSX-Redux run of a Beginner contest shows both, with Venom, Curse and the Rage passive poked into the fighter during leg 1: the word reads `0x1381` through the hub and into leg 2, and `0x0000` on the frame the contest settles. The give-up that ended the run was poked too (`_DAT_80084448 = 4`). Rage, the group `0x380`, is raised again in each leg from the worn accessory, so it also needs no clearing.
+
+Port: `World::battle_exit_party_reset` keeps the word between legs, and `World::settle_muscle_contest` restores the records and stands the ailment list and the party actors on them.
+
 <a id="contest-settlement--the-one-shot-prize"></a>
 
 ## Contest settlement and prize

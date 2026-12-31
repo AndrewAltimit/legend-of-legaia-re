@@ -244,13 +244,11 @@ impl State {
             Line::Back => self.events.push(Event::Back),
             Line::Foreground(on) => {
                 if !on {
-                    for p in self.pads.values_mut() {
-                        p.keys = 0;
-                        p.raw = 0;
-                    }
+                    self.release();
                 }
                 self.events.push(Event::Foreground(on));
             }
+            Line::Released => self.release(),
             Line::AudioFocus(on) => self.events.push(Event::AudioFocus(on)),
             Line::Insets { edges, density } => {
                 self.insets = Insets {
@@ -282,6 +280,10 @@ impl State {
         }
     }
 
+    fn release(&mut self) {
+        self.pads.values_mut().for_each(PadState::release);
+    }
+
     fn adopt(&mut self, d: Device) {
         if !self.pads.contains_key(&d.id) {
             log::info!(
@@ -291,7 +293,8 @@ impl State {
                 d.product,
                 d.sources
             );
-            self.events.push(Event::Connected(d.name.clone()));
+            self.events
+                .push(Event::Connected(d.name.clone(), input::numbered(&d)));
         }
         let id = d.id;
         self.pads.entry(id).or_default().device = d;
@@ -311,9 +314,8 @@ impl State {
             sources: source,
             ..Default::default()
         });
-        let family = input::family(&known);
         let gamepad_source = source & input::SOURCE_GAMEPAD == input::SOURCE_GAMEPAD;
-        let slot = input::button_slot(code, family).or_else(|| {
+        let slot = input::button_slot(code, &known).or_else(|| {
             let pad = self.pads.contains_key(&device) || gamepad_source;
             input::dpad_slot(code)
                 .or((code == key::DPAD_CENTER).then_some(0))
@@ -483,6 +485,7 @@ impl Platform for AndroidPlatform {
                 held: p.held(),
                 raw: p.raw,
                 stick: p.stick,
+                guessed: input::numbered(&p.device),
             })
             .collect()
     }

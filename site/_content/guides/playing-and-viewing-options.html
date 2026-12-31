@@ -32,6 +32,8 @@
       <tr><td>Aspect</td><td>Widescreen: more of the world at the sides. Match window fills the window; a fixed shape may leave side bars.</td><td>Match window</td><td>-</td></tr>
       <tr><td>Resolution</td><td>Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it.</td><td>Window</td><td>-</td></tr>
       <tr><td>Automatic quality</td><td>Where the picture runs slow for a while, turn the heaviest effects off until you close the game. Your settings stay as they are.</td><td>on</td><td>-</td></tr>
+      <tr><td>Low latency</td><td>Show a button press one screen refresh sooner. Auto does so while the computer has time to spare and stops before the picture stutters; On always does; Off never does.</td><td>Auto; Off on Android</td><td>-</td></tr>
+      <tr><td>Frame rate limit</td><td>The most frames drawn each second: the display's own rate, 120 or 60. A lower limit saves power and fan noise. The game's speed does not change.</td><td>Display</td><td>-</td></tr>
       <tr><td>UI layout</td><td>The HUD, menus and boxes in widescreen: kept 4:3, moved out to the edges, or moved and drawn larger.</td><td>Wide Large</td><td>-</td></tr>
       <tr><td>UI layout file</td><td>Your own layout (a <code>.toml</code> file) in place of Wide and Wide Large. <kbd>Enter</kbd> chooses the file and Left goes back to the built-in layouts.</td><td>none</td><td>-</td></tr>
       <tr><td>Pillarbox cutscenes</td><td>Play scripted scenes at 4:3 with black bars while the rest of the game stays widened. The bars ease in as a scene starts and out after.</td><td>off</td><td>-</td></tr>
@@ -39,6 +41,7 @@
     </tbody>
   </table>
   </div>
+  <p><em>Low latency</em> and <em>Frame rate limit</em> change when a frame is drawn, not how it looks, so they also apply with <em>No enhancements</em>. For one session, <code>--low-latency</code> takes <code>auto</code>, <code>on</code> or <code>off</code>, and <code>--frame-limit</code> takes <code>display</code>, <code>120</code> or <code>60</code>. A limit above the display's rate has no effect.</p>
   <p><a href="#window-size">Window size and scaling</a>, <a href="#widescreen">widescreen</a> and <a href="#menu-colours">menu colours</a> have more detail below. On Android a <em>Touch controls</em> section also appears, described in the <a href="android.html">Android guide</a>.</p>
 
   <h4 id="opt-graphics">Graphics</h4>
@@ -57,7 +60,7 @@
     </tbody>
   </table>
   </div>
-  <p><em>Upscale quality</em> has no effect while temporal AA is off. Temporal AA, anti-aliasing and the texture filter have no effect with the PlayStation pixel look. The choices for <em>Upscale quality</em> are Native (Native (DLAA) in a DLSS build), Quality, Balanced, Performance and Ultra Performance.</p>
+  <p><em>Upscale quality</em> is grey and has no effect while temporal AA is off. Temporal AA, anti-aliasing and the texture filter have no effect with the PlayStation pixel look. The choices for <em>Upscale quality</em>, with the share of each side the 3D is drawn at, are Native (Native (DLAA) in a DLSS build; 100%), Quality (67%), Balanced (58%), Performance (50%) and Ultra Performance (33%). Each step asks less of the graphics card than the one before it. Temporal AA itself has a cost, so Native asks more than temporal AA off.</p>
 
   <h4 id="opt-lighting">Lighting</h4>
   <div class="table-wrap">

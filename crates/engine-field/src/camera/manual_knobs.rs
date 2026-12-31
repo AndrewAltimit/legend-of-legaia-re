@@ -12,7 +12,7 @@ impl Camera {
     /// sees, including after a drag-orbit. All three terms default to `0`,
     /// so headless hosts keep the historical `yaw`-only feed bit-identical.
     pub fn compass_azimuth_units(&self) -> u16 {
-        self.compass_azimuth_with_orbit(self.manual_orbit)
+        self.compass_azimuth_with_orbit(self.blended_orbit())
     }
 
     /// [`Self::compass_azimuth_units`] for `world`'s mode: the kingdom

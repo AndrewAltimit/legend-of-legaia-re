@@ -25,7 +25,7 @@ impl Camera {
         // A cut: the smooth camera's draw lands on the new scene's pose.
         self.present = super::present::PresentLag::default();
         self.present_cut();
-        self.knob_blend = KNOB_BLEND_FULL;
+        self.reset_knobs();
         self.reset_preset_room();
         self.script_owns_focus = false;
         // The field draw context (`FUN_801DE37C`) re-stamps the visible-tile

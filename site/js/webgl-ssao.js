@@ -32,7 +32,7 @@
 (function () {
   'use strict';
 
-  /* Drawing buffers at or below this many rows run AO at full resolution
+  /* Pictures at or below this many rows run AO at full resolution
    * (`FULL_RES_MAX_HEIGHT`); above it at half on each axis. */
   const FULL_RES_MAX_HEIGHT = 540;
 
@@ -53,6 +53,8 @@ uniform vec4 u_p2;
 uniform vec4 u_p3;
 uniform vec4 u_light;
 uniform vec4 u_pass_info;
+/* The band the G-buffer holds past each side of the picture, in pixels. */
+uniform int u_guard;
 uniform highp sampler2D u_gbuf;
 uniform highp sampler2D u_ao;
 /* The G-buffer's depths alone, and its words at the pixels the AO texels
@@ -137,7 +139,11 @@ bool ssao_is_actor(vec4 g) {
   return g.w > 0.0 && dot(g.xyz, g.xyz) < 0.25;
 }
 
-ivec2 gbuf_dims() { return textureSize(u_gbuf, 0); }
+/* The picture's size: the G-buffer's without its band. */
+ivec2 gbuf_dims() { return textureSize(u_gbuf, 0) - ivec2(2 * u_guard); }
+/* The first and the last pixel the G-buffer holds. */
+ivec2 gbuf_first() { return ivec2(-u_guard); }
+ivec2 gbuf_last() { return gbuf_dims() + ivec2(u_guard - 1); }
 ivec2 ao_dims() { return textureSize(u_ao, 0); }
 
 /* A pixel counted from the top row, as the window counts, and back: the
@@ -145,14 +151,15 @@ ivec2 ao_dims() { return textureSize(u_ao, 0); }
  * the top, since none of them is its own mirror image. */
 ivec2 flip_row(ivec2 px, ivec2 dims) { return ivec2(px.x, dims.y - 1 - px.y); }
 
-/* The G-buffer word at a window pixel. A pre-pass drawn upside down, as the
+/* The G-buffer word at a window pixel, or at one in the band past the
+ * picture's edge. A pre-pass drawn upside down, as the
  * scene pass it repeats (u_view_k.w), holds its rows the other way up. */
 vec4 gbuf_at(ivec2 px) {
-  return texelFetch(u_gbuf, u_view_k.w > 0.5 ? flip_row(px, gbuf_dims()) : px, 0);
+  return texelFetch(u_gbuf, (u_view_k.w > 0.5 ? flip_row(px, gbuf_dims()) : px) + ivec2(u_guard), 0);
 }
 
 float depth_at(ivec2 px) {
-  return texelFetch(u_depth, u_view_k.w > 0.5 ? flip_row(px, gbuf_dims()) : px, 0).r;
+  return texelFetch(u_depth, (u_view_k.w > 0.5 ? flip_row(px, gbuf_dims()) : px) + ivec2(u_guard), 0).r;
 }
 
 ivec2 texel_pixel(ivec2 t) {
@@ -174,14 +181,15 @@ float contact_shadow(vec3 p, vec3 n, float s) {
   if (strength <= 0.0 || ndl <= 0.0) return 1.0;
   int steps = int(u_p3.z);
   vec3 origin = p + n * (u_p3.w * p.z);
-  ivec2 hi = gbuf_dims() - ivec2(1);
+  ivec2 lo = gbuf_first();
+  ivec2 hi = gbuf_last();
   float hit = 0.0;
   for (int i = 0; i < steps; i++) {
     float t = (float(i) + s) / float(max(steps, 1)) * u_p3.x;
     vec3 q = origin + l * t;
     if (q.z <= 0.0) break;
     ivec2 px = ivec2(floor(view_to_px(q)));
-    if (any(lessThan(px, ivec2(0))) || any(greaterThan(px, hi))) break;
+    if (any(lessThan(px, lo)) || any(greaterThan(px, hi))) break;
     float wq = depth_at(px);
     if (wq <= 0.0) continue;
     hit = max(hit, contact_hit(q.z, wq * u_view_k.z) * contact_fade(t));
@@ -201,10 +209,11 @@ void main() {
   int ns = int(u_p1.w);
   float s = spin(vec2(flip_row(ivec2(gl_FragCoord.xy), ao_dims())));
   vec2 top = vec2(flip_row(c, gbuf_dims())) + vec2(0.5);
-  ivec2 hi = gbuf_dims() - ivec2(1);
+  ivec2 lo = gbuf_first();
+  ivec2 hi = gbuf_last();
   float sum = 0.0;
   for (int i = 0; i < ns; i++) {
-    ivec2 q = clamp(ivec2(round(top + sample_offset(i, ns, s) * r)), ivec2(0), hi);
+    ivec2 q = clamp(ivec2(round(top + sample_offset(i, ns, s) * r)), lo, hi);
     q = flip_row(q, gbuf_dims());
     float wq = depth_at(q);
     if (wq <= 0.0) continue;
@@ -276,7 +285,7 @@ void main() {
 }`;
 
   const UNIFORMS = ['u_view_k', 'u_viewport', 'u_p0', 'u_p1', 'u_p2', 'u_p3',
-    'u_light', 'u_pass_info', 'u_gbuf', 'u_ao', 'u_depth', 'u_gsmall'];
+    'u_light', 'u_pass_info', 'u_guard', 'u_gbuf', 'u_ao', 'u_depth', 'u_gsmall'];
   /* Texture units the passes bind, clear of the scene program's own (VRAM
    * on 0, the lamp shadow array beside it), so handing the frame back to
    * the scene's blend pass needs no rebinding. */
@@ -357,23 +366,27 @@ void main() {
       this.targets = null;
     }
 
-    _ensure(w, h) {
-      if (this.targets && this.targets.w === w && this.targets.h === h) return;
+    _ensure(w, h, guard, shownH) {
+      const had = this.targets;
+      /* By the whole picture, as the window does: a 3D half drawn smaller than
+       * it (the upscale quality) must not cost more AO. */
+      const d = shownH <= FULL_RES_MAX_HEIGHT ? 1 : 2;
+      if (had && had.w === w && had.h === h && had.guard === guard && had.d === d) return;
       this._free();
       const gl = this.gl;
-      const d = h <= FULL_RES_MAX_HEIGHT ? 1 : 2;
       const aw = Math.ceil(w / d), ah = Math.ceil(h / d);
+      const gw = w + 2 * guard, gh = h + 2 * guard;
       const depth = gl.createRenderbuffer();
       gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h);
+      gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, gw, gh);
       gl.bindRenderbuffer(gl.RENDERBUFFER, null);
-      const gbuf = this._tex(w, h, gl.RGBA32F, gl.RGBA, gl.FLOAT);
-      const word = this._tex(w, h, gl.R32F, gl.RED, gl.FLOAT);
+      const gbuf = this._tex(gw, gh, gl.RGBA32F, gl.RGBA, gl.FLOAT);
+      const word = this._tex(gw, gh, gl.R32F, gl.RED, gl.FLOAT);
       const gsmall = this._tex(aw, ah, gl.RGBA32F, gl.RGBA, gl.FLOAT);
       const a = this._tex(aw, ah, gl.R8, gl.RED, gl.UNSIGNED_BYTE);
       const b = this._tex(aw, ah, gl.R8, gl.RED, gl.UNSIGNED_BYTE);
       this.targets = {
-        w, h, d, aw, ah, depth, gbuf, word, gsmall, a, b,
+        w, h, guard, d, aw, ah, depth, gbuf, word, gsmall, a, b,
         gbufFbo: this._fbo(gbuf, depth, word),
         aoFbo: this._fbo(a, null, gsmall),
         aFbo: this._fbo(a, null),
@@ -381,16 +394,27 @@ void main() {
       };
     }
 
-    /* Bind and clear the G-buffer for the scene's pre-pass draws: depth to
+    /* How far past each side of a picture `h` pixels high the pre-pass draws:
+     * the longest AO radius and the sample's rounding, made even. With nothing
+     * there to read, a wall's shade at the border came and went with the wall
+     * (`legaia_render_kernels::ssao::guard_px`). */
+    static guardPx(frame, h) {
+      const reach = Math.ceil(Math.fround(frame[9] * h)) + 1;
+      return reach + reach % 2;
+    }
+
+    /* Bind and clear the G-buffer, `guard` pixels wider than the picture on
+     * each side, for the scene's pre-pass draws: depth to
      * the far plane, every texel empty (`w = 0`, which the passes read as
-     * "no surface" and leave unoccluded). Returns false when the drawing
+     * "no surface" and leave unoccluded). `shownH` is the height of the picture
+     * the frame ends up in, `h` or more. Returns false when the drawing
      * buffer is empty. */
-    beginPrepass(w, h) {
+    beginPrepass(w, h, guard, shownH) {
       const gl = this.gl;
       if (!(w > 0 && h > 0)) return false;
-      this._ensure(w, h);
+      this._ensure(w, h, guard, shownH);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.targets.gbufFbo);
-      gl.viewport(0, 0, w, h);
+      gl.viewport(0, 0, w + 2 * guard, h + 2 * guard);
       gl.clearColor(0, 0, 0, 0);
       gl.clearDepth(1.0);
       gl.depthMask(true);
@@ -412,6 +436,7 @@ void main() {
       gl.uniform4fv(L.u_p3, frame.subarray(16, 20));
       gl.uniform4fv(L.u_light, frame.subarray(20, 24));
       gl.uniform4fv(L.u_pass_info, passInfo);
+      gl.uniform1i(L.u_guard, this.targets.guard);
       gl.activeTexture(gl.TEXTURE0 + UNIT_GBUF);
       gl.bindTexture(gl.TEXTURE_2D, this.targets.gbuf);
       gl.uniform1i(L.u_gbuf, UNIT_GBUF);

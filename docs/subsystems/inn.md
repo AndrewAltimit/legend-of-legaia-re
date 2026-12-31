@@ -68,6 +68,20 @@ and a `0x3F` transition whose destination name is `DREAM@@` - the inn dream
 sequences. So cost prompt, gate, debit, restore, and dream hand-off are all
 one field-VM dialogue; no menu-overlay sub-screen is involved in retail.
 
+## What a rest restores
+
+One script op does the healing, `4C 82 <slot>` (`0x801E206C..0x801E20A4` in the field overlay). It copies the record's maximum HP and maximum MP over the current values (`sh v1,0x6ce(v0)` / `sh a0,0x6d2(v0)`) and writes nothing else.
+
+| Field of the character record | After a rest |
+|---|---|
+| HP `+0x106`, MP `+0x10A` | full |
+| AP gauge `+0x10E` | unchanged |
+| Ailment word `+0x12E` | unchanged |
+
+No ailment reaches the field, so there is nothing for an inn to cure. The battle exit clears the word of every member, stands a member at 0 HP up at 1 (`0x80046EA0..0x80046ECC`), and skips the clear only for an arena leg. The arena's settlement then [puts the old records back](minigame-muscle-dome.md#ailments-in-a-contest). So an inn never meets a poisoned or a fallen member.
+
+Every rest in the game uses this op: 221 of them in 33 scenes, counted with `asset field-op-census`. They are the inns, the free rests such as Val's and Nene's at Vahn's house (`town01` `P1[32]`, `town0b` `P1[38]`, `town0c` `P1[23]`), and the nights and healings of the story. The slot is a literal, so a record heals exactly the members it names: `map01` `P2[41]` names two.
+
 ## The trigger: the picker's own jump table
 
 There is no "this dialogue is an inn" test anywhere - no opcode, no flag, no

@@ -35,6 +35,10 @@ foreign = ["cheats", "gamedata"]
 role = "the on-screen controls of a touch device: layout, fingers, visibility, picture"
 deps = ["engine-system"]
 
+[crates.engine-controllers]
+role = "the desktop's and the pages' controllers: which buttons a pad has, the library's faults and reopening"
+deps = ["engine-system"]
+
 [crates.engine-dialog]
 role = "dialog pager and text balloon"
 deps = []

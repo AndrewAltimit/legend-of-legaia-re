@@ -186,8 +186,9 @@ exists only to feed the screen-space pass:
    exactly the opaque fragments the frame shows. The depth stands apart because the AO
    pass reads many pixels far apart and needs only their depth, and the normals are half
    floats because the pre-pass writes every pixel of the picture. The page's scene shader
-   writes the same depth target beside a full word of normal and depth. The pre-pass
-   borrows the main depth target, which the main pass clears again.
+   writes the same depth target beside a full word of normal and depth. The
+   G-buffer is wider than the picture on every side, so the pre-pass has a depth buffer of
+   its own ([the band](#the-band-past-the-picture)).
 2. **AO** - per pixel, twelve samples on a golden-angle spiral rotated by
    interleaved gradient noise. It also writes the G-buffer word of the pixel each texel
    stands for into a target of the AO's size, which the blur and the upsample read. The
@@ -203,6 +204,19 @@ exists only to feed the screen-space pass:
    draw after it, so water, glass, halos, sprites, effects and the HUD never
    darken; pixels the pre-pass left empty (sky, backdrops, the letterbox)
    take `1`.
+
+<a id="the-band-past-the-picture"></a>
+
+**The band past the picture.** The AO samples and the contact march read the G-buffer up
+to `MAX_RADIUS_FRAC` (7%) of the picture's height away. With nothing past the edge to
+read, the shade under an eave or at a wall's foot disappears as soon as the roof or the
+wall leaves the picture, and flickers along the border as the camera moves. The pre-pass
+therefore draws a band of `ssao::guard_px` pixels round the picture: its vertex entry
+scales the corners into the wider viewport as its last step (`ssao_widen`;
+`u_gbuf_guard` on the page), and its fragments count their position from the picture's
+corner, so the picture's own pixels keep their places and their discards. The AO, the blur
+and the apply cover the picture alone. Temporal AA with SSAO off has no use for the band
+and runs the pre-pass at the picture's size on the main depth target.
 
 **Characters receive none.** On a character mesh the estimator reads the mesh's own
 folds (an arm against the torso, a chin over the neck) as crevices and paints shadows
@@ -245,7 +259,9 @@ includes the native `320 x 240` frame: a half-resolution texel there would
 span two stage pixels, and PSX mode's snapped edges walking across it read
 as shimmer. Larger targets run AO and the blur at half resolution on each
 axis and upsample with a joint-bilateral blend (bilinear weights times the
-blur's depth and normal terms). The AO is applied after the PSX dither, so in
+blur's depth and normal terms). The size that counts is the whole picture's,
+also where temporal AA draws the 3D smaller, so a lower upscale quality never
+costs more AO. The AO is applied after the PSX dither, so in
 PSX mode it is a smooth term over the 15-bit frame.
 
 **Contact shadows.** These are part of the AO term, under the same toggle. While

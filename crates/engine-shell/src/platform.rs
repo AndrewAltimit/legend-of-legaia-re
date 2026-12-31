@@ -33,6 +33,8 @@ pub struct Controller {
     pub raw: u32,
     /// The left stick, right- and down-positive.
     pub stick: (f32, f32),
+    /// Nobody names its buttons: they are numbers, all in `raw`.
+    pub guessed: bool,
 }
 
 /// What happened since the last [`Platform::poll_events`].
@@ -45,7 +47,8 @@ pub enum Event {
         index: usize,
         raw: bool,
     },
-    Connected(String),
+    /// A controller came: its name, and [`Controller::guessed`].
+    Connected(String, bool),
     Disconnected(String),
     /// A key of a real keyboard.
     Key {

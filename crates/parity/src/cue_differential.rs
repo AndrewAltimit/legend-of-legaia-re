@@ -18,7 +18,9 @@ use psx_ram_image::ScenarioManifest;
 use psx_retail_exec::{Cpu, GP, RA, RETURN_SENTINEL, Stop};
 
 use crate::audio_sweep::{EngineAudio, excluded_state};
-use crate::retail_compare::{StateClass, enumerate_corpus, read_retail, run_engine_listening_with};
+use crate::retail_compare::{
+    CorpusEntry, RetailObs, StateClass, enumerate_corpus, read_retail, run_engine_listening_with,
+};
 
 const DRAINER: u32 = 0x8001_6B6C;
 /// The drainer's first call past the ring walk: here the run stops.
@@ -280,6 +282,76 @@ pub struct CueDifferentialArgs {
     /// them.
     #[arg(long)]
     pub staged: bool,
+    /// States compared at once; the output is the same at any count.
+    #[arg(long, default_value_t = 1)]
+    pub jobs: usize,
+}
+
+/// The files every comparison of a run reads.
+struct Disc {
+    extracted: std::path::PathBuf,
+    scus: Vec<u8>,
+    cdname: legaia_prot::cdname::IndexMap,
+}
+
+/// What one state's comparison came to, with its lines as they are printed.
+#[derive(Default)]
+struct Outcome {
+    lines: Vec<String>,
+    total: usize,
+    same: usize,
+    bad_categories: usize,
+}
+
+/// A state of the kind this run compares, off its save, with its RAM and sound RAM; `None`
+/// for any other.
+#[allow(clippy::type_complexity)]
+fn load(
+    entry: &CorpusEntry,
+    disc: &Disc,
+    want_battle: bool,
+) -> Result<Option<(RetailObs, Vec<u8>, Option<Vec<u8>>)>> {
+    let Ok(mut obs) = read_retail(entry, &disc.scus) else {
+        return Ok(None);
+    };
+    obs.settle_on_loaded_scene(&disc.cdname);
+    let battle = obs.class == StateClass::Battle;
+    // A menu screen keys its cues over the field it froze, and a
+    // minigame over its venue: both are seeded as the sweep seeds them.
+    if want_battle != battle
+        || !(battle
+            || matches!(
+                obs.class,
+                StateClass::Field | StateClass::WorldMap | StateClass::Menu | StateClass::Minigame
+            ))
+    {
+        return Ok(None);
+    }
+    let (ram, spu_ram) = if entry.emulator == "mednafen" {
+        let st = psx_mednafen::SaveState::from_path(&entry.path)?;
+        let spu = psx_mednafen::PsxSpu::new(&st)
+            .spu_ram_bytes()
+            .map(<[u8]>::to_vec);
+        (st.main_ram()?.to_vec(), spu)
+    } else {
+        let (st, _) = psx_pcsx_redux::gpu::load_with_scus(&entry.path, &disc.scus)?;
+        let raw = std::fs::read(&entry.path)?;
+        let spu = psx_pcsx_redux::sstate_payload(&raw)
+            .ok()
+            .and_then(|p| psx_pcsx_redux::SpuView::from_payload(&p))
+            .map(|v| v.ram);
+        (st.main_ram().to_vec(), spu)
+    };
+    // The front end (no track word yet) runs no field to key over.
+    if obs.class == StateClass::Menu && ram[0x7B_AC8..0x7B_ACA] == [0, 0] {
+        return Ok(None);
+    }
+    Ok(Some((obs, ram, spu_ram)))
+}
+
+/// The cells naming the battle's monsters.
+fn formation(ram: &[u8]) -> &[u8] {
+    &ram[0x7B_D0C..0x7B_D10]
 }
 
 pub fn run(args: CueDifferentialArgs) -> Result<()> {
@@ -287,152 +359,52 @@ pub fn run(args: CueDifferentialArgs) -> Result<()> {
     let manifest = ScenarioManifest::from_path(&m.context("no scripts/scenarios.toml")?)?;
     let library = l.context("no save library")?;
     let extracted = e.context("no extracted disc")?;
-    let scus = std::fs::read(extracted.join("SCUS_942.54")).context("read SCUS_942.54")?;
-    let cdname = legaia_prot::cdname::parse(&extracted.join("CDNAME.TXT"))?;
-    let mut scenes = BTreeSet::new();
-    let (mut total, mut same) = (0usize, 0usize);
-    let mut bad_categories = 0usize;
+    let disc = Disc {
+        scus: std::fs::read(extracted.join("SCUS_942.54")).context("read SCUS_942.54")?,
+        cdname: legaia_prot::cdname::parse(&extracted.join("CDNAME.TXT"))?,
+        extracted,
+    };
     let mut entries = enumerate_corpus(&manifest, &library);
     entries.sort_by(|a, b| a.label.cmp(&b.label));
-    for entry in entries {
-        if excluded_state(&entry)
-            || args
+    entries.retain(|entry| {
+        !excluded_state(entry)
+            && args
                 .filter
                 .as_deref()
-                .is_some_and(|f| !f.split(',').any(|p| entry.label.contains(p)))
-        {
-            continue;
-        }
-        let Ok(mut obs) = read_retail(&entry, &scus) else {
-            continue;
-        };
-        obs.settle_on_loaded_scene(&cdname);
-        let battle = obs.class == StateClass::Battle;
-        // A menu screen keys its cues over the field it froze, and a
-        // minigame over its venue: both are seeded as the sweep seeds them.
-        if args.battle != battle
-            || !(battle
-                || matches!(
-                    obs.class,
-                    StateClass::Field
-                        | StateClass::WorldMap
-                        | StateClass::Menu
-                        | StateClass::Minigame
-                ))
-        {
-            continue;
-        }
-        let (mut ram, spu_ram) = if entry.emulator == "mednafen" {
-            let st = psx_mednafen::SaveState::from_path(&entry.path)?;
-            let spu = psx_mednafen::PsxSpu::new(&st)
-                .spu_ram_bytes()
-                .map(<[u8]>::to_vec);
-            (st.main_ram()?.to_vec(), spu)
-        } else {
-            let (st, _) = psx_pcsx_redux::gpu::load_with_scus(&entry.path, &scus)?;
-            let raw = std::fs::read(&entry.path)?;
-            let spu = psx_pcsx_redux::sstate_payload(&raw)
-                .ok()
-                .and_then(|p| psx_pcsx_redux::SpuView::from_payload(&p))
-                .map(|v| v.ram);
-            (st.main_ram().to_vec(), spu)
-        };
-        // A state with no sound RAM compares registers alone: both digests
-        // are dropped below.
-        let has_spu = spu_ram.is_some();
-        let spu_ram = spu_ram.unwrap_or_default();
-        // The front end (no track word yet) runs no field to key over.
-        if obs.class == StateClass::Menu && ram[0x7B_AC8..0x7B_ACA] == [0, 0] {
-            continue;
-        }
-        let formation: Vec<u8> = ram[0x7B_D0C..0x7B_D10].to_vec();
-        let scene_key = if battle {
-            format!("{formation:02x?}")
-        } else {
-            obs.scene.clone()
-        };
-        if !args.all_states && !scenes.insert(scene_key) {
-            continue;
-        }
-        if battle {
-            categories(&ram, &formation, &entry.label, &mut bad_categories);
-            route_monster_rows(&mut ram);
-        }
-        let mut retail = RetailDrainer::new(&ram, spu_ram);
-        let mut ids: Vec<u16> = (0..STATIC_CUES).collect();
-        if retail.has_runtime_bank() {
-            let rows = if battle {
-                battle_rows(&ram).map_or(RUNTIME_ROWS, |(_, n)| n)
+                .is_none_or(|f| f.split(',').any(|p| entry.label.contains(p)))
+    });
+    // What each state stands for, then the first of each kind, whatever order they were read in.
+    let kinds = crate::parallel::parallel_map(&entries, args.jobs, |entry| {
+        Ok(load(entry, &disc, args.battle)?.map(|(obs, ram, _)| {
+            if args.battle {
+                format!("{:02x?}", formation(&ram))
             } else {
-                scene_row_count(&ram).max(RUNTIME_ROWS)
-            };
-            ids.extend(RUNTIME_BASE..RUNTIME_BASE + rows);
-        }
-        let probe = CueProbe {
-            ids: ids.clone(),
-            mono: ram
-                .get(0x1C_E330..0x1C_E332)
-                .is_some_and(|b| i16::from_le_bytes([b[0], b[1]]) == 1),
-            ..Default::default()
-        };
-        // The listening run hands the probe back filled.
-        let heard = if battle {
-            battle_probe(&extracted, &ram, &formation, probe)
-        } else if obs.class == StateClass::Minigame {
-            crate::retail_compare::run_minigame_listening(&extracted, &obs, &cdname, Some(probe))
-                .map(|heard| heard.cue_probe.map(|p| p.keyed).unwrap_or_default())
-        } else {
-            run_engine_listening_with(&extracted, &obs, Some(probe))
-                .map(|(_, heard)| heard.cue_probe.map(|p| p.keyed).unwrap_or_default())
-        };
-        let keyed = match heard {
-            Ok(k) => k,
-            Err(err) => {
-                println!("{} ({}): [seed failed] {err:#}", entry.label, obs.scene);
-                continue;
+                obs.scene
             }
-        };
-        let mut lines = Vec::new();
-        let (mut row_total, mut row_same) = (0, 0);
-        for id in ids {
-            let audible = |v: &Vec<CueVoice>| {
-                v.iter()
-                    .filter(|c| c.0 != (0, 0))
-                    .map(|c| (c.0, c.1, c.2, if has_spu { c.3 } else { 0 }, c.4))
-                    .collect::<Vec<_>>()
-            };
-            let r = audible(&retail.key(id)?);
-            let staged = args.staged.then(|| (retail.row(id), retail.staged()));
-            let p = audible(&keyed.get(&id).cloned().unwrap_or_default());
-            // Past the end of a runtime bank retail keys whatever follows.
-            if id >= RUNTIME_BASE && p.is_empty() {
-                continue;
-            }
-            row_total += 1;
-            if r == p {
-                row_same += 1;
-            } else {
-                lines.push(format!("    {id:#05x}: retail {r:x?} port {p:x?}"));
-                if let Some((row, staged)) = staged {
-                    lines.push(format!("           row {row:02x?} staged {staged:02x?}"));
-                }
-            }
-        }
-        total += row_total;
-        same += row_same;
-        println!(
-            "{} ({}): {row_same}/{row_total} cues alike{}",
-            entry.label,
-            obs.scene,
-            match ram[0x7B_A88] {
-                0 => String::new(),
-                _ => " [forced channel latch up]".to_string(),
-            }
-        );
-        for l in lines.iter().take(args.keep) {
-            println!("{l}");
+        }))
+    });
+    let mut scenes = BTreeSet::new();
+    let mut picked = Vec::new();
+    for (entry, kind) in entries.into_iter().zip(kinds) {
+        let kind: Result<Option<String>> = kind;
+        if kind?.is_some_and(|k| args.all_states || scenes.insert(k)) {
+            picked.push(entry);
         }
     }
+    let (mut total, mut same, mut bad_categories) = (0, 0, 0);
+    crate::parallel::parallel_in_order(
+        &picked,
+        args.jobs,
+        |entry| compare(entry, &disc, &args),
+        |out| {
+            let out = out?;
+            total += out.total;
+            same += out.same;
+            bad_categories += out.bad_categories;
+            out.lines.iter().for_each(|l| println!("{l}"));
+            Ok(())
+        },
+    )?;
     println!("cue-differential: {same}/{total}");
     if args.battle {
         println!("loader category disagreements: {bad_categories}");
@@ -440,11 +412,110 @@ pub fn run(args: CueDifferentialArgs) -> Result<()> {
     Ok(())
 }
 
+/// Every cue of `entry` keyed both ways.
+fn compare(entry: &CorpusEntry, disc: &Disc, args: &CueDifferentialArgs) -> Result<Outcome> {
+    let mut out = Outcome::default();
+    let Some((obs, mut ram, spu_ram)) = load(entry, disc, args.battle)? else {
+        return Ok(out);
+    };
+    let battle = args.battle;
+    let formation = formation(&ram).to_vec();
+    // A state with no sound RAM compares registers alone: both digests
+    // are dropped below.
+    let has_spu = spu_ram.is_some();
+    let spu_ram = spu_ram.unwrap_or_default();
+    if battle {
+        categories(&ram, &formation, &entry.label, &mut out);
+        route_monster_rows(&mut ram);
+    }
+    let mut retail = RetailDrainer::new(&ram, spu_ram);
+    let mut ids: Vec<u16> = (0..STATIC_CUES).collect();
+    if retail.has_runtime_bank() {
+        let rows = if battle {
+            battle_rows(&ram).map_or(RUNTIME_ROWS, |(_, n)| n)
+        } else {
+            scene_row_count(&ram).max(RUNTIME_ROWS)
+        };
+        ids.extend(RUNTIME_BASE..RUNTIME_BASE + rows);
+    }
+    let probe = CueProbe {
+        ids: ids.clone(),
+        mono: ram
+            .get(0x1C_E330..0x1C_E332)
+            .is_some_and(|b| i16::from_le_bytes([b[0], b[1]]) == 1),
+        ..Default::default()
+    };
+    // The listening run hands the probe back filled.
+    let heard = if battle {
+        battle_probe(&disc.extracted, &ram, &formation, probe, &mut out)
+    } else if obs.class == StateClass::Minigame {
+        crate::retail_compare::run_minigame_listening(
+            &disc.extracted,
+            &obs,
+            &disc.cdname,
+            Some(probe),
+        )
+        .map(|heard| heard.cue_probe.map(|p| p.keyed).unwrap_or_default())
+    } else {
+        run_engine_listening_with(&disc.extracted, &obs, Some(probe))
+            .map(|(_, heard)| heard.cue_probe.map(|p| p.keyed).unwrap_or_default())
+    };
+    let keyed = match heard {
+        Ok(k) => k,
+        Err(err) => {
+            out.lines.push(format!(
+                "{} ({}): [seed failed] {err:#}",
+                entry.label, obs.scene
+            ));
+            return Ok(out);
+        }
+    };
+    let mut lines = Vec::new();
+    let (mut row_total, mut row_same) = (0, 0);
+    for id in ids {
+        let audible = |v: &Vec<CueVoice>| {
+            v.iter()
+                .filter(|c| c.0 != (0, 0))
+                .map(|c| (c.0, c.1, c.2, if has_spu { c.3 } else { 0 }, c.4))
+                .collect::<Vec<_>>()
+        };
+        let r = audible(&retail.key(id)?);
+        let staged = args.staged.then(|| (retail.row(id), retail.staged()));
+        let p = audible(&keyed.get(&id).cloned().unwrap_or_default());
+        // Past the end of a runtime bank retail keys whatever follows.
+        if id >= RUNTIME_BASE && p.is_empty() {
+            continue;
+        }
+        row_total += 1;
+        if r == p {
+            row_same += 1;
+        } else {
+            lines.push(format!("    {id:#05x}: retail {r:x?} port {p:x?}"));
+            if let Some((row, staged)) = staged {
+                lines.push(format!("           row {row:02x?} staged {staged:02x?}"));
+            }
+        }
+    }
+    out.total = row_total;
+    out.same = row_same;
+    out.lines.push(format!(
+        "{} ({}): {row_same}/{row_total} cues alike{}",
+        entry.label,
+        obs.scene,
+        match ram[0x7B_A88] {
+            0 => String::new(),
+            _ => " [forced channel latch up]".to_string(),
+        }
+    ));
+    out.lines.extend(lines.into_iter().take(args.keep));
+    Ok(out)
+}
+
 /// Each seated monster's category byte at render node `+0x80` against the port's
 /// rule over the formation cells, and each dispatcher write it could have left in
 /// the `bse.dat` rows: retail's `+4` column holds an authored default or a value the
 /// router wrote, so anything else names a writer the port does not have.
-fn categories(ram: &[u8], formation: &[u8], label: &str, bad: &mut usize) {
+fn categories(ram: &[u8], formation: &[u8], label: &str, out: &mut Outcome) {
     let at = |va: u32| (va & 0x1F_FFFF) as usize;
     let rd32 = |va: u32| {
         ram.get(at(va)..at(va) + 4)
@@ -470,8 +541,10 @@ fn categories(ram: &[u8], formation: &[u8], label: &str, bad: &mut usize) {
         let want = legaia_engine_core::world::monster_sound_category(&ids, u16::from(cell));
         seen.push((cell, byte));
         if byte != want {
-            *bad += 1;
-            println!("  category {label}: seat {i} id {cell:#x} retail {byte} port {want}");
+            out.bad_categories += 1;
+            out.lines.push(format!(
+                "  category {label}: seat {i} id {cell:#x} retail {byte} port {want}"
+            ));
         }
     }
     // The party seats and the summon seat, which the loader reaches through its
@@ -484,7 +557,9 @@ fn categories(ram: &[u8], formation: &[u8], label: &str, bad: &mut usize) {
             (node >= 0x8000_0000).then(|| (seat, ram[at(node + 0x80)]))
         })
         .collect();
-    println!("  categories {label} {formation:02x?}: {seen:02x?} others {others:?}");
+    out.lines.push(format!(
+        "  categories {label} {formation:02x?}: {seen:02x?} others {others:?}"
+    ));
 }
 
 /// Record 0 of the battle's `bse.dat` in `ram`, and how many rows it holds:
@@ -561,6 +636,7 @@ fn battle_probe(
     ram: &[u8],
     formation: &[u8],
     mut probe: CueProbe,
+    out: &mut Outcome,
 ) -> Result<BTreeMap<u16, Vec<CueVoice>>> {
     use legaia_engine_mode::sfx_residency::SharedRegionBank;
     let cfg = legaia_engine_session::session::BootConfig {
@@ -620,9 +696,9 @@ fn battle_probe(
                 })
         });
         if let Some(named) = named.filter(|&n| n != usize::from(*bank)) {
-            println!(
+            out.lines.push(format!(
                 "  slot {slot} holds monster.snd bank {named:#x}, not the formation's {bank:#x}"
-            );
+            ));
             *bank = named as u16;
         }
     }

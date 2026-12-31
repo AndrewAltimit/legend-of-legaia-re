@@ -31,7 +31,7 @@ use legaia_engine_shell::window::HeadlessPlayWindow;
 use legaia_engine_system::input::PadButton;
 
 use super::native_new_game_save_continue::{
-    FACING_PROBES, PadLog, free_roam, mask, new_game_to_free_roam,
+    FACING_PROBES, PadLog, ScratchDir, free_roam, mask, new_game_to_free_roam, scratch_dir,
 };
 
 /// Mei's front door: the `.MAP` object whose record is `P0[1]`.
@@ -46,27 +46,29 @@ const BLACKBOARD_PARKED: [u8; 7] = [0x31, 0x32, 0x41, 0x42, 0x33, 0x34, 0x35];
 /// `(127, 127)`'s tile centre: the off-map hide box.
 const HIDE_BOX: (i16, i16) = (0x3FC0, 0x3FC0);
 /// The `P2[5]` measuring beat.
-const MEASURING_RECORD: usize = 5;
+pub(super) const MEASURING_RECORD: usize = 5;
 
 fn disc() -> Option<PathBuf> {
     std::env::var_os("LEGAIA_DISC_BIN").map(PathBuf::from)
 }
 
-/// A New Game played to free roam in the Genesis Tree garden.
-fn new_game(disc: &std::path::Path, tag: &str) -> (HeadlessPlayWindow, PadLog) {
-    let save_dir = std::env::temp_dir().join(format!("legaia-rimelm-{tag}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&save_dir);
-    std::fs::create_dir_all(&save_dir).expect("scratch save dir");
+/// A New Game played to free roam in the Genesis Tree garden, and the save directory its
+/// window is open on.
+pub(super) fn new_game(
+    disc: &std::path::Path,
+    tag: &str,
+) -> (ScratchDir, HeadlessPlayWindow, PadLog) {
+    let save_dir = scratch_dir(&format!("rimelm-{tag}"));
     let mut w = HeadlessPlayWindow::open_boot_ui_in(disc, "town01", None, &save_dir)
         .expect("open the boot-UI window");
     let mut log = PadLog::default();
     new_game_to_free_roam(&mut w, &mut log);
-    (w, log)
+    (save_dir, w, log)
 }
 
 /// Mash Cross through whatever holds the pad until free roam is back, up to
 /// `frames` frames. `true` once it is.
-fn play_out(w: &mut HeadlessPlayWindow, log: &mut PadLog, frames: u32) -> bool {
+pub(super) fn play_out(w: &mut HeadlessPlayWindow, log: &mut PadLog, frames: u32) -> bool {
     let mut settled = 0;
     for f in 0..frames {
         if free_roam(w) {
@@ -86,7 +88,7 @@ fn play_out(w: &mut HeadlessPlayWindow, log: &mut PadLog, frames: u32) -> bool {
 
 /// Play the Genesis Tree beat (`P2[4]`): the player stepped onto its walk-on
 /// band below the garden gate, the beat played out.
-fn play_mei_beat(w: &mut HeadlessPlayWindow, log: &mut PadLog) {
+pub(super) fn play_mei_beat(w: &mut HeadlessPlayWindow, log: &mut PadLog) {
     w.session_mut().host.world.seat_player_at_tile(20, 28);
     log.frame(w, 0);
     w.session_mut().host.world.seat_player_at_tile(20, 26);
@@ -110,7 +112,7 @@ fn a_seat_into_the_village_latches_its_region_box() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
         return;
     };
-    let (mut w, mut log) = new_game(&disc, "seat-box");
+    let (_dir, mut w, mut log) = new_game(&disc, "seat-box");
     play_mei_beat(&mut w, &mut log);
     // Two tiles below Tetsu, on his plaza.
     let (tx, tz) = w.session().host.world.npcs.positions[&TETSU_SLOT];
@@ -137,7 +139,7 @@ fn a_seat_into_the_village_latches_its_region_box() {
 
 /// Stand the player facing placement `slot`, close enough that the action
 /// button's probe answers with it.
-fn seat_facing(w: &mut HeadlessPlayWindow, slot: u8) -> bool {
+pub(super) fn seat_facing(w: &mut HeadlessPlayWindow, slot: u8) -> bool {
     let world = &mut w.session_mut().host.world;
     let Some(&(ax, az)) = world.npcs.positions.get(&slot) else {
         return false;
@@ -188,7 +190,7 @@ fn mei_closes_her_door_behind_her() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
         return;
     };
-    let (mut w, mut log) = new_game(&disc, "door");
+    let (_dir, mut w, mut log) = new_game(&disc, "door");
     assert_eq!(door_clip(&w).cursor, 0, "Mei's door starts shut");
     play_mei_beat(&mut w, &mut log);
     // The beat swings the door open (`B1 01 00`, the clip forward to its
@@ -214,7 +216,7 @@ fn garden_blackboard_panorama_returns_the_view() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
         return;
     };
-    let (mut w, mut log) = new_game(&disc, "board");
+    let (_dir, mut w, mut log) = new_game(&disc, "board");
     assert!(
         seat_facing(&mut w, BLACKBOARD_SLOT),
         "no seat faces the blackboard"
@@ -321,7 +323,7 @@ fn mei_stands_on_the_floor_in_vahns_house() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
         return;
     };
-    let (mut w, mut log) = new_game(&disc, "mei");
+    let (_dir, mut w, mut log) = new_game(&disc, "mei");
     play_mei_beat(&mut w, &mut log);
     // The measuring beat, as Vahn's front door spawns it (`P0[29]`'s
     // `44 5E` once `0x226` is up).
@@ -469,7 +471,7 @@ fn ask_tetsu(w: &mut HeadlessPlayWindow, log: &mut PadLog, choice: usize) {
 /// then Tetsu's "Nothing in particular". Returns whether the hunters came
 /// home (`0x22E`).
 fn spar_before_the_measuring(disc: &std::path::Path, fix: bool) -> bool {
-    let (mut w, mut log) = new_game(disc, if fix { "spar-fix" } else { "spar-retail" });
+    let (_dir, mut w, mut log) = new_game(disc, if fix { "spar-fix" } else { "spar-retail" });
     w.session_mut().host.world.toggles.tetsu_spar_fix = fix;
     play_mei_beat(&mut w, &mut log);
     ask_tetsu(&mut w, &mut log, 2);
@@ -602,7 +604,7 @@ fn walk_toward(
 /// Walk into Vahn's front door from the street: the door must block and
 /// swing open on the touch (`P0[0]`'s `2C 07 / 2C 01 / 2B 03 / 31 00`), and
 /// the doorway's `P0[29]` must then carry the player inside.
-fn enter_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog, when: &str) {
+pub(super) fn enter_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog, when: &str) {
     seat_player(w, VAHN_DOOR_FRONT);
     log.frame(w, 0);
     let door = vahn_door(w);
@@ -656,7 +658,7 @@ fn enter_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog, when: &str) {
 /// Leave Vahn's house by its exit teleport: the walk-on record behind it
 /// (`P2[15]`) plays the door shut (`AB 00 07`) and makes it solid again
 /// (`B2 00 00`).
-fn leave_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog) {
+pub(super) fn leave_vahns_house(w: &mut HeadlessPlayWindow, log: &mut PadLog) {
     seat_player(w, VAHN_HOUSE_INSIDE);
     walk_toward(w, log, VAHN_HOUSE_EXIT, 300, |w| player_xz(w).0 < 83 * 128);
     assert!(
@@ -692,7 +694,7 @@ fn vahns_door_blocks_and_opens_the_night_the_hunters_return() {
         eprintln!("[skip] LEGAIA_DISC_BIN unset (disc-gated)");
         return;
     };
-    let (mut w, mut log) = new_game(&disc, "night-door");
+    let (_dir, mut w, mut log) = new_game(&disc, "night-door");
     play_mei_beat(&mut w, &mut log);
     {
         let host = &mut w.session_mut().host;
@@ -895,7 +897,7 @@ fn walk_to(w: &mut HeadlessPlayWindow, log: &mut PadLog, goal: (i32, i32), tag: 
 /// the action button. `true` once his talk opened.
 fn walk_down_to_tetsu(disc: &std::path::Path, precise: bool) -> bool {
     let tag = if precise { "free-angle" } else { "retail" };
-    let (mut w, mut log) = new_game(disc, &format!("tetsu-walk-{tag}"));
+    let (_dir, mut w, mut log) = new_game(disc, &format!("tetsu-walk-{tag}"));
     w.options_mut().precise_movement = precise;
     // Vahn's house: north down its stairs to the door, whose warp lands on
     // the village side (z drops from ~11800 to ~3500).

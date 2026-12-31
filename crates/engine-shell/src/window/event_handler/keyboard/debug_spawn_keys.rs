@@ -119,8 +119,12 @@ impl PlayWindowApp {
         {
             // In battle, debug-spawn the faithful summon creature
             // (Gimard, 0x81) through the battle-creature render path.
+            // A cast in flight owns the creature seat, so the key waits.
             if self.session.host.world.mode == SceneMode::Battle {
-                self.spawn_summon_creature(0x81);
+                let casting = &self.session.host.world.casting;
+                if casting.summon_stager.is_none() && casting.capture_spell.is_none() {
+                    self.spawn_summon_creature(0x81);
+                }
                 return true;
             }
             const PROT_GIMARD_SUMMON_STAGER: u32 = 903;
