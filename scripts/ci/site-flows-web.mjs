@@ -100,6 +100,7 @@ const game = (at) => at.evaluate(() => {
   return {
     mode: s.mode, scene: s.scene, x: s.player && s.player.x, z: s.player && s.player.z,
     title: rt.boot_title_is_active(), naming: rt.name_entry_is_active(), entered: !!window.__playState,
+    ticks: s.ticks,
     moded: JSON.parse(rt.play_pack_modes_json()).open,
   };
 });
@@ -124,19 +125,27 @@ async function pick(page, scene) {
   if (await page.evaluate(() => document.getElementById('play-scene-card').hidden)) await page.click('.play-dock-btn[data-panel=scene]');
   await page.click(`#play-scene-list [data-scene="${scene}"]`);
 }
-async function walks(page, scene) {
-  await until(`${scene} on screen`, async () => { const s = await game(page); return s.entered && s.scene === scene && s.mode === 'Field'; });
+/* Try the four ways in turn until the player moves: a scene fades in first, and one side or another may be a
+ * wall. The time allowed is the game's own, so a busy computer gets as many tries, and a pad that is not read
+ * while the game runs still fails. */
+const TRY_TICKS = 900;
+async function moves(page, what) {
   await page.locator('#play-canvas').focus();
-  /* The scene fades in first, and one side or another may be a wall. */
   const from = await game(page), keys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'];
-  for (let i = 0; i < 24; i++) {
+  const end = Date.now() + WAIT_MS;
+  let now = from;
+  for (let i = 0; now.ticks - from.ticks < TRY_TICKS && Date.now() < end; i++) {
     await page.keyboard.down(keys[i % 4]);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(400);
     await page.keyboard.up(keys[i % 4]);
-    const now = await game(page);
+    now = await game(page);
     if (now.x !== from.x || now.z !== from.z) return;
   }
-  throw new Error(`${scene} is up and the player does not walk`);
+  throw new Error(`${what}: the player does not walk in ${now.ticks - from.ticks} ticks (${now.mode}, ${now.scene})`);
+}
+async function walks(page, scene) {
+  await until(`${scene} on screen`, async () => { const s = await game(page); return s.entered && s.scene === scene && s.mode === 'Field'; });
+  await moves(page, scene);
 }
 
 const FLOWS = {
@@ -595,18 +604,7 @@ const FLOWS = {
       const entries = () => page.evaluate(() => window.__entries);
       const reach = (n) => page.waitForFunction((k) => { const e = window.__entries.at(-1); return e && (e.slices >= k || e.end !== 'left'); }, n, { polling: 5, timeout: WAIT_MS });
       const on = (map) => until(`${map} entered`, async () => (await entries()).at(-1).end === 'entered' && (await state()).map === map);
-      const plays = async (what) => {
-        await page.locator('#play-canvas').focus();
-        const from = await game(page), keys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'];
-        for (let i = 0; i < 16; i++) {
-          await page.keyboard.down(keys[i % 4]);
-          await page.waitForTimeout(400);
-          await page.keyboard.up(keys[i % 4]);
-          const now = await game(page);
-          if (now.x !== from.x || now.z !== from.z) return;
-        }
-        throw new Error(`${what}: the player does not walk`);
-      };
+      const plays = (what) => moves(page, what);
 
       await click('isles_grotto');
       await on('isles_grotto');
@@ -728,18 +726,7 @@ const FLOWS = {
         await until(`${id} entered`, async () => (await state()).map === id);
         await plays(id);
       };
-      const plays = async (what) => {
-        await page.locator('#play-canvas').focus();
-        const from = await game(page), keys = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'];
-        for (let i = 0; i < 16; i++) {
-          await page.keyboard.down(keys[i % 4]);
-          await page.waitForTimeout(400);
-          await page.keyboard.up(keys[i % 4]);
-          const now = await game(page);
-          if (now.x !== from.x || now.z !== from.z) return;
-        }
-        throw new Error(`${what}: the player does not walk`);
-      };
+      const plays = (what) => moves(page, what);
       const paused = async (what) => must(await page.evaluate((w) => !window.__at && window.__paused.includes(w), what), `no pause to ${what}`);
       const enable = async () => {
         await page.evaluate(() => [...document.querySelectorAll('#expansion-library button')].find((b) => b.textContent === 'Enable').click());
