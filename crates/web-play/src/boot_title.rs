@@ -799,7 +799,7 @@ impl LegaiaRuntime {
             return r#"{"active":false,"sprites":[]}"#.to_string();
         };
         let (origin, scale) = stage_transform(surface_w.max(1), surface_h.max(1));
-        let sprites = ui::title_band_sprites(ui::TitleBandState::backdrop(shade), origin, scale);
+        let sprites = self.title_bands(ui::TitleBandState::backdrop(shade), origin, scale);
         serde_json::json!({
             "active": true,
             "sprites": sprites.iter().map(quad_json).collect::<Vec<_>>(),
@@ -841,12 +841,23 @@ impl LegaiaRuntime {
         origin: (i32, i32),
         scale: u32,
     ) -> Vec<SpriteDraw> {
+        legaia_engine_screens::title_screens::title_band_state(session)
+            .map(|state| self.title_bands(state, origin, scale))
+            .unwrap_or_default()
+    }
+
+    /// One state's bands off the disc's own title sheet: the live card's and
+    /// the backdrop's alike.
+    fn title_bands(
+        &self,
+        state: ui::TitleBandState,
+        origin: (i32, i32),
+        scale: u32,
+    ) -> Vec<SpriteDraw> {
         let Some(atlas) = self.title_atlas.as_ref() else {
             return Vec::new();
         };
-        let mut sprites = legaia_engine_screens::title_screens::title_band_state(session)
-            .map(|state| ui::title_band_sprites(state, origin, scale))
-            .unwrap_or_default();
+        let mut sprites = ui::title_band_sprites(state, origin, scale);
         // A PAL disc's menu rows sit where its own strip records put them.
         if let Some(records) = atlas.strip_records.as_ref() {
             ui::retarget_title_strips(&mut sprites, records, scale);

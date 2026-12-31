@@ -287,3 +287,47 @@ fn the_title_continue_pills_fade_in_and_the_hand_waits() {
     );
     assert_eq!(up_at + 1, 32, "32 frame steps of the 0x80 pre-roll ramp");
 }
+
+/// A European disc's NEW GAME and CONTINUE strips sit at other places on its
+/// title sheet. The Continue screen's backdrop samples them there, as the title
+/// itself does, and not at the USA disc's.
+#[test]
+fn a_european_backdrop_samples_its_own_strips() {
+    let Some(disc) = std::env::var_os("LEGAIA_PAL_DISC_BIN") else {
+        eprintln!("[skip] LEGAIA_PAL_DISC_BIN unset");
+        return;
+    };
+    let mut rt = LegaiaRuntime::new();
+    rt.load_disc(std::fs::read(&disc).expect("read disc"), String::new())
+        .expect("load disc");
+    rt.enter_field("town01").expect("enter town01");
+    rt.insert_card(0, card_with_save(3), "card A".into())
+        .expect("insert card into port 1");
+    rt.boot_title_start();
+    for _ in 0..240 {
+        rt.boot_title_step(0, 0);
+    }
+    let boxes = |v: &serde_json::Value| -> Vec<String> {
+        let sprites = v["sprites"].as_array().expect("sprites").iter();
+        sprites.map(|s| s["src"].to_string()).collect()
+    };
+    let title: serde_json::Value =
+        serde_json::from_str(&rt.boot_title_draws_json(320, 240)).expect("title json");
+    let title = boxes(&title);
+    rt.boot_title_step(0x0040, 0); // Down: onto Continue
+    for _ in 0..240 {
+        rt.boot_title_step(0, 0);
+        if !rt.boot_title_step(CROSS, 0).is_empty() {
+            break;
+        }
+    }
+    for _ in 0..32 {
+        rt.boot_continue_step(0, 0);
+    }
+    let behind = boxes(&backdrop(&rt));
+    assert_eq!(behind.len(), 5, "the strips are up: {behind:?}");
+    // Past the wordmark, which the title draws in halves.
+    for strip in &behind[1..] {
+        assert!(title.contains(strip), "{strip} is not one of {title:?}");
+    }
+}
