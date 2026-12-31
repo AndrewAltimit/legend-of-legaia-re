@@ -71,6 +71,8 @@ impl World {
         // A loaded roster starts from no party-op history.
         self.party.field_list_emptied = false;
         self.party.picker_party = false;
+        // An arena contest's copy of the party belongs to the game it left.
+        self.muscle_saved_party = None;
         let n = party.members.len().min(self.actors.len());
         for (slot, rec) in party.members.iter().take(n).enumerate() {
             let hms = rec.hp_mp_sp();

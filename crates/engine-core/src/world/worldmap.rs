@@ -1760,6 +1760,9 @@ impl World {
             }
             restored += 1;
         }
+        for slot in 0..restored {
+            self.mirror_roster_hp_mp(slot);
+        }
         log::info!("world-map panel: restored HP/MP on {restored} party record(s)");
     }
 

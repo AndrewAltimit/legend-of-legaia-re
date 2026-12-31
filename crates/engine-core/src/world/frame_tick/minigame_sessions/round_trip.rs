@@ -189,6 +189,10 @@ impl World {
                 self.leave_muscle_arena();
                 self.minigames.muscle_dome = None;
                 self.minigames.muscle_contest = None;
+                // The gear a course took off and what the legs spent go back,
+                // unless a load has already put another party in place
+                // (`World::load_party` drops the saved copy).
+                self.restore_muscle_saved_party();
             }
             _ => {
                 if self.minigames.pending_warp.take().is_some() {

@@ -20,7 +20,11 @@ impl World {
 
     /// Write the ailments the tracker holds on `key` to roster record `slot`.
     pub(in crate::world) fn store_record_status(&mut self, key: u8, slot: usize) {
-        let word = self.battle.status_effects.display_flags(key);
+        self.store_record_word(slot, self.battle.status_effects.display_flags(key));
+    }
+
+    /// Write the packed `word` to roster record `slot`.
+    pub(in crate::world) fn store_record_word(&mut self, slot: usize, word: u16) {
         if let Some(rec) = self.party.roster.members.get_mut(slot)
             && let Some(w) = rec.raw.get_mut(0x12E..0x130)
         {

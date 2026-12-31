@@ -226,6 +226,25 @@ fn a_field_cure_clears_the_record_s_status_word() {
     }
 }
 
+/// Between two arena legs the record keeps the whole word: the Rage group and
+/// a cast's own bits, which no typed ailment holds (`0x80048040` copies
+/// `+0x16E` as it stands), are up again when the next leg seats it.
+#[test]
+fn an_arena_leg_hands_the_raw_status_bits_on() {
+    let leave = |word: u32| {
+        let mut world = special_world(1, word);
+        let blank = legaia_save::CharacterRecord::zeroed();
+        world.party.roster.members.push(blank);
+        world.actors[0].battle.field_flags = 0x1380;
+        world.battle.end = Some(BattleEndCause::MonsterWipe);
+        world.finish_battle();
+        world.enter_battle(1, 1);
+        (record_word(&world, 0), world.raw_status_word(0))
+    };
+    assert_eq!(leave(0x100), (0x1380, 0x1380));
+    assert_eq!(leave(0), (0, 0), "an ordinary fight clears them");
+}
+
 /// The word belongs to the record of whoever fought, so a leg fought by the
 /// third member leaves that member ailing and the first sound, and the next
 /// fight seats it on whichever seat the member takes (`lhu v0,0x6f6(v0)` /

@@ -533,7 +533,9 @@ fn field_op_4c_82_restores_the_named_slot_to_full() {
         hms.mp_max = 40;
         hms.hp_cur = 7;
         hms.mp_cur = 3;
+        (hms.sp_cur, hms.sp_max) = (12, 100);
         m.set_hp_mp_sp(hms);
+        m.raw[0x12E..0x130].copy_from_slice(&[0x01, 0x10]);
     }
 
     // Heal slots 0 and 1 only - exactly what a two-member inn tail emits.
@@ -547,6 +549,11 @@ fn field_op_4c_82_restores_the_named_slot_to_full() {
         let hms = world.party.roster.members[slot].hp_mp_sp();
         assert_eq!(hms.hp_cur, hms.hp_max, "slot {slot} HP restored to full");
         assert_eq!(hms.mp_cur, hms.mp_max, "slot {slot} MP restored to full");
+        // Two halfword stores and nothing else (`0x801E209C`, `0x801E20A4`):
+        // the AP gauge and the ailment word stay as they are.
+        assert_eq!(hms.sp_cur, 12, "slot {slot} AP");
+        let word = &world.party.roster.members[slot].raw[0x12E..0x130];
+        assert_eq!(word, [0x01, 0x10], "slot {slot} ailments");
     }
     let untouched = world.party.roster.members[2].hp_mp_sp();
     assert_eq!(

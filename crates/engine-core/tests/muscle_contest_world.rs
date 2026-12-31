@@ -547,6 +547,7 @@ fn settlement_hands_back_the_party_the_contest_found() {
         rec.set_equipment(eq);
         rec.raw[0xE8] = 1;
     }
+    w.party.party_count = 1;
     w.party.money = 900;
     w.party.inventory.add(0x90, 3);
     // The Expert course strips the fighter.
@@ -584,7 +585,11 @@ fn settlement_hands_back_the_party_the_contest_found() {
         let mut hms = rec.hp_mp_sp();
         hms.hp_cur = 1;
         rec.set_hp_mp_sp(hms);
+        // Venom and the Rage group, as the last leg's exit leaves them.
+        rec.raw[0x12E..0x130].copy_from_slice(&0x0381u16.to_le_bytes());
     }
+    w.actors[0].battle.hp = 1;
+    w.battle.status_effects.raise_word(0, 0x0381);
     w.report_muscle_leg(legaia_engine_minigames::muscle_dome::LegReport {
         survived: false,
         outcome: 0,
@@ -596,9 +601,58 @@ fn settlement_hands_back_the_party_the_contest_found() {
     assert_eq!(rec.equipment().slots[0], 0x21, "the weapon is back");
     assert_eq!(rec.equipment().slots[2], 0x42);
     assert_eq!(rec.hp_mp_sp().hp_cur, 123, "the HP the arena found");
+    assert_eq!(rec.raw[0x12E..0x130], [0, 0], "no ailment leaves the arena");
+    assert_eq!(w.battle.status_effects.display_flags(0), 0);
+    assert_eq!(w.actors[0].battle.hp, 123, "the party actor follows");
     assert_eq!(rec.raw[0xE8], 7, "the contest keeps the two words");
     assert_eq!(w.party.money, 900);
     assert_eq!(w.party.inventory.get(&0x90), Some(&3));
+}
+
+/// A scene pick out of the arena gives the course's stripped gear back, and a
+/// loaded game's party is not replaced by the copy the contest had taken.
+#[test]
+fn a_contest_left_by_a_scene_load_gives_the_gear_back() {
+    use legaia_engine_minigames::muscle_dome::{ContestFlags, DomeContest, HAND_SLOTS};
+    let party = |weapon: u8| {
+        let mut party = legaia_save::Party::zeroed(1);
+        let mut eq = party.members[0].equipment();
+        eq.slots[0] = weapon;
+        party.members[0].set_equipment(eq);
+        party
+    };
+    let in_the_arena = || {
+        let mut w = World::default();
+        w.load_party(party(0x21));
+        let flags = ContestFlags {
+            course_unlock: [false, true, false],
+            ..ContestFlags::default()
+        };
+        w.minigames.muscle_contest = Some(DomeContest::enter(&flags, [3, 3, 3], score()));
+        let card = legaia_engine_battle_menus::muscle_dome_session::MuscleCard {
+            command_id: 0x0C,
+            cost: 0x1E,
+        };
+        w.enter_muscle_dome(
+            legaia_engine_battle_menus::muscle_dome_session::MuscleDomeSession::new(
+                [card; HAND_SLOTS],
+                [card; HAND_SLOTS],
+                [120, 120],
+                [100, 400],
+                1,
+            ),
+        );
+        assert_eq!(w.party.roster.members[0].equipment().slots[0], 0);
+        w
+    };
+    let weapon = |w: &World| w.party.roster.members[0].equipment().slots[0];
+    let mut picked = in_the_arena();
+    picked.abandon_live_minigame();
+    assert_eq!(weapon(&picked), 0x21, "the scene pick");
+    let mut loaded = in_the_arena();
+    loaded.load_party(party(0x33));
+    loaded.abandon_live_minigame();
+    assert_eq!(weapon(&loaded), 0x33, "the load");
 }
 
 #[test]

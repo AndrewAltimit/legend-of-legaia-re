@@ -56,13 +56,13 @@ impl World {
     ///
     /// The word is written to the record's `+0x12E` as each party tick of
     /// that frame copies it (`FUN_80047430`, `0x80048040`): the field HUD
-    /// reads it there. An arena leg's statuses also stay in the tracker,
-    /// where the menus and the next battle read them, moved from the
-    /// fighter's seat to the fighter's record when the two differ.
+    /// reads it there. An arena leg keeps the whole word, the bits a cast or
+    /// the Rage passive wrote straight into it included, and the tracker is
+    /// stood on the records again for the next leg.
     fn battle_exit_party_reset(&mut self) {
         let word = self.special_battle_word();
         let n = usize::from(self.party.party_count).min(self.actors.len());
-        let mut reseated = false;
+        let mut from_records = self.party.roster.members.len() > n;
         for member in 0..n {
             // The tracker holds the word; any non-zero stand-in asks the
             // kernel whether it survives.
@@ -71,10 +71,13 @@ impl World {
                 legaia_engine_battle_vm::battle_formulas::battle_exit_party_reset(word, 1, hp0);
             if status == 0 {
                 self.battle.status_effects.drop_slot(member as u8);
+                self.actors[member].battle.field_flags = 0;
             }
             let slot = self.party_roster_slot(member);
-            self.store_record_status(member as u8, slot);
-            reseated |= slot != member;
+            let kept = self.raw_status_word(member as u8);
+            from_records |=
+                slot != member || kept != self.battle.status_effects.display_flags(member as u8);
+            self.store_record_word(slot, kept);
             let b = &mut self.actors[member].battle;
             if hp != b.hp {
                 b.hp = hp;
@@ -82,7 +85,7 @@ impl World {
             }
         }
         // The members who sat the fight out have theirs on the record alone.
-        if reseated || self.party.roster.members.len() > n {
+        if from_records {
             self.adopt_record_statuses();
         }
     }
