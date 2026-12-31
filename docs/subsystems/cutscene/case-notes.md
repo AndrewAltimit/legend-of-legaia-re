@@ -568,6 +568,13 @@ is wrong.
 `P2[6]` ends by seating Vahn on tile `(92, 62)`, whose walk-on trigger starts `P2[20]`: the Elder
 leaves Mei's house, then Val and Nene talk before its door.
 
+`P2[3]` also raises `0x234` and `0x235` as its last writes (`+0x90D`), and no field script on the disc
+clears either. The Elder's talk in his house (`town01` `P1[40]`) tests them before anything else:
+with both down it turns the camera to `(3936, 11860)`, outside the house, and speaks over it. That
+arm cannot be reached in a New Game. It runs only in a scene entered without the opening (the scene
+picker, a debug seat), and the picture behind the text box is black there. Retail draws the same
+black picture when the two bits are cleared by hand in a state inside the house.
+
 Stepping out of the house after the measuring starts nothing. `P2[6]` opens on two gates of its
 own, `0x227` and `0x20B` (Tetsu's spar, set as his third answer starts it), and its only spawner
 is Tetsu's conversation, gated on `0x20C`. The spar's return raises `0x20C` only when `0x227` is already
