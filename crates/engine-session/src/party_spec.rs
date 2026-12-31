@@ -100,6 +100,14 @@ pub fn seat_party_spec(
     starting: Option<&legaia_game_tables::new_game::StartingParty>,
     spec: &str,
 ) -> Result<Vec<u8>, String> {
+    // The fight seats its monsters behind the party and has read every
+    // member's stats by then: with the party changed under it, turns went to
+    // seats that no longer held who they were for, and the fight never ended.
+    if world.mode == legaia_engine_mode::mode::SceneMode::Battle
+        || world.field_scripts_held_for_battle()
+    {
+        return Err("Finish the fight first.".to_string());
+    }
     let slots = parse_party_spec(spec)?;
     if slots.is_empty() {
         return Err("empty party spec".to_string());
@@ -124,6 +132,15 @@ mod tests {
         assert_eq!(parse_party_spec("Noa, terra,0"), Ok(vec![1, 3, 0]));
         assert_eq!(parse_party_spec(" , "), Ok(vec![]));
         assert!(parse_party_spec("vahn,rim").is_err());
+    }
+
+    #[test]
+    fn a_fight_keeps_its_party() {
+        let mut world = World::new();
+        world.party.party_count = 1;
+        world.mode = legaia_engine_mode::mode::SceneMode::Battle;
+        assert!(seat_party_spec(&mut world, None, "vahn,noa").is_err());
+        assert_eq!(world.party.party_count, 1);
     }
 
     #[test]
