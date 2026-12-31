@@ -114,6 +114,13 @@ pub struct WindowLaunch {
     /// (`OptionsState::texture_filter` otherwise; a scripted run's is
     /// nearest).
     pub texture_filter: Option<legaia_engine_camera::texture_filter::TextureFilter>,
+    /// `--low-latency`: the pictures queued ahead of the display for the
+    /// session (`OptionsState::low_latency` otherwise), until its row is
+    /// changed.
+    pub low_latency: Option<legaia_engine_menus::options::LowLatency>,
+    /// `--frame-limit`: the most frames a second for the session
+    /// (`OptionsState::frame_limit` otherwise), until its row is changed.
+    pub frame_limit: Option<legaia_engine_menus::options::FrameLimit>,
 }
 
 impl WindowLaunch {
@@ -136,6 +143,8 @@ impl WindowLaunch {
             temporal_aa_quality: None,
             display_filter: None,
             texture_filter: None,
+            low_latency: None,
+            frame_limit: None,
         }
     }
 
@@ -148,6 +157,19 @@ impl WindowLaunch {
         Self {
             temporal_aa,
             temporal_aa_quality,
+            ..self
+        }
+    }
+
+    /// With the `--low-latency` / `--frame-limit` overrides.
+    pub fn with_pacing(
+        self,
+        low_latency: Option<legaia_engine_menus::options::LowLatency>,
+        frame_limit: Option<legaia_engine_menus::options::FrameLimit>,
+    ) -> Self {
+        Self {
+            low_latency,
+            frame_limit,
             ..self
         }
     }

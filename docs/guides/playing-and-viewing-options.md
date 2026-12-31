@@ -46,10 +46,17 @@ matching option of `play-window` in a terminal.
 | Aspect | Widescreen: more of the world at the sides. Match window fills the window; a fixed shape may leave side bars. | Match window | - |
 | Resolution | Pixels the picture is drawn with: the window's size, or the PlayStation's 240 lines (Native) and whole steps of it. | Window | - |
 | Automatic quality | Where the picture runs slow for a while, turn the heaviest effects off until you close the game. Your settings stay as they are. | on | - |
+| Low latency | Show a button press one screen refresh sooner. Auto does so while the computer has time to spare and stops before the picture stutters; On always does; Off never does. | Auto; Off on Android | - |
+| Frame rate limit | The most frames drawn each second: the display's own rate, 120 or 60. A lower limit saves power and fan noise. The game's speed does not change. | Display | - |
 | UI layout | The HUD, menus and boxes in widescreen: kept 4:3, moved out to the edges, or moved and drawn larger. | Wide Large | - |
 | UI layout file | Your own layout (a `.toml` file) in place of Wide and Wide Large. `Enter` chooses the file and Left goes back to the built-in layouts. | none | - |
 | Pillarbox cutscenes | Play scripted scenes at 4:3 with black bars while the rest of the game stays widened. The bars ease in as a scene starts and out after. | off | - |
 | Menu colours | The colours of the launcher, the game's settings and Legaia Explorer: System (follow your desktop), Light or Dark. | System | - |
+
+*Low latency* and *Frame rate limit* change when a frame is drawn, not how it
+looks, so they also apply with *No enhancements*. For one session,
+`--low-latency` takes `auto`, `on` or `off`, and `--frame-limit` takes
+`display`, `120` or `60`. A limit above the display's rate has no effect.
 
 [Window size and scaling](#window-size-and-scaling), [widescreen](#widescreen)
 and [menu colours](#menu-colours) have more detail below. On Android a *Touch
@@ -68,7 +75,7 @@ controls* section also appears, described in the [Android guide](android.md).
 | Colour grade | Changes the colours of the 3D picture: Vivid, Warm, Cool, or CRT gamma (the darker midtones of an old television). | off | - | `--color-grade` |
 | Display filter | A filter over the finished picture: crisp pixels at any size (Sharp bilinear), TV scanlines, a CRT television or an LCD grid. | off | - | `--display-filter` |
 
-*Upscale quality* has no effect while temporal AA is off. Temporal AA,
+*Upscale quality* is grey and has no effect while temporal AA is off. Temporal AA,
 anti-aliasing and the texture filter have no effect with the PlayStation pixel
 look. The choices for *Upscale quality*, with the share of each side the 3D
 is drawn at, are Native (Native (DLAA) in a DLSS build; 100%), Quality (67%),

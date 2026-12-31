@@ -35,7 +35,9 @@ You can also type a problem. The list then shows the settings that affect it:
 
 | Type | Lists |
 |---|---|
-| *slow*, *lag*, *fps* | *Resolution*, *Automatic quality* and the effects that cost the most |
+| *slow*, *lag*, *fps* | *Resolution*, *Automatic quality*, *Low latency* and the effects that cost the most |
+| *delay*, *input lag* | *Low latency* and *Instant controls* |
+| *fan*, *noise*, *battery* | *Frame rate limit* and *Resolution* |
 | *blurry*, *jagged* | *Resolution*, the texture, anti-aliasing and sharpening settings |
 | *black bars* | *Aspect*, *Pixel-exact scaling* and *Pillarbox cutscenes* |
 | *dark*, *bright* | The lighting, colour and display filter settings |

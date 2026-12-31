@@ -287,7 +287,9 @@ frame so that the average stays within 2% of the display's reported rate, or at 
 system reports none. A frame that comes early after a late one is not held, so the wait is zero wherever the display
 sets the rate. A minimised window draws nothing and ticks 60 times a second; a game paused by
 *Pause when not focused* draws 30 frames a second, on the play page too. Captures, benchmarks and `LEGAIA_VSYNC=off`
-are not held.
+are not held. The [*Frame rate limit*](engine/knobs-picture.md#frame-rate-limit) row holds the
+window to 120 or 60 frames a second where that is below the display's rate, and
+[*Low latency*](engine/knobs-picture.md#low-latency) sets how many finished pictures wait for the display.
 
 Skinned actors are memoised, not rebuilt. A field NPC's ANM clip is a
 short loop over a fixed set of poses, so the skinned mesh for a given

@@ -133,6 +133,11 @@ impl<R: Copy + PartialEq> QualityLadder<R> {
         self.settle_ms = settle_ms;
     }
 
+    /// The host changed how it presents: what was measured is of before.
+    pub fn settle(&mut self) {
+        self.restart(self.cfg.settle_ms);
+    }
+
     /// The window moved to a display of another rate.
     pub fn set_miss_ms(&mut self, ms: f32) {
         if self.cfg.miss_ms != ms {

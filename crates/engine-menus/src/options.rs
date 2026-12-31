@@ -130,6 +130,91 @@ impl UiTheme {
     }
 }
 
+/// How many finished pictures the desktop window queues ahead of the display
+/// (the *Low latency* row): one shows a press a refresh sooner, two hold the
+/// frame rate when a frame takes most of a refresh to draw.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LowLatency {
+    /// One while the computer keeps up, two while it does not.
+    Auto,
+    On,
+    Off,
+}
+
+impl LowLatency {
+    const ALL: [Self; 3] = [Self::Auto, Self::On, Self::Off];
+
+    /// The word a settings row shows.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "Auto",
+            Self::On => "On",
+            Self::Off => "Off",
+        }
+    }
+
+    /// The `--low-latency` spelling, in any case.
+    pub fn from_label(s: &str) -> Option<Self> {
+        let named = |c: &Self| c.name().eq_ignore_ascii_case(s.trim());
+        Self::ALL.into_iter().find(named)
+    }
+
+    /// The next choice, wrapping.
+    pub fn stepped(self, dir: i8) -> Self {
+        let i = Self::ALL.iter().position(|c| *c == self).unwrap_or(0) as i32;
+        Self::ALL[(i + i32::from(dir)).rem_euclid(3) as usize]
+    }
+}
+
+/// The most frames a second the desktop window draws (the *Frame rate limit*
+/// row). The display's own rate is never exceeded, and the game's ticks keep
+/// theirs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FrameLimit {
+    #[default]
+    #[serde(rename = "display")]
+    Display,
+    #[serde(rename = "120")]
+    Fps120,
+    #[serde(rename = "60")]
+    Fps60,
+}
+
+impl FrameLimit {
+    const ALL: [Self; 3] = [Self::Display, Self::Fps120, Self::Fps60];
+
+    /// The limit, `None` for the display's rate.
+    pub fn hz(self) -> Option<f32> {
+        match self {
+            Self::Display => None,
+            Self::Fps120 => Some(120.0),
+            Self::Fps60 => Some(60.0),
+        }
+    }
+
+    /// The word a settings row shows.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Display => "Display",
+            Self::Fps120 => "120",
+            Self::Fps60 => "60",
+        }
+    }
+
+    /// The `--frame-limit` spelling, in any case.
+    pub fn from_label(s: &str) -> Option<Self> {
+        let named = |c: &Self| c.name().eq_ignore_ascii_case(s.trim());
+        Self::ALL.into_iter().find(named)
+    }
+
+    /// The next choice, wrapping.
+    pub fn stepped(self, dir: i8) -> Self {
+        let i = Self::ALL.iter().position(|c| *c == self).unwrap_or(0) as i32;
+        Self::ALL[(i + i32::from(dir)).rem_euclid(3) as usize]
+    }
+}
+
 /// Full set of user-editable options. Engines round-trip via
 /// [`OptionsState::load_or_default`] / [`OptionsState::save`] (TOML,
 /// mirroring `input::Mapping`).
@@ -420,6 +505,15 @@ pub struct OptionsState {
     /// `pin_retail` leaves it alone. The page's twin is its own step-down
     /// (`play-quality-ladder.js`), undone by the button on its note.
     pub auto_quality: bool,
+    /// Pictures queued ahead of the display (the *Low latency* row,
+    /// `--low-latency`). **Default Auto**, on Android Off: its display system
+    /// holds a picture of its own, and one queued has not been measured
+    /// there. Leaves the picture as it is, so `pin_retail` leaves it alone.
+    pub low_latency: LowLatency,
+    /// The most frames a second (the *Frame rate limit* row,
+    /// `--frame-limit`). **Default the display's rate**. Drawing only: the
+    /// simulation keeps its ticks, and `pin_retail` leaves it alone.
+    pub frame_limit: FrameLimit,
     /// Draw scripted scenes (the field's scripted-control state and the
     /// battle intro) at 4:3 with black bars while the rest of the game is
     /// widened (the *Pillarbox cutscenes* row). Off by default: widened
@@ -637,6 +731,12 @@ impl Default for OptionsState {
             view_aspect: legaia_engine_camera::widescreen::ViewAspect::MatchWindow,
             render_scale: legaia_engine_camera::widescreen::RenderScale::Window,
             auto_quality: true,
+            low_latency: if MOBILE {
+                LowLatency::Off
+            } else {
+                LowLatency::Auto
+            },
+            frame_limit: FrameLimit::Display,
             pillarbox_cutscenes: false,
             ui_layout: legaia_engine_camera::widescreen::UiLayoutPreset::WideLarge,
             ui_layout_auto: MOBILE,
@@ -2194,6 +2294,36 @@ mod tests {
         pinned.pin_retail();
         assert_eq!(pinned.temporal_aa, TemporalAa::Off);
         assert_eq!(pinned.temporal_aa_quality, UpscaleQuality::Balanced);
+    }
+
+    #[test]
+    fn the_pacing_rows_persist_and_old_files_take_the_defaults() {
+        let old: OptionsState = toml::from_str("muted = true\n").unwrap();
+        assert_eq!(old.low_latency, LowLatency::Auto);
+        assert_eq!(old.frame_limit, FrameLimit::Display);
+        let set = OptionsState {
+            low_latency: LowLatency::Off,
+            frame_limit: FrameLimit::Fps60,
+            ..OptionsState::default()
+        };
+        let text = toml::to_string(&set).unwrap();
+        assert!(text.contains("frame_limit = \"60\""), "{text}");
+        let mut back: OptionsState = toml::from_str(&text).unwrap();
+        assert_eq!(back, set);
+        back.pin_retail();
+        assert_eq!(back.low_latency, LowLatency::Off);
+        assert_eq!(back.frame_limit, FrameLimit::Fps60);
+        for dir in [-1, 1] {
+            let mut c = LowLatency::Auto;
+            let mut f = FrameLimit::Display;
+            for _ in 0..3 {
+                c = c.stepped(dir);
+                f = f.stepped(dir);
+                assert_eq!(LowLatency::from_label(c.name()), Some(c));
+                assert_eq!(FrameLimit::from_label(f.name()), Some(f));
+            }
+            assert_eq!((c, f), (LowLatency::Auto, FrameLimit::Display));
+        }
     }
 
     /// Enhanced lighting defaults on under the scene's own mood, and an

@@ -35,6 +35,7 @@ mod battle_cam;
 mod boot_cutscene;
 #[path = "window/camera.rs"]
 mod camera;
+mod low_latency;
 
 mod cheats_panel;
 #[cfg(feature = "test-control")]

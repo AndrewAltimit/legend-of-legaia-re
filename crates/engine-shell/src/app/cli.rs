@@ -1694,6 +1694,19 @@ pub(crate) enum Cmd {
         /// stores it.
         #[arg(long, value_name = "QUALITY", value_parser = parse_temporal_aa_quality)]
         temporal_aa_quality: Option<legaia_engine_camera::temporal_aa::UpscaleQuality>,
+        /// How many finished pictures wait for the display, for this session:
+        /// `on` (one: a press is shown a refresh sooner), `off` (two: the
+        /// frame rate holds when a frame takes long to draw) or `auto` (one
+        /// while the computer keeps up). The launcher's Low latency row
+        /// stores it.
+        #[arg(long, value_name = "MODE", value_parser = parse_low_latency)]
+        low_latency: Option<legaia_engine_menus::options::LowLatency>,
+        /// The most frames drawn a second, for this session: `display` (the
+        /// display's own rate, which is never exceeded), `120` or `60`. The
+        /// speed of the game does not change. The launcher's Frame rate limit
+        /// row stores it.
+        #[arg(long, value_name = "RATE", value_parser = parse_frame_limit)]
+        frame_limit: Option<legaia_engine_menus::options::FrameLimit>,
         /// Draw scripted field scenes at 4:3 with black bars while the rest
         /// of the game is widened, for this session (the launcher's
         /// Pillarbox cutscenes row; off by default).
@@ -2326,6 +2339,16 @@ fn parse_temporal_aa_quality(
              ultra-performance)"
         )
     })
+}
+
+fn parse_low_latency(s: &str) -> Result<legaia_engine_menus::options::LowLatency, String> {
+    legaia_engine_menus::options::LowLatency::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected auto, on or off"))
+}
+
+fn parse_frame_limit(s: &str) -> Result<legaia_engine_menus::options::FrameLimit, String> {
+    legaia_engine_menus::options::FrameLimit::from_label(s)
+        .ok_or_else(|| format!("`{s}`: expected display, 120 or 60"))
 }
 
 fn parse_display_filter(
