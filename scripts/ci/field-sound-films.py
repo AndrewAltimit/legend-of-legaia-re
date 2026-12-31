@@ -227,6 +227,11 @@ def self_test():
     if not inside(["town01"], ["map01", "town01"]) or inside(["map01", "vozz"], ["map01"]):
         print("self-test: scene subsequence")
         bad += 1
+    at = lambda extra: recorded(argparse.Namespace(cache="c"), "n", extra)
+    if at(["--page", "16"]) != (Path("c/n"), ["--page", "16"]) or \
+            at(["--retail", "x/n_1", "--page", "16"]) != (REPO / "captures/film-retail/x/n_1", ["--page", "16"]):
+        print("self-test: recorded")
+        bad += 1
     bad += self_test_load_edges()
     print("self-test ok" if not bad else f"self-test: {bad} failures")
     return 1 if bad else 0
@@ -263,9 +268,19 @@ def self_test_load_edges():
     return bad
 
 
+def recorded(a, name, extra):
+    """Where a film's retail side is kept: `--cache`'s folder of its name, or the folder of
+    `captures/film-retail` its line names with `--retail`; and the line's other options."""
+    if "--retail" not in extra:
+        return Path(a.cache) / name, extra
+    at = extra.index("--retail")
+    return REPO / "captures/film-retail" / extra[at + 1], extra[:at] + extra[at + 2:]
+
+
 def run_film(a, name, state, frames, pad, extra, out_root):
     """Film one line of the set; `(name, report or None, why not)`."""
-    out, cache = out_root / name, Path(a.cache) / name
+    out = out_root / name
+    cache, extra = recorded(a, name, extra)
     out.mkdir(parents=True, exist_ok=True)
     cached = (cache / "walk_film.csv").exists()
     if not cached and a.no_retail:
@@ -343,7 +358,7 @@ def main():
     todo = [f for f in films(a.set) if not only or f[0] in only]
     names = [f[0] for f in todo]
     if ratchet:
-        cached = [n for n in names if (Path(a.cache) / n / "walk_film.csv").is_file()]
+        cached = [f[0] for f in todo if (recorded(a, f[0], f[4])[0] / "walk_film.csv").is_file()]
         if not cached:
             print(f"[skip] none of {Path(a.set).name}'s {len(names)} recordings is on this machine ({a.cache})")
             return 0

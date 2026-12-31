@@ -34,7 +34,9 @@ timing (`LEGAIA_FIELD_CD_TIMING` and `LEGAIA_BATTLE_CD_TIMING`, default `mednafe
 
 `--replay DIR` plays a `child` film on retail's own turns: `DIR/<state>.csv` is what
 `scripts/mednafen/frame-cost-film.py <state> --pad <the film's pad>` wrote, and the engine takes each
-pass's frame step and `rand()` word from it. What then still differs is not the fight's rolls.
+pass's frame step and `rand()` word from it. What then still differs is not the fight's rolls. A film
+whose line says `replay` is played so without the switch, off `captures/film-retail/played-sound-steps`,
+and is owed when its log is missing.
 
 A `cast` film is one battle action: the state's own recording (`captures/audio-pcm/<state>.wav`,
 `audio-pcm.py --capture`), nobody on the pad, from the state to the action's end on the port. The
@@ -64,6 +66,7 @@ REPO = Path(__file__).resolve().parents[2]
 SET = REPO / "scripts/ci/film-sets/played-sound.txt"
 CACHE = REPO / "captures/film-retail/played-sound"
 BASELINE = REPO / "scripts/ci/played-sound-baseline.json"
+STEPS = REPO / "captures/film-retail/played-sound-steps"
 CLIPS_AT = 32760  # the recording gain rounds the clamp to 32765
 RETAIL_VSYNC, ENGINE_VSYNC, RATE = 59.826, 60.0, 44100
 ROWS, SPAN = 20, 40  # envelope rows a second; rows a compared second spans
@@ -92,9 +95,17 @@ def films(path):
     out = []
     for line in Path(path).read_text().splitlines():
         if f := shlex.split(line.split("#")[0]):
-            name, state, seconds, kind, pad, *follow = f
-            out.append((name, state, int(seconds), kind, pad, bool(follow)))
+            name, state, seconds, kind, pad, *flags = f
+            if unknown := set(flags) - {"follow", "replay"}:
+                sys.exit(f"{Path(path).name}: {name} has unknown flags {sorted(unknown)}")
+            out.append((name, state, int(seconds), kind, pad, "follow" in flags))
     return out
+
+
+def replayed(path):
+    """The films of a set whose line asks for retail's own turns."""
+    lines = [shlex.split(line.split("#")[0]) for line in Path(path).read_text().splitlines()]
+    return {f[0] for f in lines if "replay" in f[5:]}
 
 
 def recording(a, film):
@@ -268,10 +279,15 @@ def replay_tracks(rows: list[dict]) -> tuple[str, str]:
     return "\n".join(steps) + "\n", "\n".join(["every-pass", f"opening {first}"] + words) + "\n"
 
 
-def replay_env(a, state: str, work: Path) -> dict[str, str]:
-    """The child's variables that play `state`'s fight on its recording under `--replay`."""
-    log = Path(a.replay) / f"{state}.csv" if a.replay else None
+def replay_env(a, name: str, state: str, work: Path) -> dict[str, str]:
+    """The child's variables that play `state`'s fight on its recording: every fight that has one under
+    `--replay`, and always a film whose line says `replay`, which is not scored without its log."""
+    asked = name in a.replayed
+    folder = a.replay or (STEPS if asked else None)
+    log = Path(folder) / f"{state}.csv" if folder else None
     if log is None or not log.is_file():
+        if asked:
+            raise FileNotFoundError(f"no steps recorded for {state} ({log})")
         return {}
     with log.open() as f:
         steps, words = replay_tracks(list(csv.DictReader(f)))
@@ -300,8 +316,12 @@ def run_film(pcm, a, exe, film):
         if kind == "cast":
             # As a play session prices it, off its own frames; a pad script lets go of the drive.
             own, pad = {"own_step": True}, "1-2:L2"
+        try:
+            extra = replay_env(a, name, state, work)
+        except FileNotFoundError as missing:
+            return None, str(missing)
         wav = pcm.engine_cast_wav(exe, state, work, library, Path(disc), mix_seconds=seconds, pad=pad,
-                                  extra=replay_env(a, state, work), **own)
+                                  extra=extra, **own)
     if wav is None:
         return None, "; ".join(pcm._task.lines) or "the engine wrote no recording"
     theirs, ours = samples(retail, pcm.MEDNAFEN_RECORD_GAIN), samples(wav, 1.0)
@@ -380,6 +400,7 @@ def self_test():
     fight = [{"frame": i, "st7": b, "phase": 0, "step": 2, "newest": 9, "rand": i}
              for i, b in enumerate(["0", "12", "90", "10", "90", "255", "10", "200"])]
     ok &= [w[:-2] for w in replay_tracks(fight)[1].split("\n")[2:-1]] == ["12 0", "turn", "10 0", "90 0", "90 0", "10 0"]
+    ok &= replayed(SET) == {"map_fight", "dome"} and not any(f[5] for f in films(SET) if f[0] in replayed(SET))
     ok &= pad_spans("1-4:A,B@10+20", 40) == "1-4:A,10-13:B,30-33:B"
     print("self-test ok" if ok else f"self-test failed: {same} {quiet} {loud} {failures} {rises}")
     return 0 if ok else 1
@@ -403,6 +424,7 @@ def main():
     a = ap.parse_args()
     if a.self_test:
         return self_test()
+    a.replayed = replayed(a.set)
     baseline = Path(a.baseline)
     if a.propose and Path(a.propose).resolve() in (BASELINE.resolve(), baseline.resolve()):
         sys.exit("--propose writes a candidate, never the committed baseline")

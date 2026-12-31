@@ -1184,7 +1184,8 @@ scripts/ci/field-sound-films.py --set scripts/ci/film-sets/cutscene-sound.txt \
 ```
 
 It finds a cutscene whose script has retail's timing but plays the wrong track, which the cutscene
-ratchet does not notice.
+ratchet does not notice. A line of a set may name another recording of its film with `--retail`, a
+folder under `captures/film-retail`: `town01_p2_20` is read on a later one that has the `av` column.
 
 A film's row has the groups below (`level` only where an emitter sounds on a recording with the `av`
 column). Each group has the number of edges that retail made, how many the engine paired (`paired`,
