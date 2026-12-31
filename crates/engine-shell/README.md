@@ -204,7 +204,11 @@ through the player's controller table (`legaia_engine_system::gamepad::GamepadMa
 the `[gamepad]` half of `legaia-input.toml`, rebound on Key Config) at the
 options' stick dead zone - the fold the browser pages run too. Controllers
 that come and go are named on the notice line; every connected one drives the
-player. `--no-default-features` builds a keyboard-only window.
+player. `window::pad_watch` decides per controller whether gilrs' button names
+hold. A controller with neither a database row nor a driver that names its
+buttons folds through the table's raw half, and each controller's ids, reader,
+layout and first inputs go to the log. `--no-default-features` builds a
+keyboard-only window.
 Pair with `mednafen-state vram-dump --display-crop` to diff engine output against
 retail framebuffers.
 

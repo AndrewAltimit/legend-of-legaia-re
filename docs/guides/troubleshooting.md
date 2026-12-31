@@ -148,6 +148,27 @@ try](https://andrewaltimit.github.io/legend-of-legaia-re/guides/faq.html#slow-de
   panel's [Keys page](playing-and-viewing-options.md#keys).
 - The browser version uses [different keys](playing-and-viewing.md#keyboard).
 
+### A controller does not work
+
+In the launcher, open *Controls* and choose the last row, which ends in
+*Test*. The page lists every controller found, and the buttons you press on
+it.
+
+- **The controller is not in the list.** Check that the system itself sees it
+  (on Windows: *Settings > Bluetooth & devices*). Then close Steam and other
+  programs that take over controllers, and start the game again.
+- **It says *buttons guessed*.** The game does not know this controller and
+  assumes the usual button order. Press each button on the page. If one is
+  wrong, go back to *Controls*, choose the row of the button you want and
+  press it on the controller.
+- **It says *known*, but nothing happens when you press a button.** Click the
+  window once. Windows passes a controller's buttons only to the window in
+  front.
+
+*Copy this report* on that page copies each controller's name, its maker and
+model numbers and how the game reads it. Add it to your bug report. The log
+(`legaia-engine-game.log`) has the same lines from the game itself.
+
 ### The controller's buttons are wrong in the browser
 
 Browsers do not recognise every controller, especially Firefox on Linux. The

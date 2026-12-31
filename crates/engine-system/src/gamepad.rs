@@ -27,6 +27,12 @@
 //! ([`RawHat::detect`]). Key Config fixes whatever the guess gets wrong: a
 //! rebind made with such a pad writes the raw table.
 //!
+//! The native window has such pads too: one neither gilrs' controller
+//! database nor its driver names. Its default guess is the order most of
+//! the database's own pads have ([`DRIVER_BUTTONS`]); the browser's stays
+//! the standard order, which the pads a browser leaves unnamed (an
+//! XInput-style pad in Firefox on Linux) follow for the face buttons.
+//!
 //! Rebinding a controller button runs through the same screen as a key: the
 //! session waiting for a key also takes a controller press, which the host
 //! hands over as a capture name ([`capture_name`], `"Pad3"` / `"Raw7"`).
@@ -55,6 +61,20 @@ pub const STANDARD_BUTTONS: [PadButton; 16] = [
     PadButton::Left,
     PadButton::Right,
 ];
+
+/// The PSX button of each button number of a controller nobody names, on the
+/// desktop: [`STANDARD_BUTTONS`] with the face buttons as Square, Cross,
+/// Circle, Triangle. A PlayStation-style USB pad numbers them so. Of the
+/// controller database's rows, 147 of 859 for Windows and 84 of 717 for
+/// Linux have this order from the first button to Start with digital
+/// triggers; the standard order has 19 and 13.
+pub const DRIVER_BUTTONS: [PadButton; 16] = {
+    let mut b = STANDARD_BUTTONS;
+    b[0] = PadButton::Square;
+    b[1] = PadButton::Cross;
+    b[2] = PadButton::Circle;
+    b
+};
 
 /// Left-stick deflection, in `[-1, 1]`, past which the stick holds a d-pad
 /// direction.
@@ -105,10 +125,10 @@ pub const RAW_BUTTON_COUNT: usize = 24;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ButtonSpace {
     #[default]
-    /// The W3C standard mapping (every native controller, through gilrs'
-    /// own mapping database; a browser pad reporting `mapping == "standard"`).
+    /// The W3C standard mapping (a native controller gilrs' database or its
+    /// driver names; a browser pad reporting `mapping == "standard"`).
     Standard,
-    /// A browser pad with no standard mapping: the driver's button order.
+    /// A pad nobody names: the driver's button order.
     Raw,
 }
 
@@ -326,24 +346,47 @@ pub struct GamepadMapping {
     pub stick_dpad: bool,
 }
 
+fn table_of(buttons: &[PadButton], len: usize) -> Vec<String> {
+    let mut t: Vec<String> = buttons.iter().map(|b| b.name().to_string()).collect();
+    t.resize(len, String::new());
+    t
+}
+
 impl Default for GamepadMapping {
     fn default() -> Self {
-        let mut buttons: Vec<String> = STANDARD_BUTTONS
-            .iter()
-            .map(|b| b.name().to_string())
-            .collect();
-        buttons.resize(STANDARD_BUTTON_COUNT, String::new());
-        let mut raw_buttons = buttons.clone();
-        raw_buttons.resize(RAW_BUTTON_COUNT, String::new());
+        let raw = if cfg!(target_arch = "wasm32") {
+            STANDARD_BUTTONS
+        } else {
+            DRIVER_BUTTONS
+        };
         Self {
-            buttons,
-            raw_buttons,
+            buttons: table_of(&STANDARD_BUTTONS, STANDARD_BUTTON_COUNT),
+            raw_buttons: table_of(&raw, RAW_BUTTON_COUNT),
             stick_dpad: true,
         }
     }
 }
 
 impl GamepadMapping {
+    /// The browser's default: unnamed pads in the standard order
+    /// ([`DRIVER_BUTTONS`] has the desktop's).
+    pub fn web_default() -> Self {
+        Self {
+            raw_buttons: table_of(&STANDARD_BUTTONS, RAW_BUTTON_COUNT),
+            ..Self::default()
+        }
+    }
+
+    /// A desktop bindings file written before the desktop read unnamed pads
+    /// holds the browser's guess in [`Self::raw_buttons`], which nothing
+    /// used: put the desktop's in its place. A table with a rebind in it is
+    /// the player's and stays.
+    pub(crate) fn adopt_driver_order(&mut self) {
+        if self.raw_buttons == table_of(&STANDARD_BUTTONS, RAW_BUTTON_COUNT) {
+            self.raw_buttons = table_of(&DRIVER_BUTTONS, RAW_BUTTON_COUNT);
+        }
+    }
+
     fn table(&self, space: ButtonSpace) -> &[String] {
         match space {
             ButtonSpace::Standard => &self.buttons,
@@ -664,11 +707,11 @@ mod tests {
         assert!(j.contains("\"press_threshold\":0.5"));
     }
     #[test]
-    fn the_default_table_is_the_standard_layout_in_both_spaces() {
+    fn the_default_tables_are_the_standard_and_the_drivers_order() {
         let m = GamepadMapping::default();
         for (i, b) in STANDARD_BUTTONS.iter().enumerate() {
             assert_eq!(m.button_for(ButtonSpace::Standard, i), Some(*b));
-            assert_eq!(m.button_for(ButtonSpace::Raw, i), Some(*b));
+            assert_eq!(m.button_for(ButtonSpace::Raw, i), Some(DRIVER_BUTTONS[i]));
         }
         assert_eq!(m.button_for(ButtonSpace::Standard, 16), None);
         assert_eq!(m.button_for(ButtonSpace::Raw, 23), None);
@@ -706,7 +749,7 @@ mod tests {
             vec![16]
         );
         // The raw table is its own.
-        assert_eq!(m.button_for(ButtonSpace::Raw, 0), Some(PadButton::Cross));
+        assert_eq!(m.button_for(ButtonSpace::Raw, 1), Some(PadButton::Cross));
         assert_eq!(m.bind(ButtonSpace::Standard, 99, PadButton::Cross), None);
     }
 
@@ -742,7 +785,7 @@ mod tests {
         assert_eq!(
             m.label_for(ButtonSpace::Raw, PadButton::Circle, GlyphSet::Xbox)
                 .as_deref(),
-            Some("Btn 2")
+            Some("Btn 3")
         );
     }
 
@@ -800,10 +843,10 @@ mod tests {
         let rest = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
         let mut axes = rest;
         axes[4] = -1.0;
-        let w = m.fold_pad(ButtonSpace::Raw, &[0.0, 1.0], &axes, &rest, 0.5);
+        let w = m.fold_pad(ButtonSpace::Raw, &[0.0, 0.0, 1.0], &axes, &rest, 0.5);
         assert_eq!(w, PadButton::Circle.mask() | PadButton::Left.mask());
-        m.bind(ButtonSpace::Raw, 1, PadButton::Triangle);
-        let w = m.fold_pad(ButtonSpace::Raw, &[0.0, 1.0], &rest, &rest, 0.5);
+        m.bind(ButtonSpace::Raw, 2, PadButton::Triangle);
+        let w = m.fold_pad(ButtonSpace::Raw, &[0.0, 0.0, 1.0], &rest, &rest, 0.5);
         assert_eq!(w, PadButton::Triangle.mask());
         // A standard pad reads no hat off its axes.
         let w = m.fold_pad(ButtonSpace::Standard, &[], &axes, &rest, 0.5);

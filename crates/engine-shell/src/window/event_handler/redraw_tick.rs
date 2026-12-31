@@ -103,6 +103,9 @@ impl PlayWindowApp {
     /// still held re-enters on the next poll as a fresh press, not a stuck
     /// one.
     pub(in crate::window) fn focus_changed(&mut self, focused: bool) {
+        if let Some(gp) = self.gamepad.as_mut() {
+            gp.note_focus(focused);
+        }
         if focused {
             if std::mem::take(&mut self.focus_paused) {
                 self.hold_audio_for_focus(false);
@@ -213,8 +216,7 @@ impl PlayWindowApp {
             self.pad_identified = Some(glyphs);
             self.last_pad = Some(legaia_engine_system::gamepad::PadStyle {
                 glyphs,
-                space: legaia_engine_system::gamepad::parse_capture_name(name)
-                    .map_or_else(Default::default, |(s, _)| s),
+                space: poll.labels,
             });
         } else if poll.touched {
             self.last_pad = Some(crate::window::mobile::TOUCH_STYLE);

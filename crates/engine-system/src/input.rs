@@ -872,7 +872,7 @@ impl Mapping {
         }
         Self {
             bindings: b,
-            gamepad: Default::default(),
+            gamepad: crate::gamepad::GamepadMapping::web_default(),
         }
     }
 
@@ -957,7 +957,9 @@ impl Mapping {
         let Ok(text) = std::fs::read_to_string(path) else {
             return Self::default();
         };
-        toml::from_str(&text).unwrap_or_default()
+        let mut m: Self = toml::from_str(&text).unwrap_or_default();
+        m.gamepad.adopt_driver_order();
+        m
     }
 
     /// Persist to a TOML file. Creates parent directories as needed. The
@@ -1025,6 +1027,28 @@ mod tests {
         assert_eq!(super::Mapping::load_or_default(&path).bindings, m.bindings);
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A file from before the desktop read unnamed pads gets the desktop's
+    /// guess for them; a rebound table stays.
+    #[test]
+    fn an_old_bindings_file_gets_the_drivers_button_order() {
+        use crate::gamepad::{ButtonSpace, STANDARD_BUTTONS};
+        let path = std::env::temp_dir().join(format!("legaia-raw-{}.toml", std::process::id()));
+        let raw = |m: &super::Mapping, i| m.gamepad.button_for(ButtonSpace::Raw, i);
+        let mut m = super::Mapping::default();
+        for (slot, b) in m.gamepad.raw_buttons.iter_mut().zip(STANDARD_BUTTONS) {
+            *slot = b.name().to_string();
+        }
+        m.save(&path).unwrap();
+        let back = super::Mapping::load_or_default(&path);
+        assert_eq!(raw(&back, 0), Some(PadButton::Square));
+        assert_eq!(back.gamepad, super::Mapping::default().gamepad);
+        m.gamepad.bind(ButtonSpace::Raw, 9, PadButton::Select);
+        m.save(&path).unwrap();
+        let back = super::Mapping::load_or_default(&path);
+        assert_eq!(raw(&back, 0), Some(PadButton::Cross));
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]

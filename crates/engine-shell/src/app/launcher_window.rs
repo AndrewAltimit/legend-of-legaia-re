@@ -112,6 +112,8 @@ use winit::window::WindowId;
 
 #[path = "launcher_window/checking.rs"]
 mod checking;
+#[path = "launcher_window/controllers.rs"]
+mod controllers;
 #[path = "launcher_window/mobile.rs"]
 mod mobile;
 #[path = "launcher_window/patching.rs"]
@@ -126,7 +128,8 @@ mod step_writer;
 /// Debug aid: when set, the launcher writes its first frame to this PNG and
 /// exits (lets a headless check see the screen without a human).
 const SCREENSHOT_ENV: &str = "LEGAIA_LAUNCHER_SCREENSHOT";
-/// With [`SCREENSHOT_ENV`]: open the right panel on `controls` or `recent`,
+/// With [`SCREENSHOT_ENV`]: open the right panel on `controls`, `controllers`
+/// (two example controllers) or `recent`,
 /// or the finder for a disc (`finder`), a memory card (`card-finder`) or an
 /// expansion pack (`pack-finder`).
 const PANEL_ENV: &str = "LEGAIA_LAUNCHER_PANEL";
@@ -1118,10 +1121,9 @@ struct LauncherApp {
     /// scripted capture): the D-pad moves the focus, Cross activates, as in
     /// the game's own menus ([`Self::pad_input`]).
     pad: Option<crate::window::GamepadHost>,
-    /// The controllers connected now, by name, for the Controls page's
-    /// *Controller:* line: read when the window opens, then followed from
-    /// the connect and disconnect events.
-    controllers: Vec<String>,
+    /// The controllers connected now and what each holds, for the Controls
+    /// page's last row and the page it opens ([`controllers`]).
+    controllers: Vec<crate::window::ControllerStatus>,
     /// A held controller direction's auto-repeat.
     nav_repeat: NavRepeat,
     /// The Controls page's table and the key it may be waiting for. Read from
@@ -1165,6 +1167,7 @@ impl LauncherApp {
             Some("controls") => Panel::Controls,
             Some("recent") => Panel::Recent,
             Some("mods") => Panel::Mods,
+            Some("controllers") => Panel::Device,
             _ => Panel::Options,
         };
         let focus = if disc.is_some() {
@@ -1267,7 +1270,7 @@ impl LauncherApp {
             checked: None,
             moved_looked: Instant::now(),
             pad: None,
-            controllers: Vec::new(),
+            controllers: controllers::for_capture(panel_env.as_deref()),
             nav_repeat: NavRepeat::default(),
         };
         app.set_disc(disc);
@@ -2692,11 +2695,6 @@ impl LauncherApp {
         legaia_engine_render::profile::startup("launcher: saves listed");
         if self.pad.is_none() && self.screenshot.is_none() {
             self.pad = crate::window::GamepadHost::open();
-            self.controllers = self
-                .pad
-                .as_ref()
-                .map(|p| p.connected_names())
-                .unwrap_or_default();
         }
         legaia_engine_render::profile::startup("launcher: controllers");
         if let Some(pad) = &mut self.pad {
@@ -2726,30 +2724,22 @@ impl LauncherApp {
         // A held direction steps again, as a held arrow key does.
         let pressed = pressed | self.nav_repeat.step(poll.edges.held, now);
         evl.set_control_flow(ControlFlow::WaitUntil(now + Duration::from_millis(16)));
+        let controllers = pad.controllers();
         for name in &poll.connected {
             self.status = Some(vec![(format!("Controller connected: {name}"), GOOD)]);
-            if !self.controllers.contains(name) {
-                self.controllers.push(name.clone());
-            }
             self.win.request_redraw();
         }
         for name in &poll.disconnected {
             self.status = Some(vec![(format!("Controller disconnected: {name}"), DIM)]);
-            if let Some(i) = self.controllers.iter().position(|n| n == name) {
-                self.controllers.remove(i);
-            }
-            if self.controllers.is_empty() {
+            if controllers.is_empty() {
                 self.pad_last = None;
             }
             self.win.request_redraw();
         }
+        self.controllers_changed(controllers);
         if let Some((_, glyphs)) = poll.capture {
-            let space = poll
-                .capture
-                .and_then(|(n, _)| legaia_engine_system::gamepad::parse_capture_name(n))
-                .map_or_else(Default::default, |(s, _)| s);
             self.rebind
-                .set_pad_style(self.options.button_pictures.resolve(glyphs), space);
+                .set_pad_style(self.options.button_pictures.resolve(glyphs), poll.labels);
         }
         if self.opened_at.elapsed() < Duration::from_millis(300) {
             return;
@@ -2806,7 +2796,8 @@ impl LauncherApp {
                     }
                 }
                 PadNav::Play => {
-                    if self.can_play() {
+                    // The device page is where every button is tried.
+                    if self.can_play() && self.panel != Panel::Device {
                         self.activate(Item::Play, 1, evl);
                     }
                 }
@@ -3533,6 +3524,12 @@ impl LauncherApp {
         // The first start's page is its first screen: `Esc` quits from it.
         if self.panel == Panel::Start {
             return false;
+        }
+        // The controllers page opens from a row of the Controls page.
+        if self.panel == Panel::Device {
+            self.panel = Panel::Controls;
+            self.focus = Item::Device;
+            return true;
         }
         if self.panel != Panel::Options {
             self.leave_page();
@@ -4629,9 +4626,7 @@ impl LauncherApp {
             Panel::Controls => {
                 v.extend((0..BIND_ROWS).map(Item::Bind));
                 v.push(Item::BindReset);
-                if crate::platform::get().is_some() {
-                    v.push(Item::Device);
-                }
+                v.push(Item::Device);
             }
             Panel::Recent | Panel::Mods | Panel::Device | Panel::Start => v.extend(
                 self.recent
@@ -5596,20 +5591,23 @@ impl LauncherApp {
         };
         c.text(panel.x + 10, y, label, ink);
         y += ROW_PITCH;
+        let r = Rect::new(panel.x + 4, y - 1, panel.w - 8, ROW_PITCH);
+        hits.push((Item::Device, r));
+        if self.focus == Item::Device {
+            c.focus_row(r);
+        }
+        // Which controller the last column is for and what it holds, so a pad
+        // that is not seen, or whose buttons are guessed, says so here rather
+        // than by silence in the game.
         if crate::platform::get().is_some() {
-            let r = Rect::new(panel.x + 4, y - 1, panel.w - 8, ROW_PITCH);
-            hits.push((Item::Device, r));
-            if self.focus == Item::Device {
-                c.focus_row(r);
-            }
             c.text(panel.x + 10, y, "Test controllers, device report", INK);
             return;
         }
-        // Which controller the last column is for, so a pad that is
-        // not seen says so here rather than by silence in the game.
-        let (line, ink) = controller_line(&self.controllers);
-        let line = c.ellipsize_right(&line, panel.w - 20);
-        c.text(panel.x + 10, y + 4, &line, ink);
+        let (line, ink) = controllers::line(&self.controllers, self.options.button_pictures);
+        let more = c.width(controllers::MORE);
+        let line = c.ellipsize_right(&line, panel.w - 28 - more);
+        c.text(panel.x + 10, y, &line, ink);
+        c.text(right - more, y, controllers::MORE, ACCENT);
     }
 
     fn recent_panel(&self, c: &mut Canvas, panel: Rect, hits: &mut Vec<(Item, Rect)>) {
@@ -5853,7 +5851,7 @@ impl LauncherApp {
                     self.rebind_button_label(row)
                 ),
             },
-            Item::Device => String::new(),
+            Item::Device => controllers::HELP.into(),
             Item::BindReset => {
                 "Put every button back on the key and controller button it starts on. Asks once \
                  more first."
@@ -6129,6 +6127,11 @@ impl ApplicationHandler for LauncherApp {
     }
 
     fn window_event(&mut self, evl: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        if let WindowEvent::Focused(focused) = event
+            && let Some(pad) = &mut self.pad
+        {
+            pad.note_focus(focused);
+        }
         // While the game starts, the window only says so: no input reaches
         // the screen behind the frame, and closing it hides it (the game
         // keeps starting, the launcher keeps waiting for it).
@@ -7723,9 +7726,10 @@ fn panel_rect(st: &Stage) -> Rect {
 /// ends on L3 and R3, which no default binds and the game never reads.
 const BIND_ROWS: u8 = 14;
 
-/// The controls panel's lines: the headings, the rows, and the reset row.
+/// The controls panel's lines: the headings, the rows, the reset row and
+/// the controllers' row.
 #[cfg(test)]
-const CONTROLS_ROWS: i32 = BIND_ROWS as i32 + 2;
+const CONTROLS_ROWS: i32 = BIND_ROWS as i32 + 3;
 
 /// The last column's heading.
 const PAD_HEADING: &str = "Controller";
@@ -7807,26 +7811,11 @@ fn bound_message(before: &Mapping, after: &Mapping, button: &str, key: &str) -> 
     }
 }
 
-/// The Controls page's last line with no controller seen. It is drawn on one
-/// line and ellipsized past the panel, so it is short enough to fit whole
-/// (`the_no_controller_line_fits_the_panel`).
-const NO_CONTROLLER: &str = "No controller yet: plug one in.";
-
-/// The Controls page's last line: the controller connected (the first of
-/// several, with how many more), or how to get one seen.
-fn controller_line(names: &[String]) -> (String, Role) {
-    match names {
-        [] => (NO_CONTROLLER.into(), DIM),
-        [one] => (format!("Controller: {one}"), GOOD),
-        [first, rest @ ..] => (format!("Controllers: {first} +{}", rest.len()), GOOD),
-    }
-}
-
 /// The stage row just past the controls panel's last line (the fit test's
 /// measure of [`LauncherApp::controls_panel`]).
 #[cfg(test)]
 fn controls_bottom(panel: Rect) -> i32 {
-    panel.y + LIST_INSET + CONTROLS_ROWS * ROW_PITCH + 4 + 12
+    panel.y + LIST_INSET + CONTROLS_ROWS * ROW_PITCH
 }
 
 /// Where the header's right side puts its two lines: the version, and
@@ -9351,6 +9340,9 @@ mod tests {
         assert!(app.go_back(), "the armed reset is taken back");
         assert!(!app.reset_armed);
         assert_eq!(app.panel, Panel::Controls, "the page stays");
+        app.open_device_page();
+        assert!(app.go_back(), "the controllers page returns to its row");
+        assert_eq!((app.panel, app.focus), (Panel::Controls, Item::Device));
         assert!(app.go_back(), "then the page is left");
         assert_eq!(app.panel, Panel::Options);
         app.focus = Item::OptReset;
@@ -9804,17 +9796,19 @@ mod tests {
         );
     }
 
-    /// The no-controller line is drawn ellipsized, so a line wider than the
-    /// panel lost its end ("plug one in at any...").
+    /// The controllers' row is drawn ellipsized, so a line wider than the
+    /// panel loses its end.
     #[test]
-    fn the_no_controller_line_fits_the_panel() {
+    fn the_controllers_row_fits_the_panel() {
         let panel = panel_rect(&BASE_STAGE);
         for (font, condense, name) in fonts() {
             let c = canvas_for(&font, condense);
-            assert!(
-                c.width(NO_CONTROLLER) <= panel.w - 20,
-                "{name}: the no-controller line is wider than the panel"
-            );
+            for line in [controllers::NONE, controllers::GUESSED] {
+                assert!(
+                    c.width(line) <= panel.w - 28 - c.width(controllers::MORE),
+                    "{name}: {line:?} is too wide"
+                );
+            }
         }
     }
 }

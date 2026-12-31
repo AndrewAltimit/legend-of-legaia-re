@@ -76,6 +76,7 @@ mod mobile;
 pub(crate) mod netplay;
 #[path = "window/pack_reload.rs"]
 mod pack_reload;
+mod pad_watch;
 #[path = "window/panel_mouse.rs"]
 mod panel_mouse;
 #[path = "window/player_screenshot.rs"]
@@ -142,9 +143,10 @@ pub(crate) use geometry::{
 // hosts share one implementation (the native window, the asset-viewer and
 // the browser play page) rather than forking the kernel per host.
 pub use entry_bench::cmd_entry_bench;
-pub use gamepad::{GamepadHost, GamepadPoll};
+pub use gamepad::{ControllerStatus, GamepadHost, GamepadPoll};
 pub use headless::{HeadlessPlayWindow, OcclusionView};
 pub(crate) use legaia_scene_formats::battle_backdrop::build_ground_grid_rgbc_retail_plane as build_battle_ground_grid;
+pub use pad_watch::Layout as PadLayout;
 pub use run::cmd_play_window;
 use run::{PlayWindowLaunch, assemble_play_window};
 // These two stay window-tree-private (their signatures reference the
