@@ -1,7 +1,7 @@
 format: 'legaia-text-pack-v1'
 language: 'es'
 game: 'Legend of Legaia (USA) SCUS-94254'
-notes: 'Spanish (Espanol) community pack. Names, menus, system text, and ~80% of scene/event dialog translated; any untranslated line stays as the original English. ASCII fold (accents dropped, enye->n); source-free distributable shape.'
+notes: 'Spanish (Espanol) community pack. Names, menus, system text, and ~82% of scene/event dialog translated; any untranslated line stays as the original English. ASCII fold (accents dropped, enye->n); source-free distributable shape.'
 sections:
   items:
   - key: 'scus:str:0x80011230'
@@ -2634,9 +2634,9 @@ sections:
   - key: 'man:4:0x2c5d'
     translation: 'Algo golpea Muro'
     budget: 28
-  - key: 'man:4:0x2c7b'
+  - key: 'man:4:0x2c9b'
     translation: 'del otro lado.'
-    budget: 30
+    budget: 20
   - key: 'man:4:0x2dd8'
     translation: 'Cua, cua.'
     budget: 9
@@ -2661,6 +2661,9 @@ sections:
   - key: 'man:4:0x3019'
     translation: 'lo que digas despues.'
     budget: 30
+  - key: 'man:4:0x3039'
+    translation: 'lo que digas despues.'
+    budget: 27
   - key: 'man:4:0x305f'
     translation: 'Val: (Silenc.)'
     budget: 14
@@ -2754,12 +2757,12 @@ sections:
   - key: 'man:4:0x36c9'
     translation: 'Val: Veo.'
     budget: 11
-  - key: 'man:4:0x36d7'
-    translation: 'podria moverme rapido,'
-    budget: 27
   - key: 'man:4:0x36f4'
-    translation: 'si algo pasara.'
+    translation: 'podria moverme rapido,'
     budget: 26
+  - key: 'man:4:0x3710'
+    translation: 'si algo pasara.'
+    budget: 22
   - key: 'man:4:0x3729'
     translation: 'Val: Te imploro, {c1:00}!'
     budget: 23
@@ -2781,9 +2784,15 @@ sections:
   - key: 'man:4:0x38f5'
     translation: 'en mi hermano!'
     budget: 18
-  - key: 'man:4:0x3953'
+  - key: 'man:4:0x3970'
     translation: 'primer signo peligro!'
-    budget: 27
+    budget: 26
+  - key: 'man:4:0x39e0'
+    translation: 'Nene: Que te pasa?'
+    budget: 28
+  - key: 'man:4:0x39fe'
+    translation: 'Actuas diferente hoy.'
+    budget: 30
   - key: 'man:4:0x3a87'
     translation: 'carga para ti por culpa'
     budget: 30
@@ -2811,6 +2820,9 @@ sections:
   - key: 'man:4:0x3c68'
     translation: 'No'
     budget: 2
+  - key: 'man:4:0x3ced'
+    translation: 'no oi nada.'
+    budget: 23
   - key: 'man:4:0x3d1d'
     translation: 'Nene: Oh, eres tan'
     budget: 21
@@ -2823,11 +2835,14 @@ sections:
   - key: 'man:4:0x3d7d'
     translation: 'a punto ser adulto, verdad?'
     budget: 28
-  - key: 'man:4:0x3d9c'
+  - key: 'man:4:0x3dc0'
     translation: 'debes cuidar tus modales!'
-    budget: 34
+    budget: 29
   - key: 'man:4:0x3e05'
     translation: 'Nene: Se amable Mei, ok?'
+    budget: 27
+  - key: 'man:4:0x3e23'
+    translation: 'Nene: Oh, si tienes hambre,'
     budget: 27
   - key: 'man:4:0x3e40'
     translation: 'armario.'
@@ -2835,6 +2850,9 @@ sections:
   - key: 'man:4:0x3e5e'
     translation: 'el armario.'
     budget: 13
+  - key: 'man:4:0x3eac'
+    translation: 'Nene: Juno era tan'
+    budget: 19
   - key: 'man:4:0x3ec1'
     translation: 'persona gentil...'
     budget: 18
@@ -2883,9 +2901,12 @@ sections:
   - key: 'man:4:0x4145'
     translation: 'Mei: Tranquila!'
     budget: 17
-  - key: 'man:4:0x4158'
+  - key: 'man:4:0x4178'
     translation: 'poco mas coser.'
-    budget: 30
+    budget: 22
+  - key: 'man:4:0x41bc'
+    translation: 'Eres muy raro.'
+    budget: 16
   - key: 'man:4:0x41f6'
     translation: 'Mei: (Silenc.)'
     budget: 14
@@ -2905,8 +2926,14 @@ sections:
     translation: 'llevando la ropa.'
     budget: 20
   - key: 'man:4:0x42db'
-    translation: 'gente que es querida.'
+    translation: 'importantes porque protegen'
     budget: 30
+  - key: 'man:4:0x42fb'
+    translation: 'gente que es querida.'
+    budget: 31
+  - key: 'man:4:0x431d'
+    translation: 'Mei: Oh, escuchame.'
+    budget: 27
   - key: 'man:4:0x433a'
     translation: 'digo tonterias.'
     budget: 18
@@ -2919,6 +2946,9 @@ sections:
   - key: 'man:4:0x43c4'
     translation: 'Mei: Me prometio llevarme'
     budget: 26
+  - key: 'man:4:0x43e1'
+    translation: 'Mei: Me prometio llevarme'
+    budget: 27
   - key: 'man:4:0x43fe'
     translation: 'en todo el mundo'
     budget: 18
@@ -3015,6 +3045,9 @@ sections:
   - key: 'man:4:0x487c'
     translation: 'Seru son malos.'
     budget: 19
+  - key: 'man:4:0x4891'
+    translation: 'Seru son malos.'
+    budget: 18
   - key: 'man:4:0x48a6'
     translation: 'mas?'
     budget: 16
@@ -3064,17 +3097,23 @@ sections:
     translation: '{c1:00}, manana viajaras'
     budget: 28
   - key: 'man:4:0x4ade'
-    translation: 'Humanos no somos rivales'
+    translation: 'Ahora escucha. Cuidate Niebla.'
     budget: 31
   - key: 'man:4:0x4aff'
+    translation: 'Humanos no somos rivales'
+    budget: 30
+  - key: 'man:4:0x4b1f'
     translation: 'Niebla o los monstruos Seru.'
     budget: 30
   - key: 'man:4:0x4b40'
-    translation: 'Ese es unico camino'
+    translation: 'Cuando Niebla se acerca, huye!'
     budget: 31
   - key: 'man:4:0x4b61'
-    translation: 'protegerte de ella.'
+    translation: 'Ese es unico camino'
     budget: 20
+  - key: 'man:4:0x4b77'
+    translation: 'protegerte de ella.'
+    budget: 28
   - key: 'man:4:0x4b96'
     translation: 'mas?'
     budget: 16
@@ -3088,11 +3127,14 @@ sections:
     translation: 'No'
     budget: 2
   - key: 'man:4:0x4c3d'
-    translation: 'Niebla que cubre Tierra'
+    translation: 'Rim Elm es pueblo remoto.'
     budget: 28
   - key: 'man:4:0x4c5b'
-    translation: 'raramente llega aqui.'
+    translation: 'Niebla que cubre Tierra'
     budget: 30
+  - key: 'man:4:0x4c7b'
+    translation: 'raramente llega aqui.'
+    budget: 24
   - key: 'man:4:0x4c96'
     translation: 'Aun asi, tenemos'
     budget: 16
@@ -3106,11 +3148,17 @@ sections:
     translation: 'Niebla se cierra nosotros!'
     budget: 28
   - key: 'man:4:0x4d19'
-    translation: 'Niebla, hemos construido Muro.'
+    translation: 'Para proteger pueblo'
     budget: 31
+  - key: 'man:4:0x4d3a'
+    translation: 'Niebla, hemos construido Muro.'
+    budget: 29
   - key: 'man:4:0x4d5a'
-    translation: 'Muro nos ha protegido.'
+    translation: 'Y por mas diez anos,'
     budget: 28
+  - key: 'man:4:0x4d78'
+    translation: 'Muro nos ha protegido.'
+    budget: 26
   - key: 'man:4:0x4d95'
     translation: 'mas?'
     budget: 16
@@ -3169,8 +3217,11 @@ sections:
     translation: 'Cuidaremos Mei.'
     budget: 22
   - key: 'man:4:0x5089'
-    translation: 'debes irte a casa ahora.'
+    translation: 'Noche esta casi aqui.'
     budget: 24
+  - key: 'man:4:0x50a8'
+    translation: 'debes irte a casa ahora.'
+    budget: 21
   - key: 'man:4:0x50c2'
     translation: 'golpeando Muro lado'
     budget: 30
@@ -3189,9 +3240,9 @@ sections:
   - key: 'man:4:0x51df'
     translation: '{c1:00}, debes estar lado'
     budget: 22
-  - key: 'man:4:0x51f7'
+  - key: 'man:4:0x521a'
     translation: 'podria ocurrir caza manana.'
-    budget: 33
+    budget: 32
   - key: 'man:4:0x5244'
     translation: 'Espero estes bien.'
     budget: 21
@@ -3357,6 +3408,9 @@ sections:
   - key: 'man:4:0x5a94'
     translation: 'pueblo, no es verdad?'
     budget: 24
+  - key: 'man:4:0x5ad2'
+    translation: 'gente ninos. Es tan aburrido'
+    budget: 31
   - key: 'man:4:0x5afd'
     translation: 'Ixis: Oye, no eres honesto'
     budget: 27
@@ -3366,12 +3420,12 @@ sections:
   - key: 'man:4:0x5b38'
     translation: 'verdad!'
     budget: 13
-  - key: 'man:4:0x5b48'
+  - key: 'man:4:0x5b6a'
     translation: 'dejar pueblo cazar como uno'
     budget: 32
-  - key: 'man:4:0x5b6a'
+  - key: 'man:4:0x5b8c'
     translation: 'adultos, verdad?'
-    budget: 32
+    budget: 26
   - key: 'man:4:0x5bab'
     translation: 'Desearia hubiera nacido'
     budget: 30
@@ -3399,9 +3453,18 @@ sections:
   - key: 'man:4:0x5cbf'
     translation: 'Ixis: Mirando asi, terminaras'
     budget: 31
+  - key: 'man:4:0x5ce0'
+    translation: 'como Juno en caza'
+    budget: 28
+  - key: 'man:4:0x5d0a'
+    translation: 'Ixis: Maldicion! Si pudiera ir,'
+    budget: 26
   - key: 'man:4:0x5d26'
     translation: 'haria picadillo'
     budget: 18
+  - key: 'man:4:0x5d3a'
+    translation: 'esos monstruos Seru!'
+    budget: 27
   - key: 'man:4:0x5d5a'
     translation: 'Ixis: Oye, {c1:00}!'
     budget: 14
@@ -3474,6 +3537,9 @@ sections:
   - key: 'man:4:0x60eb'
     translation: 'No'
     budget: 2
+  - key: 'man:4:0x615e'
+    translation: 'Lo haras? Me alegra. Eres'
+    budget: 26
   - key: 'man:4:0x617a'
     translation: 'un nino tan bueno, {c1:00}.'
     budget: 22
@@ -3486,18 +3552,21 @@ sections:
   - key: 'man:4:0x61ee'
     translation: 'Cazamos mucha presa.'
     budget: 20
-  - key: 'man:4:0x6227'
-    translation: 'direccion y Niebla vino.'
-    budget: 24
   - key: 'man:4:0x6242'
-    translation: 'Pense escapariamos...'
+    translation: 'De repente, viento cambio'
     budget: 26
+  - key: 'man:4:0x625e'
+    translation: 'direccion y Niebla vino.'
+    budget: 28
   - key: 'man:4:0x627c'
-    translation: 'monstruos vinieron Niebla'
+    translation: 'Pense escapariamos...'
     budget: 28
   - key: 'man:4:0x629b'
     translation: 'nos atacaron.'
     budget: 29
+  - key: 'man:4:0x62ba'
+    translation: 'monstruos vinieron Niebla'
+    budget: 27
   - key: 'man:4:0x62d7'
     translation: 'y nos ataco.'
     budget: 16
@@ -3513,6 +3582,9 @@ sections:
   - key: 'man:4:0x6345'
     translation: 'Escucha, {c1:00}!'
     budget: 15
+  - key: 'man:4:0x6399'
+    translation: 'Oh, nadie quiere escuchar'
+    budget: 29
   - key: 'man:4:0x63b8'
     translation: 'un bueno-nada como yo, eh?'
     budget: 34
@@ -3555,6 +3627,9 @@ sections:
   - key: 'man:4:0x65eb'
     translation: 'recordar esos dias,'
     budget: 23
+  - key: 'man:4:0x6604'
+    translation: 'de repente comence llorar.'
+    budget: 28
   - key: 'man:4:0x6623'
     translation: 'Algun dia, si el Mist se va'
     budget: 27
@@ -3576,6 +3651,12 @@ sections:
   - key: 'man:4:0x6713'
     translation: 'Que sonido aterrador.'
     budget: 25
+  - key: 'man:4:0x67a4'
+    translation: 'mi esposa trabajamos duro'
+    budget: 29
+  - key: 'man:4:0x67c3'
+    translation: 'abrir esta tienda.'
+    budget: 23
   - key: 'man:4:0x67dd'
     translation: 'Cada pequena cosa aqui'
     budget: 35
@@ -3588,12 +3669,12 @@ sections:
   - key: 'man:4:0x687b'
     translation: 'Muro es ultima linea de'
     budget: 28
-  - key: 'man:4:0x6899'
-    translation: 'fuera Muro manana,'
-    budget: 22
   - key: 'man:4:0x690b'
     translation: '{c1:00} cuando vayas de caza'
     budget: 23
+  - key: 'man:4:0x6924'
+    translation: 'fuera Muro manana,'
+    budget: 26
   - key: 'man:4:0x6940'
     translation: '...rezando Juno regrese.'
     budget: 25
@@ -3666,12 +3747,12 @@ sections:
   - key: 'man:4:0x6e16'
     translation: 'hermana menor, Nene.'
     budget: 21
-  - key: 'man:4:0x6e64'
-    translation: 'durante tu aventura.'
-    budget: 28
   - key: 'man:4:0x6e82'
     translation: 'cueva. Habla para grabar eventos'
     budget: 33
+  - key: 'man:4:0x6ea5'
+    translation: 'durante tu aventura.'
+    budget: 22
   - key: 'man:4:0x7508'
     translation: 'Anciano: {c1:00}!'
     budget: 18
@@ -3708,15 +3789,18 @@ sections:
   - key: 'man:4:0x77cb'
     translation: 'Elder Village: {c1:00}'
     budget: 18
+  - key: 'man:4:0x77df'
+    translation: 'Pense vendria aqui'
+    budget: 27
   - key: 'man:4:0x77fc'
     translation: 'a animarte.'
     budget: 16
   - key: 'man:4:0x780f'
     translation: 'Anciano: Pero supongo'
     budget: 31
-  - key: 'man:4:0x7830'
+  - key: 'man:4:0x7860'
     translation: 'Anciano: Cuento contigo,'
-    budget: 31
+    budget: 35
   - key: 'man:4:0x7885'
     translation: 'desde fondo de mi corazon!'
     budget: 28
@@ -3735,15 +3819,18 @@ sections:
   - key: 'man:4:0x7af0'
     translation: 'Algo esta mal?'
     budget: 33
+  - key: 'man:4:0x7b18'
+    translation: 'Que ropas caza?'
+    budget: 21
   - key: 'man:4:0x7b2f'
     translation: 'Sucede algo malo?'
     budget: 19
   - key: 'man:4:0x7b45'
     translation: 'Mei: Eres terrible!'
     budget: 21
-  - key: 'man:4:0x7b5c'
+  - key: 'man:4:0x7b98'
     translation: 'pasar hacerlas para ti'
-    budget: 27
+    budget: 33
   - key: 'man:4:0x7bbb'
     translation: 'a usar manana para cazar.'
     budget: 25
@@ -4164,12 +4251,12 @@ sections:
   - key: 'man:4:0xaac4'
     translation: 'tu tonta resistencia.'
     budget: 24
-  - key: 'man:4:0xab00'
+  - key: 'man:4:0xaadf'
     translation: 'Soy Zeto. Vine a traer'
-    budget: 25
-  - key: 'man:4:0xab1b'
+    budget: 31
+  - key: 'man:4:0xab00'
     translation: 'la salvacion de la Niebla'
-    budget: 27
+    budget: 25
   - key: 'man:4:0xaceb'
     translation: 'Zeto: Humanos! Ahora es hora!'
     budget: 30
@@ -5907,9 +5994,9 @@ sections:
   - key: 'man:13:0x80a3'
     translation: 'Anciano: Los colmillos odiosos'
     budget: 30
-  - key: 'man:13:0x80cb'
+  - key: 'man:13:0x80ed'
     translation: 'del Seru les quitaron sus vidas.'
-    budget: 32
+    budget: 28
   - key: 'man:13:0x810b'
     translation: 'de ellos.'
     budget: 10
@@ -5922,15 +6009,18 @@ sections:
   - key: 'man:13:0x81e7'
     translation: 'lider. Nuestro gran lider'
     budget: 25
-  - key: 'man:13:0x8226'
-    translation: 'Anciano: Que sus almas encuentren'
-    budget: 34
+  - key: 'man:13:0x824a'
+    translation: 'amigos al Valle de Noaru!'
+    budget: 31
   - key: 'man:13:0x8270'
-    translation: 'distante Valle de Noaru.'
+    translation: 'Anciano: Que sus almas encuentren'
     budget: 35
   - key: 'man:13:0x8295'
     translation: 'paz y felicidad eterna en'
     budget: 34
+  - key: 'man:13:0x82b9'
+    translation: 'distante Valle de Noaru.'
+    budget: 24
   - key: 'man:13:0x914d'
     translation: 'Mei: (Silenc.)'
     budget: 14
@@ -6024,6 +6114,9 @@ sections:
   - key: 'man:13:0x9c8b'
     translation: 'Te lo hice.'
     budget: 11
+  - key: 'man:13:0x9cbe'
+    translation: 'Mei: Y asegurate de volver'
+    budget: 29
   - key: 'man:13:0x9cfd'
     translation: 'que debes hacer'
     budget: 15
@@ -6048,6 +6141,9 @@ sections:
   - key: 'man:13:0xa07c'
     translation: '{c1:00} cada vez mas Seru siguen'
     budget: 27
+  - key: 'man:13:0xa099'
+    translation: 'Ni siquiera Tetsu'
+    budget: 22
   - key: 'man:13:0xa0b1'
     translation: 'gracias a ti!'
     budget: 30
@@ -6075,9 +6171,6 @@ sections:
   - key: 'man:13:0xa577'
     translation: 'Anciano: Si dices que si, te'
     budget: 29
-  - key: 'man:13:0xa596'
-    translation: 'contare el resto de la historia.'
-    budget: 34
   - key: 'man:13:0xa5d6'
     translation: 'Anciano: Oh, gracias!'
     budget: 31
@@ -6087,6 +6180,9 @@ sections:
   - key: 'man:13:0xa619'
     translation: 'Anciano: La madre de Mei, Maya,'
     budget: 35
+  - key: 'man:13:0xa63e'
+    translation: 'contare el resto de la historia.'
+    budget: 31
   - key: 'man:13:0xa65f'
     translation: 'Lo haras?'
     budget: 15
@@ -6101,6 +6197,12 @@ sections:
     budget: 29
   - key: 'man:13:0xa70a'
     translation: 'Ahora, ni siquiera Mei lo sabe,'
+    budget: 32
+  - key: 'man:13:0xa735'
+    translation: 'Anciano: La madre de Mei, Maya,'
+    budget: 34
+  - key: 'man:13:0xa759'
+    translation: 'solia trabajar en el Monasterio'
     budget: 32
   - key: 'man:13:0xa77b'
     translation: 'Hace diez anos Niebla vino...'
@@ -13341,9 +13443,9 @@ sections:
   - key: 'man:53:0x6a38'
     translation: 'desde que el Monasterio Biron'
     budget: 32
-  - key: 'man:53:0x6a7e'
+  - key: 'man:53:0x6a5b'
     translation: 'Nunca pense que vendria alguien'
-    budget: 35
+    budget: 33
   - key: 'man:53:0x6aa3'
     translation: 'Me sorprendiste mucho!'
     budget: 24
@@ -13422,9 +13524,9 @@ sections:
   - key: 'man:53:0x723c'
     translation: 'Zopu: Bien, entonces!'
     budget: 20
-  - key: 'man:53:0x7274'
+  - key: 'man:53:0x7252'
     translation: 'Los bienvenimos aqui. Esta noche,'
-    budget: 33
+    budget: 32
   - key: 'man:53:0x7298'
     translation: 'Zopu: Hasta pues'
     budget: 17
@@ -13503,6 +13605,9 @@ sections:
   - key: 'man:53:0x79e9'
     translation: 'Zopu: Acabo oir que'
     budget: 23
+  - key: 'man:53:0x7a02'
+    translation: 'paso del Maestro.'
+    budget: 29
   - key: 'man:53:0x7a22'
     translation: 'Zopu: Asi que el Genesis Tree'
     budget: 28
@@ -14349,9 +14454,9 @@ sections:
   - key: 'man:53:0xac73'
     translation: '{c1:01}: Maya,'
     budget: 9
-  - key: 'man:53:0xac7e'
+  - key: 'man:53:0xac98'
     translation: 'Mei esta ahi!'
-    budget: 24
+    budget: 13
   - key: 'man:53:0xaca8'
     translation: 'Maya: Lo siento, {c1:01},'
     budget: 20
@@ -14418,6 +14523,9 @@ sections:
   - key: 'man:53:0xb0aa'
     translation: 'Tengo un favor que pedirte.'
     budget: 34
+  - key: 'man:53:0xb0ce'
+    translation: 'Tengo un favor que pedirte.'
+    budget: 29
   - key: 'man:53:0xb0ee'
     translation: 'Zopu: He oido que usaste'
     budget: 32
@@ -14511,6 +14619,9 @@ sections:
   - key: 'man:53:0xb6d7'
     translation: 'en bosques separados al norte, en'
     budget: 34
+  - key: 'man:53:0xb6fb'
+    translation: 'West y East Voz.'
+    budget: 18
   - key: 'man:53:0xb734'
     translation: 'Zopu: {c1:00}, dime,'
     budget: 18
@@ -14592,6 +14703,9 @@ sections:
   - key: 'man:53:0xbb07'
     translation: 'Songi: Ire alla para asegurar'
     budget: 35
+  - key: 'man:53:0xbb2c'
+    translation: 'que el Genesis Tree esta seguro.'
+    budget: 30
   - key: 'man:53:0xbb56'
     translation: 'Zopu: Songi, ?que poco usual'
     budget: 29
@@ -14751,6 +14865,9 @@ sections:
   - key: 'man:53:0xc380'
     translation: 'Songi: Ja, ja, ja...!'
     budget: 21
+  - key: 'man:53:0xc397'
+    translation: 'No puedo dejar de reir!'
+    budget: 22
   - key: 'man:53:0xc3b3'
     translation: 'Songi: Mi plan funciono. El'
     budget: 30
@@ -18036,9 +18153,9 @@ sections:
   - key: 'man:104:0x3075'
     translation: 'Songi: {c1:02}, pense fuerte!'
     budget: 24
-  - key: 'man:104:0x308f'
+  - key: 'man:104:0x30b1'
     translation: 'No eres ni rival digno!'
-    budget: 32
+    budget: 27
   - key: 'man:104:0x30d3'
     translation: 'Songi: Ridiculo!'
     budget: 26
@@ -18048,6 +18165,9 @@ sections:
   - key: 'man:104:0x318d'
     translation: 'a uno mis secuaces!'
     budget: 34
+  - key: 'man:104:0x31b1'
+    translation: 'a uno mis secuaces!'
+    budget: 25
   - key: 'man:104:0x31cd'
     translation: 'disfrutable... muerte!'
     budget: 30
@@ -18132,6 +18252,9 @@ sections:
   - key: 'man:104:0x3dfc'
     translation: '{c1:02}: Muy bien!'
     budget: 14
+  - key: 'man:104:0x3e0c'
+    translation: 'Me someto a ti!'
+    budget: 23
   - key: 'man:104:0x3e4d'
     translation: '{c1:02}: Derrotar Songi,'
     budget: 20
@@ -18160,17 +18283,20 @@ sections:
     translation: 'Ra-Seru existimos solo'
     budget: 27
   - key: 'man:104:0x4089'
-    translation: 'prestar fuerza a'
+    translation: 'Por favor no me temas!'
     budget: 22
   - key: 'man:104:0x40a1'
     translation: 'Nosotros Ra-Seru solo'
     budget: 21
   - key: 'man:104:0x40b8'
-    translation: 'Tu mente permanecera'
+    translation: 'prestar fuerza a'
     budget: 23
   - key: 'man:104:0x40d1'
     translation: 'tuya. No voy'
     budget: 25
+  - key: 'man:104:0x40ec'
+    translation: 'Tu mente permanecera'
+    budget: 21
   - key: 'man:104:0x4103'
     translation: 'Y ademas,'
     budget: 20
@@ -18222,6 +18348,9 @@ sections:
   - key: 'man:104:0x474c'
     translation: 'Una voz se oye'
     budget: 16
+  - key: 'man:104:0x475e'
+    translation: 'desde mas alla Genesis Tree!'
+    budget: 29
   - key: 'man:104:0x477e'
     translation: 'Hari: {c1:02}! Ozma!'
     budget: 15
@@ -18660,6 +18789,9 @@ sections:
   - key: 'man:112:0x2b8c'
     translation: 'Arbol revivira debilitara'
     budget: 35
+  - key: 'man:112:0x2c76'
+    translation: 'muy espesa Ra-Seru.'
+    budget: 28
   - key: 'man:112:0x2cb2'
     translation: 'buscar otro Genesis Tree.'
     budget: 34
@@ -18795,6 +18927,9 @@ sections:
   - key: 'man:129:0x5b9'
     translation: '{c1:01}, mi amor...'
     budget: 14
+  - key: 'man:129:0x5c9'
+    translation: 'Mama no oye bien.'
+    budget: 32
   - key: 'man:129:0x5eb'
     translation: 'Eres mi mama?'
     budget: 31
@@ -18819,12 +18954,12 @@ sections:
   - key: 'man:129:0x7a3'
     translation: '{c1:01}: Niebla!'
     budget: 13
-  - key: 'man:129:0x7b2'
-    translation: 'en fuente...'
-    budget: 27
   - key: 'man:129:0x863'
     translation: 'Niebla...'
     budget: 12
+  - key: 'man:129:0x871'
+    translation: 'en fuente...'
+    budget: 16
   - key: 'man:129:0x883'
     translation: 'de Niebla...'
     budget: 14
@@ -18882,6 +19017,9 @@ sections:
   - key: 'man:129:0xe85'
     translation: 'Y queremos verte.'
     budget: 26
+  - key: 'man:129:0xec1'
+    translation: 'Y queremos verte.'
+    budget: 23
   - key: 'man:129:0xf5b'
     translation: 'Atrapados eternamente'
     budget: 25
@@ -18897,6 +19035,9 @@ sections:
   - key: 'man:129:0x1045'
     translation: 'Me duele... enviarte...'
     budget: 29
+  - key: 'man:129:0x1064'
+    translation: 'palabras... asi...'
+    budget: 25
   - key: 'man:129:0x10ca'
     translation: '{c1:01}: Padre!'
     budget: 11
@@ -18930,12 +19071,15 @@ sections:
   - key: 'man:129:0x1561'
     translation: '{c1:01}: Madre?'
     budget: 11
-  - key: 'man:129:0x15d4'
-    translation: 'devasto mundo...'
-    budget: 28
   - key: 'man:129:0x15f2'
     translation: 'Es tambien nos mantuvo'
     budget: 24
+  - key: 'man:129:0x160c'
+    translation: 'devasto mundo...'
+    budget: 23
+  - key: 'man:129:0x1629'
+    translation: 'Es tambien nos mantuvo'
+    budget: 28
   - key: 'man:129:0x1647'
     translation: 'separados largo tiempo.'
     budget: 22
@@ -18956,6 +19100,9 @@ sections:
     budget: 15
   - key: 'man:129:0x1871'
     translation: '{c1:01}: Donde estas?'
+    budget: 18
+  - key: 'man:129:0x1885'
+    translation: 'Adonde debo ir?'
     budget: 18
   - key: 'man:129:0x18b4'
     translation: 'En Conk...'
@@ -18984,9 +19131,12 @@ sections:
   - key: 'man:129:0x1d4c'
     translation: 'Hombre invadio reino'
     budget: 28
-  - key: 'man:129:0x1dad'
+  - key: 'man:129:0x1d6a'
+    translation: 'al mundo.'
+    budget: 15
+  - key: 'man:129:0x1dee'
     translation: 'creando Sim-Seru.'
-    budget: 32
+    budget: 26
   - key: 'man:129:0x1e0e'
     translation: 'Nombre...'
     budget: 11
@@ -19023,6 +19173,9 @@ sections:
   - key: 'man:129:0x21b4'
     translation: 'tu desesperacion!'
     budget: 22
+  - key: 'man:129:0x21cc'
+    translation: 'mas puedo saborear'
+    budget: 20
   - key: 'man:129:0x21e2'
     translation: 'tu desespero!'
     budget: 13
@@ -19032,12 +19185,18 @@ sections:
   - key: 'man:129:0x227d'
     translation: 'Si tienes poder, ven'
     budget: 32
+  - key: 'man:129:0x22d6'
+    translation: 'Escucha, te contare!'
+    budget: 34
   - key: 'man:129:0x22fe'
-    translation: 'Tus padres estan alli!'
+    translation: 'Si tienes poder, ven'
     budget: 30
   - key: 'man:129:0x231e'
     translation: 'Conkram y lo veras.'
     budget: 29
+  - key: 'man:129:0x233d'
+    translation: 'Tus padres estan alli!'
+    budget: 23
   - key: 'man:129:0x235a'
     translation: '{c1:01}: Conkram!'
     budget: 12
@@ -19149,12 +19308,15 @@ sections:
   - key: 'man:138:0x5ff'
     translation: 'nadie aqui!'
     budget: 12
-  - key: 'man:138:0x64c'
-    translation: 'Niebla vaya, nadie'
-    budget: 33
   - key: 'man:138:0x692'
-    translation: 'Puerta no abrira.'
+    translation: 'Niebla vaya, nadie'
     budget: 28
+  - key: 'man:138:0x6b0'
+    translation: 'debe abrir puerta!'
+    budget: 20
+  - key: 'man:138:0x6f7'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:138:0x70d'
     translation: 'Otro lado puerta.'
     budget: 21
@@ -19170,9 +19332,12 @@ sections:
   - key: 'man:138:0x7a6'
     translation: '{c1:00} toco puerta!'
     budget: 23
-  - key: 'man:138:0x7c0'
+  - key: 'man:138:0x7dd'
+    translation: 'irritarme. No voy'
+    budget: 26
+  - key: 'man:138:0x7f9'
     translation: 'contestar mas.'
-    budget: 27
+    budget: 23
   - key: 'man:138:0x904'
     translation: '{c1:01}: Abre!'
     budget: 23
@@ -19187,6 +19352,9 @@ sections:
     budget: 29
   - key: 'man:138:0xaf1'
     translation: '{c1:01}: {c1:00}, inutil.'
+    budget: 20
+  - key: 'man:138:0xbaf'
+    translation: 'Puerta no abrira.'
     budget: 20
   - key: 'man:138:0xbc5'
     translation: 'Otro lado puerta.'
@@ -19207,7 +19375,7 @@ sections:
     translation: 'Sin respuesta.'
     budget: 18
   - key: 'man:138:0xd3d'
-    translation: 'Disfruta tu estancia.'
+    translation: '150G noche. Quieres quedarte?'
     budget: 29
   - key: 'man:138:0xd62'
     translation: 'Si'
@@ -19221,18 +19389,21 @@ sections:
   - key: 'man:138:0xdf3'
     translation: 'Gracias!'
     budget: 10
+  - key: 'man:138:0xdff'
+    translation: 'Disfruta tu estancia.'
+    budget: 23
   - key: 'man:138:0xec0'
     translation: 'Buenos dias.'
     budget: 13
   - key: 'man:138:0xecf'
     translation: 'Buenos dias.'
     budget: 18
+  - key: 'man:138:0xee6'
+    translation: 'Mago: No tienes'
+    budget: 26
   - key: 'man:138:0xf02'
     translation: 'Espere quedarias.'
     budget: 26
-  - key: 'man:138:0xf4d'
-    translation: 'Mago: No tienes'
-    budget: 23
   - key: 'man:138:0xf66'
     translation: 'Que se le va a hacer. Adios.'
     budget: 17
@@ -19336,7 +19507,7 @@ sections:
     translation: 'No'
     budget: 2
   - key: 'man:138:0x14fb'
-    translation: 'Disfruta tu estancia.'
+    translation: '150G noche. Quieres quedarte?'
     budget: 29
   - key: 'man:138:0x151f'
     translation: 'Si'
@@ -19458,9 +19629,9 @@ sections:
   - key: 'man:138:0x1d4f'
     translation: 'desaparecio sorprendente,'
     budget: 33
-  - key: 'man:138:0x1d72'
+  - key: 'man:138:0x1d95'
     translation: 'esperando cliente.'
-    budget: 33
+    budget: 23
   - key: 'man:138:0x1dd0'
     translation: 'Ven detras.'
     budget: 31
@@ -22107,6 +22278,9 @@ sections:
   - key: 'man:166:0x2370'
     translation: 'vive en el suroeste, dijo que'
     budget: 30
+  - key: 'man:166:0x2393'
+    translation: 'Asi que nunca vere a Hari'
+    budget: 34
   - key: 'man:166:0x23b7'
     translation: 'Asi que nunca vere a Hari'
     budget: 33
@@ -22119,12 +22293,21 @@ sections:
   - key: 'man:166:0x2447'
     translation: 'Se ve con miedo.'
     budget: 16
+  - key: 'man:166:0x2481'
+    translation: 'Bienvenido, valiente Ra-Seru!'
+    budget: 31
   - key: 'man:166:0x24a2'
     translation: 'Que puedo ofrecerte?'
     budget: 23
+  - key: 'man:166:0x24d7'
+    translation: 'Lo siento mucho. Se que son'
+    budget: 32
   - key: 'man:166:0x24f9'
     translation: 'Lo siento mucho. Se que son'
     budget: 35
+  - key: 'man:166:0x2549'
+    translation: 'Si saliamos, los Seru nos'
+    budget: 34
   - key: 'man:166:0x256d'
     translation: 'Si saliamos, los Seru nos'
     budget: 29
@@ -22140,9 +22323,9 @@ sections:
   - key: 'man:166:0x2645'
     translation: 'Se ve con miedo.'
     budget: 16
-  - key: 'man:166:0x2693'
+  - key: 'man:166:0x2673'
     translation: 'Mi esposo dice que importa'
-    budget: 28
+    budget: 30
   - key: 'man:166:0x26b1'
     translation: 'contar dinero.'
     budget: 15
@@ -22155,8 +22338,11 @@ sections:
   - key: 'man:166:0x270a'
     translation: 'armas luchar ahora?'
     budget: 25
-  - key: 'man:166:0x2767'
+  - key: 'man:166:0x2749'
     translation: 'Cuando crezca, quiero ser'
+    budget: 28
+  - key: 'man:166:0x2767'
+    translation: 'guerrera valiente como tu!'
     budget: 25
   - key: 'man:166:0x27c3'
     translation: 'Un humano poseido por un Seru!'
@@ -22179,6 +22365,9 @@ sections:
   - key: 'man:166:0x2916'
     translation: 'Zalan: Oh, hola!'
     budget: 27
+  - key: 'man:166:0x2933'
+    translation: 'e hijo la carta que pedi'
+    budget: 27
   - key: 'man:166:0x2950'
     translation: 'para entregar?'
     budget: 15
@@ -22194,6 +22383,9 @@ sections:
   - key: 'man:166:0x29fe'
     translation: 'que entregaran?'
     budget: 27
+  - key: 'man:166:0x2a22'
+    translation: 'Zalan: Si hay algo que pueda'
+    budget: 29
   - key: 'man:166:0x2a6f'
     translation: 'Zalan: Si hay algo que pueda'
     budget: 30
@@ -22239,6 +22431,9 @@ sections:
   - key: 'man:166:0x2c81'
     translation: 'Pepe: (Callado)'
     budget: 15
+  - key: 'man:166:0x2c93'
+    translation: 'Pepe: Quiero ser'
+    budget: 20
   - key: 'man:166:0x2ccf'
     translation: 'Pepe: Voy a pedirle que me'
     budget: 27
@@ -22266,6 +22461,9 @@ sections:
   - key: 'man:166:0x2ea0'
     translation: 'de la Niebla en el Reina Drake'
     budget: 31
+  - key: 'man:166:0x2ec1'
+    translation: 'las Islas Sebucus igual!'
+    budget: 32
   - key: 'man:166:0x2ee6'
     translation: 'Porfavor! Eliminen la Niebla de'
     budget: 33
@@ -22284,6 +22482,9 @@ sections:
   - key: 'man:166:0x2fba'
     translation: 'estaba tan sola, y tenia'
     budget: 35
+  - key: 'man:166:0x2fdf'
+    translation: 'Papa estaban alli conmigo, asi'
+    budget: 33
   - key: 'man:166:0x3002'
     translation: 'estaba muy feliz!'
     budget: 17
@@ -22350,21 +22551,27 @@ sections:
   - key: 'man:166:0x3339'
     translation: 'Veo. Entonces destruiste eso'
     budget: 28
+  - key: 'man:166:0x3357'
+    translation: 'Generador de Niebla, no?'
+    budget: 20
   - key: 'man:166:0x338d'
     translation: 'Niebla ataco sin'
     budget: 25
-  - key: 'man:166:0x33a8'
-    translation: 'Generador de Niebla, no?'
-    budget: 26
   - key: 'man:166:0x33c4'
     translation: 'prepararse!'
     budget: 15
   - key: 'man:166:0x33d6'
     translation: 'Por eso esa pesadilla...'
     budget: 28
+  - key: 'man:166:0x33f4'
+    translation: 'ese desastre paso cuando'
+    budget: 30
   - key: 'man:166:0x3414'
     translation: 'Niebla llego.'
     budget: 14
+  - key: 'man:166:0x3425'
+    translation: 'Pero gracias a ustedes nos'
+    budget: 31
   - key: 'man:166:0x3446'
     translation: 'Muchas gracias!'
     budget: 18
@@ -22374,6 +22581,12 @@ sections:
   - key: 'man:166:0x34a0'
     translation: 'No'
     budget: 2
+  - key: 'man:166:0x3511'
+    translation: 'Oh. Pueden haber dicho cosas'
+    budget: 27
+  - key: 'man:166:0x352e'
+    translation: 'malas alli, pero por favor'
+    budget: 26
   - key: 'man:166:0x354a'
     translation: 'por favor perdonalos'
     budget: 20
@@ -22425,6 +22638,9 @@ sections:
   - key: 'man:166:0x37b0'
     translation: 'Es muy genial!'
     budget: 19
+  - key: 'man:166:0x37e5'
+    translation: 'Los Cielos Altos eran una'
+    budget: 29
   - key: 'man:166:0x388b'
     translation: 'que nos reviviste.'
     budget: 19
@@ -22455,6 +22671,12 @@ sections:
   - key: 'man:166:0x3a53'
     translation: 'Bruhoo! Bruhee!'
     budget: 15
+  - key: 'man:166:0x3a65'
+    translation: 'Un pianista poseso por un'
+    budget: 29
+  - key: 'man:166:0x3ac7'
+    translation: 'Despues que vino la Niebla,'
+    budget: 33
   - key: 'man:166:0x3b0d'
     translation: 'Un pianista poseso por un'
     budget: 33
@@ -22464,12 +22686,21 @@ sections:
   - key: 'man:166:0x3b50'
     translation: 'Despues que vino la Niebla,'
     budget: 27
+  - key: 'man:166:0x3b94'
+    translation: 'nadie durante esos anos estan'
+    budget: 27
   - key: 'man:166:0x3bb1'
     translation: 'bailar aqui, pero...'
     budget: 24
+  - key: 'man:166:0x3bcc'
+    translation: 'Quienes perdieron a alguien por'
+    budget: 29
   - key: 'man:166:0x3beb'
     translation: 'Niebla aqui bebiendo!'
     budget: 23
+  - key: 'man:166:0x3c22'
+    translation: 'La Niebla se fue y soy humano'
+    budget: 32
   - key: 'man:166:0x3c87'
     translation: 'poseidos todos por Seru.'
     budget: 26
@@ -22488,6 +22719,9 @@ sections:
   - key: 'man:166:0x3d7c'
     translation: 'Hmm! Sabe malo.'
     budget: 22
+  - key: 'man:166:0x3d94'
+    translation: 'Nada de esto es bueno!'
+    budget: 22
   - key: 'man:166:0x3dca'
     translation: 'Digo, antes que la Niebla'
     budget: 29
@@ -22497,6 +22731,9 @@ sections:
   - key: 'man:166:0x3e15'
     translation: 'Hubiera sido mejor pasar'
     budget: 28
+  - key: 'man:166:0x3e33'
+    translation: 'la eternidad en la Niebla,'
+    budget: 30
   - key: 'man:166:0x3e53'
     translation: 'poseso por esos Seru!'
     budget: 24
@@ -22509,18 +22746,33 @@ sections:
   - key: 'man:166:0x3ea9'
     translation: 'No'
     budget: 2
+  - key: 'man:166:0x3f3b'
+    translation: 'saber sobre joyas'
+    budget: 18
+  - key: 'man:166:0x3f52'
+    translation: 'Era un buen joyero. Dicen que'
+    budget: 31
   - key: 'man:166:0x3f73'
     translation: 'tiene muchas joyas diferentes'
     budget: 33
+  - key: 'man:166:0x3fe3'
+    translation: 'hablar con nadie'
+    budget: 23
   - key: 'man:166:0x4021'
     translation: 'El sabe de todo lo que hay'
     budget: 29
+  - key: 'man:166:0x4067'
+    translation: 'Oye, no hay forma que hayas'
+    budget: 35
   - key: 'man:166:0x40ad'
     translation: 'eras Seru!'
     budget: 20
   - key: 'man:166:0x40c4'
     translation: 'Asi que deja de llorar!'
     budget: 17
+  - key: 'man:166:0x411e'
+    translation: 'Viniste aqui antes que la'
+    budget: 29
   - key: 'man:166:0x413d'
     translation: 'Niebla disipo?'
     budget: 17
@@ -22535,6 +22787,9 @@ sections:
     budget: 18
   - key: 'man:166:0x4203'
     translation: 'monstruo Seru!'
+    budget: 32
+  - key: 'man:166:0x4225'
+    translation: 'algo terrible, algo que me'
     budget: 32
   - key: 'man:166:0x425b'
     translation: 'Si'
@@ -22581,6 +22836,9 @@ sections:
   - key: 'man:166:0x446d'
     translation: 'Que puedo ofrecerte?'
     budget: 23
+  - key: 'man:166:0x44a3'
+    translation: 'Lo siento mucho. Se que son'
+    budget: 32
   - key: 'man:166:0x44c5'
     translation: 'Lo siento mucho. Se que son'
     budget: 35
@@ -22611,6 +22869,9 @@ sections:
   - key: 'man:166:0x4713'
     translation: 'en Biron.'
     budget: 9
+  - key: 'man:166:0x473d'
+    translation: 'porque no podia aguantar la'
+    budget: 27
   - key: 'man:166:0x4772'
     translation: 'Ah, asi que si entiendes'
     budget: 24
@@ -22767,6 +23028,9 @@ sections:
   - key: 'man:166:0x4eee'
     translation: 'ya'
     budget: 22
+  - key: 'man:166:0x4f06'
+    translation: 'monstruos en la Niebla!'
+    budget: 21
   - key: 'man:166:0x4f73'
     translation: 'es Genesis!'
     budget: 20
@@ -22785,9 +23049,9 @@ sections:
   - key: 'man:166:0x5042'
     translation: '{cf:05}{c7:02}{cf:07}: Siento que'
     budget: 24
-  - key: 'man:166:0x507a'
-    translation: 'monstruos en la Niebla!'
-    budget: 26
+  - key: 'man:166:0x505c'
+    translation: 'Arbol Ancestral esta en'
+    budget: 28
   - key: 'man:166:0x50e7'
     translation: '{c1:01}: Que emocion!'
     budget: 17
@@ -22893,12 +23157,18 @@ sections:
   - key: 'man:166:0x5e21'
     translation: 'Me alegra mucho verte!'
     budget: 23
+  - key: 'man:166:0x5e3a'
+    translation: 'Padre! Estoy tan feliz!'
+    budget: 21
   - key: 'man:166:0x5f09'
     translation: 'Zalan: Pepe!'
     budget: 12
   - key: 'man:166:0x5f17'
     translation: 'Oh, Pepe!'
     budget: 9
+  - key: 'man:166:0x5f7f'
+    translation: 'Este es un dia tan feliz'
+    budget: 25
   - key: 'man:166:0x6087'
     translation: 'Zalan: {c1:00},'
     budget: 10
@@ -22920,9 +23190,6 @@ sections:
   - key: 'man:166:0x6188'
     translation: 'Pepe, eres tu!'
     budget: 25
-  - key: 'man:166:0x61cf'
-    translation: 'Este es un dia tan feliz'
-    budget: 27
   - key: 'man:166:0x61ec'
     translation: 'Espero que lo uses.'
     budget: 22
@@ -22932,6 +23199,9 @@ sections:
   - key: 'man:166:0x62e2'
     translation: 'el {c2:6d}!'
     budget: 7
+  - key: 'man:166:0x6333'
+    translation: 'por la Niebla. Ten cuidado!'
+    budget: 21
   - key: 'man:166:0x636a'
     translation: 'que te conoci.'
     budget: 15
@@ -23205,6 +23475,9 @@ sections:
   - key: 'man:166:0x7ee6'
     translation: 'escribi esta carta.'
     budget: 20
+  - key: 'man:166:0x7f47'
+    translation: 'entregar la carta por la'
+    budget: 26
   - key: 'man:166:0x7f63'
     translation: 'fuera pueblo.'
     budget: 13
@@ -23226,6 +23499,9 @@ sections:
   - key: 'man:166:0x80de'
     translation: 'Zalan: No se como esten las'
     budget: 30
+  - key: 'man:166:0x80fe'
+    translation: 'Mi hijo es Pepe. Espero'
+    budget: 29
   - key: 'man:166:0x811d'
     translation: 'estan seguros.'
     budget: 14
@@ -23379,6 +23655,9 @@ sections:
   - key: 'man:166:0x877b'
     translation: 'Zalan: Bueno, bueno!'
     budget: 30
+  - key: 'man:166:0x879b'
+    translation: 'de esto puede sacar su poder'
+    budget: 31
   - key: 'man:166:0x87c5'
     translation: 'Quieres Zalan'
     budget: 20
@@ -23415,6 +23694,9 @@ sections:
   - key: 'man:166:0x892a'
     translation: 'Zalan: Bueno, bueno!'
     budget: 30
+  - key: 'man:166:0x894a'
+    translation: 'de esto puede sacar su poder'
+    budget: 31
   - key: 'man:166:0x8974'
     translation: 'Quieres Zalan'
     budget: 20
@@ -23451,6 +23733,9 @@ sections:
   - key: 'man:166:0x8ad9'
     translation: 'Zalan: Bueno, bueno!'
     budget: 30
+  - key: 'man:166:0x8af9'
+    translation: 'de esto puede sacar su poder'
+    budget: 31
   - key: 'man:166:0x8b23'
     translation: 'Quieres Zalan'
     budget: 20
@@ -23487,6 +23772,9 @@ sections:
   - key: 'man:166:0x8c88'
     translation: 'Zalan: Bueno, bueno!'
     budget: 30
+  - key: 'man:166:0x8ca8'
+    translation: 'de esto puede sacar su poder'
+    budget: 31
   - key: 'man:166:0x8cd2'
     translation: 'Quieres Zalan'
     budget: 20
@@ -23559,6 +23847,9 @@ sections:
   - key: 'man:166:0x8f92'
     translation: 'la {c2:6e}.'
     budget: 7
+  - key: 'man:166:0x8fa0'
+    translation: 'Zalan: Si cambias de idea,'
+    budget: 25
   - key: 'man:166:0x8fbb'
     translation: 'de idea, te estare esperando.'
     budget: 30
@@ -23574,6 +23865,9 @@ sections:
   - key: 'man:166:0x9034'
     translation: 'la {c2:6f}.'
     budget: 7
+  - key: 'man:166:0x9042'
+    translation: 'Zalan: Si cambias de idea,'
+    budget: 25
   - key: 'man:166:0x905d'
     translation: 'de idea, te estare esperando.'
     budget: 30
@@ -23589,6 +23883,9 @@ sections:
   - key: 'man:166:0x90d6'
     translation: 'la {c2:70}.'
     budget: 7
+  - key: 'man:166:0x90e4'
+    translation: 'Zalan: Si cambias de idea,'
+    budget: 25
   - key: 'man:166:0x90ff'
     translation: 'de idea, te estare esperando.'
     budget: 30
@@ -23604,6 +23901,9 @@ sections:
   - key: 'man:166:0x9178'
     translation: 'la {c2:71}.'
     budget: 7
+  - key: 'man:166:0x9186'
+    translation: 'Zalan: Si cambias de idea,'
+    budget: 25
   - key: 'man:166:0x91a1'
     translation: 'de idea, te estare esperando.'
     budget: 30
@@ -23904,6 +24204,9 @@ sections:
   - key: 'man:175:0xfd0'
     translation: 'Para ver el pasado'
     budget: 18
+  - key: 'man:175:0xfe4'
+    translation: 'toca la Tecla Oeste!'
+    budget: 19
   - key: 'man:175:0xffa'
     translation: 'Cual simbolo presionar?'
     budget: 34
@@ -24351,6 +24654,9 @@ sections:
   - key: 'man:175:0x4e83'
     translation: '{c1:01}: Quien eres?'
     budget: 16
+  - key: 'man:175:0x4f02'
+    translation: 'Gi Delilas, a tu servicio!'
+    budget: 28
   - key: 'man:175:0x4fe4'
     translation: 'penoso dejar ninos'
     budget: 31
@@ -24360,6 +24666,12 @@ sections:
   - key: 'man:175:0x51a1'
     translation: '{c1:01}: Es mala persona,'
     budget: 25
+  - key: 'man:175:0x51bc'
+    translation: 'como Songi y Zeto?'
+    budget: 20
+  - key: 'man:175:0x522e'
+    translation: 'Gi Delilas: Una "mala'
+    budget: 27
   - key: 'man:175:0x524b'
     translation: 'Oh, hermano.'
     budget: 12
@@ -24417,9 +24729,6 @@ sections:
   - key: 'man:175:0x57d9'
     translation: 'Ahora, preparate!'
     budget: 22
-  - key: 'man:175:0x585f'
-    translation: 'como Songi y Zeto?'
-    budget: 25
   - key: 'man:175:0x589c'
     translation: 'persona"?'
     budget: 14
@@ -25494,9 +25803,9 @@ sections:
   - key: 'man:183:0x47bf'
     translation: 'dios del destino'
     budget: 16
-  - key: 'man:183:0x47ee'
+  - key: 'man:183:0x47d2'
     translation: 'Carros voladores viajan'
-    budget: 30
+    budget: 26
   - key: 'man:183:0x480e'
     translation: 'duerme bien bajo tierra.'
     budget: 24
@@ -25509,12 +25818,12 @@ sections:
   - key: 'man:183:0x4860'
     translation: 'Templo de Rem.'
     budget: 14
-  - key: 'man:183:0x4887'
+  - key: 'man:183:0x4871'
     translation: 'Conoces el dicho,'
-    budget: 27
-  - key: 'man:183:0x48a5'
+    budget: 20
+  - key: 'man:183:0x4887'
     translation: '"Ve Octam y muere," verdad?'
-    budget: 31
+    budget: 27
   - key: 'man:183:0x48c6'
     translation: 'felices tras oirlo'
     budget: 24
@@ -25602,8 +25911,11 @@ sections:
   - key: 'man:183:0x4c18'
     translation: 'profeta divino...'
     budget: 19
-  - key: 'man:183:0x4c51'
+  - key: 'man:183:0x4c2e'
     translation: 'podria al menos decirme si'
+    budget: 33
+  - key: 'man:183:0x4c51'
+    translation: 'algun dia trabajo como guia'
     budget: 29
   - key: 'man:183:0x4c7c'
     translation: 'Jajajaja!'
@@ -25656,8 +25968,11 @@ sections:
   - key: 'man:183:0x4e14'
     translation: 'Vamos, mi trabajo!'
     budget: 24
-  - key: 'man:183:0x4e54'
+  - key: 'man:183:0x4e34'
     translation: 'Ah, quieres que te cuente'
+    budget: 30
+  - key: 'man:183:0x4e54'
+    translation: 'mas de este area, eh?'
     budget: 25
   - key: 'man:183:0x4e78'
     translation: 'Queremos ver Vidna!'
@@ -26025,6 +26340,9 @@ sections:
   - key: 'man:183:0x6006'
     translation: 'Se llama puerta, pero no hay'
     budget: 28
+  - key: 'man:183:0x6024'
+    translation: 'escondido, pero nadie'
+    budget: 27
   - key: 'man:183:0x6041'
     translation: 'adentro, pero'
     budget: 15
@@ -26103,6 +26421,9 @@ sections:
   - key: 'man:183:0x63b8'
     translation: 'Sobre vagones voladores'
     budget: 23
+  - key: 'man:183:0x63d1'
+    translation: 'Sobre el Templo de Rem'
+    budget: 23
   - key: 'man:183:0x63ea'
     translation: 'Donde esta Octam'
     budget: 14
@@ -26148,6 +26469,9 @@ sections:
   - key: 'man:183:0x6565'
     translation: 'Sobre vagones voladores'
     budget: 23
+  - key: 'man:183:0x657e'
+    translation: 'Sobre el Templo de Rem'
+    budget: 23
   - key: 'man:183:0x6597'
     translation: 'Donde esta Octam'
     budget: 14
@@ -26190,6 +26514,9 @@ sections:
   - key: 'man:183:0x6736'
     translation: 'Sobre vagones voladores'
     budget: 23
+  - key: 'man:183:0x674f'
+    translation: 'Sobre el Templo de Rem'
+    budget: 23
   - key: 'man:183:0x6768'
     translation: 'Donde esta Octam'
     budget: 14
@@ -26208,6 +26535,9 @@ sections:
   - key: 'man:183:0x67d1'
     translation: 'carros voladores Octam deben'
     budget: 29
+  - key: 'man:183:0x67f0'
+    translation: 'operando de nuevo.'
+    budget: 18
   - key: 'man:183:0x6877'
     translation: 'Bienvenidos! Esto era antes'
     budget: 24
@@ -26220,6 +26550,9 @@ sections:
   - key: 'man:183:0x68e2'
     translation: 'Gracias! Vuelve pronto!'
     budget: 22
+  - key: 'man:183:0x695e'
+    translation: 'Ven al mostrador si'
+    budget: 32
   - key: 'man:183:0x6980'
     translation: 'quieres comprar algo.'
     budget: 22
@@ -26253,6 +26586,9 @@ sections:
   - key: 'man:183:0x6bdc'
     translation: 'de nuevo, eh, muchacho?'
     budget: 35
+  - key: 'man:183:0x6c01'
+    translation: 'cliente tengo tiempo!'
+    budget: 33
   - key: 'man:183:0x6c24'
     translation: 'Soy feliz!'
     budget: 13
@@ -26394,12 +26730,12 @@ sections:
   - key: 'man:183:0x7458'
     translation: 'tambien otro uso!'
     budget: 31
+  - key: 'man:183:0x747a'
+    translation: 'Como ves, Vidna nunca'
+    budget: 32
   - key: 'man:183:0x749c'
     translation: 'tenemos que preocuparnos de'
     budget: 31
-  - key: 'man:183:0x74bd'
-    translation: 'Como ves, Vidna nunca'
-    budget: 33
   - key: 'man:183:0x74e3'
     translation: 'Oh, si? Ja ja!'
     budget: 16
@@ -26451,11 +26787,14 @@ sections:
   - key: 'man:183:0x76ab'
     translation: 'Buscas algo mas?'
     budget: 17
+  - key: 'man:183:0x76bf'
+    translation: 'No hace mucho sentido,'
+    budget: 27
   - key: 'man:183:0x76dc'
     translation: 'tiempo como esto?'
     budget: 31
   - key: 'man:183:0x76fd'
-    translation: 'No hace mucho sentido,'
+    translation: 'Bien, te cuento.'
     budget: 25
   - key: 'man:183:0x7719'
     translation: 'Ve a la sala de maquinas, hay'
@@ -26487,6 +26826,9 @@ sections:
   - key: 'man:183:0x781a'
     translation: 'Busco Danpas.'
     budget: 26
+  - key: 'man:183:0x783a'
+    translation: 'Bien, entonces.'
+    budget: 17
   - key: 'man:183:0x784d'
     translation: 'Cuidado, jovencito.'
     budget: 21
@@ -26502,6 +26844,9 @@ sections:
   - key: 'man:183:0x78bb'
     translation: 'Me apena ver'
     budget: 26
+  - key: 'man:183:0x78d7'
+    translation: 'motores como este.'
+    budget: 18
   - key: 'man:183:0x7945'
     translation: 'Oye, cuidado! El agua quema!'
     budget: 35
@@ -26520,12 +26865,12 @@ sections:
   - key: 'man:183:0x7a0b'
     translation: 'Ves, te lo dije!'
     budget: 16
+  - key: 'man:183:0x7a1d'
+    translation: 'Agua caliente, dije!'
+    budget: 24
   - key: 'man:183:0x7a3a'
     translation: 'Ver, te dije!'
     budget: 34
-  - key: 'man:183:0x7a5e'
-    translation: 'Agua caliente, dije!'
-    budget: 27
   - key: 'man:183:0x7acb'
     translation: 'El manantial enfrio, asi'
     budget: 32
@@ -26538,12 +26883,12 @@ sections:
   - key: 'man:183:0x7b31'
     translation: 'aqui, pero mucho trabajo, asi'
     budget: 32
+  - key: 'man:183:0x7b53'
+    translation: 'Te sentiras refrescado!'
+    budget: 22
   - key: 'man:183:0x7b6e'
     translation: 'Que catastrofe!'
     budget: 19
-  - key: 'man:183:0x7b84'
-    translation: 'Te sentiras refrescado!'
-    budget: 34
   - key: 'man:183:0x7bcc'
     translation: 'nos burlabamos!'
     budget: 12
@@ -26610,6 +26955,9 @@ sections:
   - key: 'man:183:0x7f9f'
     translation: 'Pepe: Mi padre nombre'
     budget: 28
+  - key: 'man:183:0x7fbd'
+    translation: 'se iba, podria ir'
+    budget: 28
   - key: 'man:183:0x7fdb'
     translation: 'Jeremi y ver a mi padre...'
     budget: 28
@@ -26622,6 +26970,9 @@ sections:
   - key: 'man:183:0x8040'
     translation: 'llevandomelo de el.'
     budget: 20
+  - key: 'man:183:0x8095'
+    translation: 'Oh, si buscas Pepe,'
+    budget: 31
   - key: 'man:183:0x80b6'
     translation: 'tomarla de el.'
     budget: 29
@@ -26634,6 +26985,9 @@ sections:
   - key: 'man:183:0x8117'
     translation: 'dijo que iba a casa.'
     budget: 23
+  - key: 'man:183:0x8189'
+    translation: 'Papi en trabajo y'
+    budget: 19
   - key: 'man:183:0x819e'
     translation: 'mama esta en las termas.'
     budget: 26
@@ -26667,6 +27021,9 @@ sections:
   - key: 'man:183:0x82ef'
     translation: 'No'
     budget: 2
+  - key: 'man:183:0x836b'
+    translation: 'Entonces canto para ti.'
+    budget: 26
   - key: 'man:183:0x83a7'
     translation: 'Lagrimas silentes'
     budget: 23
@@ -26709,12 +27066,12 @@ sections:
   - key: 'man:183:0x8508'
     translation: 'Eso es todo.'
     budget: 35
+  - key: 'man:183:0x852d'
+    translation: 'Como es afuera?'
+    budget: 30
   - key: 'man:183:0x8552'
     translation: 'Llegaron ustedes afuera?'
     budget: 32
-  - key: 'man:183:0x8574'
-    translation: 'Como es afuera?'
-    budget: 28
   - key: 'man:183:0x85bf'
     translation: 'Tengo miedo! Ayuda!'
     budget: 19
@@ -26736,6 +27093,9 @@ sections:
   - key: 'man:183:0x86d1'
     translation: 'No son de aqui, verdad?'
     budget: 22
+  - key: 'man:183:0x86e9'
+    translation: 'Vinieron ver Danpas?'
+    budget: 27
   - key: 'man:183:0x870b'
     translation: 'Si'
     budget: 3
@@ -26745,9 +27105,12 @@ sections:
   - key: 'man:183:0x8781'
     translation: 'Sra. Danpas: Si buscas'
     budget: 30
-  - key: 'man:183:0x87e3'
+  - key: 'man:183:0x87a1'
     translation: 'mi marido, esta underground.'
-    budget: 35
+    budget: 33
+  - key: 'man:183:0x87c4'
+    translation: 'Solo baja esas escaleras.'
+    budget: 26
   - key: 'man:183:0x8808'
     translation: 'aqui, echen un vistazo al'
     budget: 26
@@ -26787,12 +27150,12 @@ sections:
   - key: 'man:183:0x8956'
     translation: 'nunca volvio!'
     budget: 26
+  - key: 'man:183:0x8972'
+    translation: 'pense mi marido preocupado'
+    budget: 28
   - key: 'man:183:0x8990'
     translation: 'es mucho.'
     budget: 9
-  - key: 'man:183:0x899c'
-    translation: 'pense mi marido preocupado'
-    budget: 29
   - key: 'man:183:0x89bb'
     translation: 'mucho.'
     budget: 32
@@ -26868,6 +27231,9 @@ sections:
   - key: 'man:183:0x8fe9'
     translation: 'Danpas: Te das cuenta de lo'
     budget: 26
+  - key: 'man:183:0x9005'
+    translation: 'grave situacion es?'
+    budget: 25
   - key: 'man:183:0x9025'
     translation: 'Si'
     budget: 3
@@ -26913,12 +27279,12 @@ sections:
   - key: 'man:183:0x9286'
     translation: 'Construi refugio subterraneo'
     budget: 31
+  - key: 'man:183:0x92a8'
+    translation: 'Danpas: Y que hacen pueblerinos?'
+    budget: 35
   - key: 'man:183:0x92cd'
     translation: 'Construi refugio underground.'
     budget: 33
-  - key: 'man:183:0x92f0'
-    translation: 'Danpas: Y que hacen pueblerinos?'
-    budget: 32
   - key: 'man:183:0x9313'
     translation: 'Danpas: Parece que sabes lo que'
     budget: 31
@@ -26967,6 +27333,9 @@ sections:
   - key: 'man:183:0x9521'
     translation: 'Danpas: Cuando voy a la ciudad,'
     budget: 28
+  - key: 'man:183:0x953f'
+    translation: 'no pueden alabarme bastante,'
+    budget: 28
   - key: 'man:183:0x955d'
     translation: 'diciendo heroe!'
     budget: 18
@@ -27006,12 +27375,18 @@ sections:
   - key: 'man:183:0x96a3'
     translation: 'Danpas: Mejor seguro que pesar,'
     budget: 31
+  - key: 'man:183:0x96c4'
+    translation: 'Esta cosa inteligente hacer.'
+    budget: 30
   - key: 'man:183:0x96e7'
     translation: 'Danpas: Un momento!'
     budget: 22
   - key: 'man:183:0x96ff'
     translation: 'Vas a tomar mi foto'
     budget: 32
+  - key: 'man:183:0x9721'
+    translation: 'con eso Camera Stone?'
+    budget: 23
   - key: 'man:183:0x973f'
     translation: 'Si'
     budget: 3
@@ -27022,7 +27397,7 @@ sections:
     translation: 'Vas tomar mi foto'
     budget: 30
   - key: 'man:183:0x97d5'
-    translation: 'con eso Camera Stone?'
+    translation: 'foto viejo tipo como yo,'
     budget: 30
   - key: 'man:183:0x97f5'
     translation: 'tomar linda chica!'
@@ -27117,6 +27492,9 @@ sections:
   - key: 'man:183:0x9ea8'
     translation: 'Sashia: Deseas escuchar Mensaje'
     budget: 32
+  - key: 'man:183:0x9eca'
+    translation: 'Ve los Libros Profecia!'
+    budget: 31
   - key: 'man:183:0x9f2d'
     translation: 'Un valiente Ra-Seru obtendra una'
     budget: 30
@@ -27342,6 +27720,9 @@ sections:
   - key: 'man:183:0xb0aa'
     translation: 'Ves, te lo dije!'
     budget: 16
+  - key: 'man:183:0xb0bc'
+    translation: 'Agua caliente, dije!'
+    budget: 24
   - key: 'man:183:0xb112'
     translation: '{c1:01}: No lo hiciste!'
     budget: 18
@@ -27357,6 +27738,9 @@ sections:
   - key: 'man:183:0xb206'
     translation: 'Ves, te lo dije!'
     budget: 16
+  - key: 'man:183:0xb218'
+    translation: 'Agua caliente, dije!'
+    budget: 24
   - key: 'man:183:0xb232'
     translation: 'Aun asi...'
     budget: 10
@@ -27810,6 +28194,9 @@ sections:
   - key: 'man:183:0xcf4b'
     translation: 'Sashia: Deseas escuchar Mensaje'
     budget: 32
+  - key: 'man:183:0xcf6d'
+    translation: 'Ve los Libros Profecia!'
+    budget: 31
   - key: 'man:183:0xcfad'
     translation: 'Sashia: el secreto sera claro!'
     budget: 33
@@ -27879,27 +28266,51 @@ sections:
   - key: 'man:183:0xd475'
     translation: 'Mucha suerte a todos.'
     budget: 21
+  - key: 'man:192:0x226'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:192:0x23c'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:192:0x28e'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:192:0x2a4'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:192:0x2f6'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:192:0x30c'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:192:0x367'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:192:0x37d'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:192:0x3d8'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:192:0x3ee'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:192:0x449'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:192:0x45f'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:192:0x4ba'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:192:0x4d0'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:192:0x522'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:192:0x538'
     translation: 'Esta cerrado por dentro!'
     budget: 29
@@ -31089,6 +31500,9 @@ sections:
   - key: 'man:255:0x2ee2'
     translation: 'sus actos valientes, ellos'
     budget: 33
+  - key: 'man:255:0x2f5d'
+    translation: 'Alcalde: Vamos! El pueblo'
+    budget: 24
   - key: 'man:255:0x2f77'
     translation: 'poblacion esta ansiosa por'
     budget: 29
@@ -31179,6 +31593,9 @@ sections:
   - key: 'man:264:0x8ec'
     translation: '{cf:04}{c7:01}{cf:07}: Larga exposicion a'
     budget: 28
+  - key: 'man:264:0x92b'
+    translation: 'Seru en criatura horrible.'
+    budget: 30
   - key: 'man:264:0x999'
     translation: '{cf:09}{c7:00}{cf:07}: Adhiriendose'
     budget: 24
@@ -31248,6 +31665,9 @@ sections:
   - key: 'man:264:0x151a'
     translation: 'Arbol Genesis.'
     budget: 21
+  - key: 'man:264:0x1543'
+    translation: 'Sintio alegria pura'
+    budget: 16
   - key: 'man:264:0x1555'
     translation: 'en la palma mano.'
     budget: 24
@@ -31308,6 +31728,9 @@ sections:
   - key: 'man:264:0x1e3c'
     translation: 'No'
     budget: 2
+  - key: 'man:264:0x1ee0'
+    translation: 'Lo sabia! Muchas gracias!'
+    budget: 29
   - key: 'man:264:0x1f04'
     translation: 'Muy bien!'
     budget: 30
@@ -31329,6 +31752,12 @@ sections:
   - key: 'man:264:0x2120'
     translation: 'Bajare primero que ustedes'
     budget: 28
+  - key: 'man:264:0x213e'
+    translation: 'para decirle a la gente de'
+    budget: 27
+  - key: 'man:273:0x437'
+    translation: '<La piedra comienza vibrar>'
+    budget: 31
   - key: 'man:273:0x461'
     translation: 'Terminar ajuste'
     budget: 16
@@ -31491,12 +31920,18 @@ sections:
   - key: 'man:273:0x1af9'
     translation: '{c1:01}: No! No quiero'
     budget: 23
+  - key: 'man:273:0x1b12'
+    translation: 'ver mas cosas tristes!'
+    budget: 32
   - key: 'man:273:0x1b81'
     translation: '{c1:02}: {c1:01} acierta!'
     budget: 15
   - key: 'man:273:0x1b92'
     translation: 'Rapido abajo! Si nosotros'
     budget: 29
+  - key: 'man:273:0x1bb1'
+    translation: 'prisa, quizas no sea muy tarde!'
+    budget: 32
   - key: 'man:282:0x18e'
     translation: '{c1:00} inserto el'
     budget: 15
@@ -31596,9 +32031,15 @@ sections:
   - key: 'man:282:0x11a7'
     translation: 'Si lo hago, Saryu me matara.'
     budget: 35
+  - key: 'man:282:0x11cf'
+    translation: 'La Niebla fluye desde'
+    budget: 31
   - key: 'man:282:0x11f0'
     translation: 'del mar occidental.'
     budget: 21
+  - key: 'man:282:0x120a'
+    translation: 'Saryu tambien tiene muchos'
+    budget: 29
   - key: 'man:282:0x127c'
     translation: 'Si lo hago, Saryu me matara.'
     budget: 35
@@ -31608,6 +32049,9 @@ sections:
   - key: 'man:282:0x12ed'
     translation: 'Mar Occidental por alli.'
     budget: 26
+  - key: 'man:282:0x130c'
+    translation: 'Desearia dejar de ser soldado'
+    budget: 33
   - key: 'man:282:0x132f'
     translation: 'y encontrar novia bonita.'
     budget: 31
@@ -31659,13 +32103,16 @@ sections:
   - key: 'man:282:0x1637'
     translation: 'ordeno.'
     budget: 28
+  - key: 'man:282:0x1663'
+    translation: 'Asi que obedeceremos lo que Saryu'
+    budget: 26
   - key: 'man:282:0x167f'
     translation: 'ha ordenado.'
     budget: 12
   - key: 'man:282:0x1690'
     translation: 'Siento que he tenido'
     budget: 22
-  - key: 'man:282:0x16a8'
+  - key: 'man:282:0x1728'
     translation: 'No podia decir esto antes pero'
     budget: 31
   - key: 'man:282:0x1749'
@@ -31708,7 +32155,7 @@ sections:
     translation: 'persona diferente.'
     budget: 26
   - key: 'man:282:0x1952'
-    translation: 'cuando la Niebla se fue. Les'
+    translation: 'Es horrible lo que pasa con las'
     budget: 33
   - key: 'man:282:0x1994'
     translation: 'no se que hacer.'
@@ -31716,12 +32163,18 @@ sections:
   - key: 'man:282:0x19a9'
     translation: 'Seru esposas volvieron ciudad'
     budget: 32
+  - key: 'man:282:0x19cb'
+    translation: 'cuando la Niebla se fue. Les'
+    budget: 32
   - key: 'man:282:0x19ed'
     translation: 'muy feliz.'
     budget: 16
   - key: 'man:282:0x1a3e'
     translation: 'Seru enorme...'
     budget: 14
+  - key: 'man:282:0x1a8c'
+    translation: 'salvada. Como joven, eso me hace'
+    budget: 33
   - key: 'man:282:0x1aaf'
     translation: 'me hace feliz.'
     budget: 14
@@ -31769,6 +32222,9 @@ sections:
     budget: 16
   - key: 'man:282:0x1d07'
     translation: 'Saryu: Generador de Niebla... Si,'
+    budget: 29
+  - key: 'man:282:0x1d47'
+    translation: 'algo en el Mar Occidental.'
     budget: 29
   - key: 'man:282:0x1d67'
     translation: 'Saryu: Quiza tenga algo que ver'
@@ -31836,12 +32292,18 @@ sections:
   - key: 'man:282:0x1fed'
     translation: 'Saryu: Generador de Niebla... Si,'
     budget: 29
+  - key: 'man:282:0x202d'
+    translation: 'algo en el Mar Occidental.'
+    budget: 29
   - key: 'man:282:0x204d'
     translation: 'Saryu: Quiza tenga algo que ver'
     budget: 34
   - key: 'man:282:0x2071'
     translation: 'a Juggernaut.'
     budget: 14
+  - key: 'man:282:0x20a2'
+    translation: 'Saryu: Hable con el pueblo'
+    budget: 35
   - key: 'man:282:0x20c7'
     translation: 'despues dejaste por'
     budget: 22
@@ -31878,15 +32340,24 @@ sections:
   - key: 'man:282:0x22f7'
     translation: 'De eso ahora estoy seguro!'
     budget: 27
+  - key: 'man:282:0x2325'
+    translation: 'Saryu: Ah, son los heroes con'
+    budget: 31
   - key: 'man:282:0x2346'
     translation: 'los Ra-Seru! Todos ustedes se ven'
     budget: 30
+  - key: 'man:282:0x2366'
+    translation: 'mucho mas fuertes!'
+    budget: 13
   - key: 'man:282:0x2376'
     translation: 'Saryu: Eres mas calificado'
     budget: 32
   - key: 'man:282:0x2398'
     translation: 'tu! Impresionante.'
     budget: 21
+  - key: 'man:282:0x23b0'
+    translation: 'Saryu: Espero que me permitan'
+    budget: 34
   - key: 'man:282:0x23d4'
     translation: 'darte esto.'
     budget: 17
@@ -31902,6 +32373,9 @@ sections:
   - key: 'man:282:0x242c'
     translation: 'que yo sostener clave.'
     budget: 24
+  - key: 'man:282:0x2447'
+    translation: 'Saryu: Por favor usala cuidado.'
+    budget: 31
   - key: 'man:282:0x24af'
     translation: 'nadie lo vea.'
     budget: 29
@@ -32079,6 +32553,9 @@ sections:
   - key: 'man:282:0x321b'
     translation: 'No'
     budget: 2
+  - key: 'man:282:0x328c'
+    translation: 'Veo. Bien, si quieres ir a la'
+    budget: 35
   - key: 'man:282:0x32d3'
     translation: 'llamarme.'
     budget: 11
@@ -32145,6 +32622,9 @@ sections:
   - key: 'man:282:0x3ba0'
     translation: 'numero de ese monstruo!'
     budget: 23
+  - key: 'man:282:0x3be1'
+    translation: 'Saryu: Ironicamente, eso resulto'
+    budget: 32
   - key: 'man:282:0x3c03'
     translation: 'en tu ayuda para despertar'
     budget: 32
@@ -32328,6 +32808,9 @@ sections:
   - key: 'man:291:0x12f7'
     translation: 'increiblemente fuerte!'
     budget: 20
+  - key: 'man:291:0x132a'
+    translation: 'Tu mueres lentamente y veo!'
+    budget: 28
   - key: 'man:291:0x13b5'
     translation: 'Hay un {c2:cb}'
     budget: 13
@@ -32589,6 +33072,9 @@ sections:
   - key: 'man:291:0x3091'
     translation: 'Eso es! Fui yo!'
     budget: 24
+  - key: 'man:291:0x31d1'
+    translation: 'para mantener ustedes tontos'
+    budget: 30
   - key: 'man:291:0x31f1'
     translation: 'tus trucos tontos!'
     budget: 27
@@ -32601,15 +33087,24 @@ sections:
   - key: 'man:291:0x354a'
     translation: 'Songi: Bueno entonces, luchemos!'
     budget: 33
+  - key: 'man:291:0x356d'
+    translation: 'Vengan! Los tres de una vez!'
+    budget: 33
   - key: 'man:291:0x35f0'
     translation: 'me derrotas, desactivo'
     budget: 30
   - key: 'man:291:0x3726'
     translation: 'desactiva la barrera fuerza'
     budget: 29
+  - key: 'man:291:0x3745'
+    translation: 'mas fuerte desde nuestro ultimo'
+    budget: 28
   - key: 'man:291:0x3763'
     translation: 'reunion, verdad?'
     budget: 18
+  - key: 'man:291:0x378d'
+    translation: 'Songi: Estoy impresionado! Tu'
+    budget: 32
   - key: 'man:291:0x37af'
     translation: 'son fuertes. Nada mal!'
     budget: 29
@@ -32631,6 +33126,9 @@ sections:
   - key: 'man:291:0x3ab0'
     translation: 'el Arbol Genesis.'
     budget: 20
+  - key: 'man:291:0x3af2'
+    translation: 'para expulsar la Niebla haz'
+    budget: 31
   - key: 'man:291:0x3b13'
     translation: 'tu Ra-Seru mas fuerte!'
     budget: 22
@@ -34515,11 +35013,23 @@ sections:
   - key: 'man:329:0x39de'
     translation: 'capitan de un barco en mares'
     budget: 34
-  - key: 'man:329:0x3a74'
+  - key: 'man:329:0x3a4f'
     translation: 'Gracias a ustedes no vivimos'
     budget: 35
+  - key: 'man:329:0x3a74'
+    translation: 'con miedo de terremotos!'
+    budget: 35
+  - key: 'man:329:0x3bed'
+    translation: 'Ahora que los terremotos pararon,'
+    budget: 34
   - key: 'man:329:0x3c11'
     translation: 'Ahora que los terremotos pararon,'
+    budget: 34
+  - key: 'man:329:0x3c35'
+    translation: 'si la Niebla desapareciera!'
+    budget: 30
+  - key: 'man:329:0x3ca3'
+    translation: 'Esta era la casa del alcalde,'
     budget: 34
   - key: 'man:329:0x3cc7'
     translation: 'Esta era la casa del alcalde,'
@@ -34527,10 +35037,10 @@ sections:
   - key: 'man:329:0x3cea'
     translation: 'que perdio sus casas.'
     budget: 21
-  - key: 'man:329:0x3d26'
+  - key: 'man:329:0x3d04'
     translation: 'Se que la Niebla de superficie'
-    budget: 35
-  - key: 'man:329:0x3d4b'
+    budget: 32
+  - key: 'man:329:0x3d26'
     translation: 'desaparecio, pero vivo aqui. Creo'
     budget: 35
   - key: 'man:329:0x3df3'
@@ -34545,9 +35055,9 @@ sections:
   - key: 'man:329:0x3e50'
     translation: 'Kina: Eh, vamos!'
     budget: 19
-  - key: 'man:329:0x3e88'
+  - key: 'man:329:0x3e65'
     translation: 'La casa de Hari esta por aca!'
-    budget: 30
+    budget: 24
   - key: 'man:329:0x3ea8'
     translation: 'Kina: Que haces?'
     budget: 28
@@ -34575,9 +35085,9 @@ sections:
   - key: 'man:329:0x40cc'
     translation: 'Kina: Eh, vamos!'
     budget: 19
-  - key: 'man:329:0x4104'
+  - key: 'man:329:0x40e1'
     translation: 'La casa de Hari esta por aca!'
-    budget: 30
+    budget: 24
   - key: 'man:329:0x4124'
     translation: 'Kina: Que haces?'
     budget: 28
@@ -34605,9 +35115,9 @@ sections:
   - key: 'man:329:0x4380'
     translation: 'Kina: Eh, vamos!'
     budget: 19
-  - key: 'man:329:0x43b8'
+  - key: 'man:329:0x4395'
     translation: 'La casa de Hari esta por aca!'
-    budget: 30
+    budget: 24
   - key: 'man:329:0x43d8'
     translation: 'Kina: Que haces?'
     budget: 28
@@ -34683,9 +35193,9 @@ sections:
   - key: 'man:329:0x49d6'
     translation: 'Kina: Eh, vamos!'
     budget: 19
-  - key: 'man:329:0x4a0e'
+  - key: 'man:329:0x49eb'
     translation: 'La casa de Hari esta por aca!'
-    budget: 30
+    budget: 24
   - key: 'man:329:0x4a2e'
     translation: 'Kina: Que haces?'
     budget: 28
@@ -35838,15 +36348,18 @@ sections:
   - key: 'man:348:0x4155'
     translation: 'a verme!'
     budget: 26
-  - key: 'man:348:0x4171'
+  - key: 'man:348:0x422d'
     translation: 'mira tu cara.'
-    budget: 15
+    budget: 18
   - key: 'man:348:0x4266'
     translation: 'Maya: (Silenc.)'
     budget: 15
   - key: 'man:348:0x429f'
     translation: 'Maya: Esta es cara de un'
     budget: 33
+  - key: 'man:348:0x42c3'
+    translation: 'Maya: Esta es cara de un'
+    budget: 27
   - key: 'man:348:0x42e0'
     translation: 'salvo el mundo!'
     budget: 28
@@ -35865,12 +36378,18 @@ sections:
   - key: 'man:348:0x46a3'
     translation: 'Mei: {c1:00}!'
     budget: 8
+  - key: 'man:348:0x46f5'
+    translation: 'Mei: Me asustaste, entraste'
+    budget: 30
   - key: 'man:348:0x4715'
     translation: 'de repente sin decir'
     budget: 31
   - key: 'man:348:0x47f0'
     translation: 'Mei: Estoy bien. {c1:00}, puedes'
     budget: 29
+  - key: 'man:348:0x480f'
+    translation: 'el heroe que salvo mundo'
+    budget: 33
   - key: 'man:348:0x4832'
     translation: 'Niebla, pero no has cambiado!'
     budget: 30
@@ -35880,6 +36399,9 @@ sections:
   - key: 'man:348:0x48e0'
     translation: 'eres, {c1:00}! Bienvenido!'
     budget: 26
+  - key: 'man:348:0x4901'
+    translation: 'Mei, salve mundo por ti.'
+    budget: 31
   - key: 'man:348:0x4922'
     translation: 'por mi!'
     budget: 20
@@ -35907,12 +36429,18 @@ sections:
   - key: 'man:348:0x4c4d'
     translation: 'Mei: Tengo que ganar vida,'
     budget: 35
+  - key: 'man:348:0x4c72'
+    translation: 'la Niebla se fue. Costura!'
+    budget: 32
   - key: 'man:348:0x4cc4'
     translation: 'tengo buena reputacion,'
     budget: 29
   - key: 'man:348:0x4ce3'
     translation: 'costurera ahora.'
     budget: 18
+  - key: 'man:348:0x4cf8'
+    translation: 'Mei: No lo parece, pero'
+    budget: 34
   - key: 'man:348:0x4dfa'
     translation: 'Mei: (Silenc.)'
     budget: 14
@@ -35943,6 +36471,9 @@ sections:
   - key: 'man:348:0x5184'
     translation: 'Mei: {c1:00}!'
     budget: 8
+  - key: 'man:348:0x51a2'
+    translation: 'Mei: Oiste eso?'
+    budget: 23
   - key: 'man:348:0x51c0'
     translation: 'Si'
     budget: 3
@@ -35952,6 +36483,9 @@ sections:
   - key: 'man:348:0x5264'
     translation: 'Mei: Ay, {c1:00}, basta!'
     budget: 29
+  - key: 'man:348:0x5283'
+    translation: 'Se que oiste Madre dijo!'
+    budget: 34
   - key: 'man:348:0x52a8'
     translation: 'Mei: {c1:00}, debo trabajar'
     budget: 26
@@ -35982,6 +36516,9 @@ sections:
   - key: 'man:348:0x538a'
     translation: 'por mi.'
     budget: 7
+  - key: 'man:348:0x5425'
+    translation: 'Maya: Escucha esta nina. Tan'
+    budget: 33
   - key: 'man:348:0x546c'
     translation: 'Estabas aqui, {c1:00} y'
     budget: 18
@@ -36000,6 +36537,9 @@ sections:
   - key: 'man:348:0x558c'
     translation: '{c1:01}, tal como pense.'
     budget: 22
+  - key: 'man:348:0x55c6'
+    translation: 'Anciano: Que quieres?'
+    budget: 32
   - key: 'man:348:0x560f'
     translation: 'Songi!'
     budget: 19
@@ -36058,7 +36598,7 @@ sections:
     translation: 'Anciano: Que podria querer?'
     budget: 33
   - key: 'man:348:0x5b6f'
-    translation: 'Sabia que estarias aqui!'
+    translation: 'en pueblo como Rim Elm?'
     budget: 26
   - key: 'man:348:0x5b8c'
     translation: 'Anciano: {c1:00}!'
@@ -36078,6 +36618,9 @@ sections:
   - key: 'man:348:0x5c41'
     translation: 'Ve a casa de {c1:01}.'
     budget: 17
+  - key: 'man:348:0x5d8f'
+    translation: 'Sabia que estarias aqui!'
+    budget: 25
   - key: 'man:348:0x5db4'
     translation: 'Um... espera momento.'
     budget: 31
@@ -36177,6 +36720,9 @@ sections:
   - key: 'man:348:0x6526'
     translation: 'Espero!'
     budget: 10
+  - key: 'man:348:0x6557'
+    translation: 'La Niebla se fue, asi'
+    budget: 24
   - key: 'man:348:0x658e'
     translation: 'tambien.'
     budget: 11
@@ -36207,12 +36753,18 @@ sections:
   - key: 'man:348:0x6c8f'
     translation: 'Como tratas a tus huespedes?'
     budget: 34
+  - key: 'man:348:0x6ccc'
+    translation: 'Songi: Que? He cambiado?'
+    budget: 27
   - key: 'man:348:0x6d26'
     translation: 'Songi: Sigo siendo yo. He sido'
     budget: 32
   - key: 'man:348:0x6d48'
     translation: 'fiel a mi mismo.'
     budget: 20
+  - key: 'man:348:0x6e04'
+    translation: 'Songi: Solo hablaba'
+    budget: 31
   - key: 'man:348:0x6e25'
     translation: 'de tu amigo y mio, querido'
     budget: 30
@@ -36255,6 +36807,9 @@ sections:
   - key: 'man:348:0x7a76'
     translation: 'haces?'
     budget: 6
+  - key: 'man:348:0x7af3'
+    translation: 'Songi: Porque muere,'
+    budget: 29
   - key: 'man:348:0x7b83'
     translation: 'Como puede ser?'
     budget: 18
@@ -36279,9 +36834,15 @@ sections:
   - key: 'man:348:0x7eb0'
     translation: 'algo de cerebro?'
     budget: 16
+  - key: 'man:348:0x7ec3'
+    translation: 'Songi: Escucha bien.'
+    budget: 22
   - key: 'man:348:0x7f58'
     translation: '{c1:02}: Songi!'
     budget: 10
+  - key: 'man:348:0x7f64'
+    translation: 'A mi es a quien resentiste?'
+    budget: 26
   - key: 'man:348:0x7f80'
     translation: 'de la Niebla!'
     budget: 13
@@ -36324,9 +36885,6 @@ sections:
   - key: 'man:348:0x8547'
     translation: 'Songi: Mira un nuevo reino de'
     budget: 33
-  - key: 'man:348:0x8633'
-    translation: 'Tu determinacion creo'
-    budget: 28
   - key: 'man:348:0x866f'
     translation: 'El mundo esta en deuda!'
     budget: 33
@@ -36336,6 +36894,9 @@ sections:
   - key: 'man:348:0x86bd'
     translation: 'es uno de ustedes!'
     budget: 35
+  - key: 'man:348:0x8704'
+    translation: 'Tu determinacion creo'
+    budget: 31
   - key: 'man:348:0x8725'
     translation: 'esperanza donde no habia.'
     budget: 33
@@ -36963,9 +37524,9 @@ sections:
   - key: 'man:355:0x21f8'
     translation: 'no hay mas soldados para'
     budget: 33
-  - key: 'man:355:0x2249'
+  - key: 'man:355:0x2225'
     translation: 'El Rey y Reina Conkram tienen'
-    budget: 35
+    budget: 34
   - key: 'man:355:0x22e4'
     translation: 'Soren a ustedes...'
     budget: 21
@@ -36978,20 +37539,26 @@ sections:
   - key: 'man:355:0x2350'
     translation: 'queda en la superficie!'
     budget: 36
-  - key: 'man:355:0x2398'
+  - key: 'man:355:0x2376'
     translation: 'Fortaleza, al norte Conkram,'
+    budget: 32
+  - key: 'man:355:0x2398'
+    translation: 'la Niebla desaparecera!'
     budget: 35
   - key: 'man:355:0x240d'
     translation: 'Cructes: Sobre causas, los'
     budget: 30
-  - key: 'man:355:0x245a'
+  - key: 'man:355:0x2436'
     translation: 'Cructes: Decidimos dejar ir,'
-    budget: 31
+    budget: 34
   - key: 'man:355:0x247b'
     translation: 'por el futuro de los'
     budget: 34
   - key: 'man:355:0x24a0'
     translation: 'Cructes: Olvide que'
+    budget: 29
+  - key: 'man:355:0x24bf'
+    translation: 'vivir por el futuro lo que'
     budget: 29
   - key: 'man:355:0x24de'
     translation: 'vivir por el futuro lo que'
@@ -36999,14 +37566,17 @@ sections:
   - key: 'man:355:0x258e'
     translation: 'todo sobre ti.'
     budget: 14
-  - key: 'man:355:0x25c6'
+  - key: 'man:355:0x25a1'
     translation: 'Cuando estes listo para'
-    budget: 32
+    budget: 35
   - key: 'man:355:0x25e8'
     translation: 'Esta en la plaza.'
     budget: 19
-  - key: 'man:355:0x2625'
+  - key: 'man:355:0x2604'
     translation: 'Pronto... Muy pronto, era'
+    budget: 31
+  - key: 'man:355:0x2625'
+    translation: 'de la Niebla terminara!'
     budget: 25
   - key: 'man:355:0x2643'
     translation: 'de la Niebla terminara!'
@@ -37273,8 +37843,11 @@ sections:
     translation: 'No'
     budget: 2
   - key: 'man:355:0x39b3'
-    translation: 'Absoluta de nuevo?'
+    translation: 'a Conkram o Fortaleza'
     budget: 26
+  - key: 'man:355:0x39cf'
+    translation: 'Absoluta de nuevo?'
+    budget: 24
   - key: 'man:355:0x39ee'
     translation: 'Si'
     budget: 3
@@ -37296,9 +37869,9 @@ sections:
   - key: 'man:355:0x3b65'
     translation: 'volando por alli.'
     budget: 20
-  - key: 'man:355:0x3b7c'
+  - key: 'man:355:0x3b9e'
     translation: 'en paracaidas de nuevo, asi!'
-    budget: 32
+    budget: 23
   - key: 'man:355:0x3bc4'
     translation: '{c1:00} tiene'
     budget: 10
@@ -37377,6 +37950,9 @@ sections:
   - key: 'man:355:0x4a75'
     translation: 'Reino viniendo?'
     budget: 20
+  - key: 'man:355:0x4b36'
+    translation: 'lo que los Ra-Seru dicen'
+    budget: 30
   - key: 'man:355:0x4b77'
     translation: '{c1:02}: discutiendo pregunta,'
     budget: 25
@@ -37395,9 +37971,9 @@ sections:
   - key: 'man:355:0x4cb8'
     translation: 'Cructes: La encontraron en'
     budget: 29
-  - key: 'man:355:0x4cd7'
+  - key: 'man:355:0x4cf7'
     translation: 'pudieramos destruirlo ahora.'
-    budget: 30
+    budget: 29
   - key: 'man:355:0x4d17'
     translation: 'Cructes: Todo Legaia seria'
     budget: 28
@@ -37467,6 +38043,9 @@ sections:
   - key: 'man:355:0x57ad'
     translation: 'contra ese Castillo Flotante.'
     budget: 36
+  - key: 'man:355:0x57f8'
+    translation: 'de tu Ra-Seru, deberias poder'
+    budget: 31
   - key: 'man:355:0x5819'
     translation: 'te ayudaran!'
     budget: 14
@@ -37476,6 +38055,9 @@ sections:
   - key: 'man:355:0x5855'
     translation: 'la plaza. Te llevara'
     budget: 22
+  - key: 'man:355:0x586e'
+    translation: 'Cructes: Ve habla con Luctes,'
+    budget: 35
   - key: 'man:355:0x5893'
     translation: 'plaza. Te llevara al Castillo'
     budget: 31
@@ -43368,9 +43950,6 @@ sections:
   - key: 'man:484:0x120f'
     translation: 'Dr. Usha se fue al noroeste,'
     budget: 32
-  - key: 'man:484:0x1231'
-    translation: 'Cuando Niebla desaparecio'
-    budget: 35
   - key: 'man:484:0x12d0'
     translation: 'Hay letras grabadas en la'
     budget: 32
@@ -43410,6 +43989,9 @@ sections:
   - key: 'man:484:0x15bd'
     translation: 'busca la Plaza Guerrero.'
     budget: 26
+  - key: 'man:484:0x1615'
+    translation: 'Cuando Niebla desaparecio'
+    budget: 30
   - key: 'man:484:0x1635'
     translation: 'los pisos inferiores, poder'
     budget: 30
@@ -43428,6 +44010,9 @@ sections:
   - key: 'man:484:0x1721'
     translation: 'Un monstruo Seru!'
     budget: 15
+  - key: 'man:484:0x1732'
+    translation: 'Parece doloroso.'
+    budget: 25
   - key: 'man:484:0x178b'
     translation: 'Apenas desaparecio la Niebla,'
     budget: 32
@@ -43506,9 +44091,6 @@ sections:
   - key: 'man:484:0x220a'
     translation: 'grande, pero nunca imagine que'
     budget: 30
-  - key: 'man:484:0x222a'
-    translation: 'Un momento!'
-    budget: 13
   - key: 'man:484:0x2272'
     translation: '{c1:01}: Pero esta envuelto en la'
     budget: 28
@@ -43533,6 +44115,9 @@ sections:
   - key: 'man:484:0x25ce'
     translation: 'sigan con vida.'
     budget: 16
+  - key: 'man:484:0x2776'
+    translation: 'Un momento!'
+    budget: 14
   - key: 'man:484:0x27d1'
     translation: '{c1:01}: Oigo algo!'
     budget: 21
@@ -45969,9 +46554,9 @@ sections:
   - key: 'man:543:0xf89'
     translation: 'Olvida'
     budget: 10
-  - key: 'man:543:0xfb5'
+  - key: 'man:543:0xf96'
     translation: 'Quieres entrar? Excelente!'
-    budget: 26
+    budget: 29
   - key: 'man:543:0xfd1'
     translation: '100 fichas.'
     budget: 11
@@ -46005,6 +46590,9 @@ sections:
   - key: 'man:543:0x1819'
     translation: '{c1:02}: Debo declinar.'
     budget: 19
+  - key: 'man:543:0x1841'
+    translation: 'entras al Torneo?'
+    budget: 21
   - key: 'man:543:0x191b'
     translation: 'entrara.'
     budget: 10
@@ -46041,13 +46629,13 @@ sections:
   - key: 'man:543:0x1b38'
     translation: 'fichas obtienes. Hay'
     budget: 31
-  - key: 'man:543:0x1b7b'
+  - key: 'man:543:0x1b5a'
     translation: 'El primero es Principiante. Tienes'
-    budget: 35
+    budget: 31
   - key: 'man:543:0x1ba0'
     translation: 'Como batalla normal luchas.'
     budget: 32
-  - key: 'man:543:0x1be6'
+  - key: 'man:543:0x1bc3'
     translation: 'En nivel Experto, concursante'
     budget: 33
   - key: 'man:543:0x1c18'
@@ -46059,6 +46647,9 @@ sections:
   - key: 'man:543:0x1c5c'
     translation: 'que debes pelear mas'
     budget: 20
+  - key: 'man:543:0x1c95'
+    translation: 'aumenta o disminuye dependiendo'
+    budget: 32
   - key: 'man:543:0x1cb7'
     translation: 'aumenta o disminuye dependiendo'
     budget: 34
@@ -46086,14 +46677,20 @@ sections:
   - key: 'man:543:0x1e2d'
     translation: 'Pensandolo bien, olvidalo.'
     budget: 29
+  - key: 'man:543:0x1e4d'
+    translation: 'Esperamos vuelvas pronto!'
+    budget: 28
   - key: 'man:543:0x1e91'
     translation: 'Huir permitido, pero...'
     budget: 25
   - key: 'man:543:0x1eac'
     translation: 'suficiente.'
     budget: 12
-  - key: 'man:543:0x1f05'
+  - key: 'man:543:0x1ee4'
     translation: 'Los premios maravillosos:'
+    budget: 31
+  - key: 'man:543:0x1f05'
+    translation: 'Icono Dios Mal: 10,000 fichas'
     budget: 33
   - key: 'man:543:0x1f28'
     translation: 'Icono Dios Mal: 10,000 fichas'
@@ -46124,6 +46721,9 @@ sections:
     budget: 34
   - key: 'man:543:0x2064'
     translation: 'Pan Soru: 100 fichas'
+    budget: 34
+  - key: 'man:543:0x20b1'
+    translation: 'Ugh! Se que secreto boton cuando'
     budget: 34
   - key: 'man:543:0x20d5'
     translation: 'Ugh! Se que secreto boton cuando'
@@ -46411,11 +47011,14 @@ sections:
     translation: 'Raro, caro Voltech Pez!'
     budget: 23
   - key: 'man:543:0x32ec'
-    translation: 'Quieres oir cuando'
+    translation: 'Oh, eres nuevo!'
     budget: 20
   - key: 'man:543:0x3302'
-    translation: 'Niebla vino Sol?'
+    translation: 'Quieres oir cuando'
     budget: 30
+  - key: 'man:543:0x3322'
+    translation: 'Niebla vino Sol?'
+    budget: 21
   - key: 'man:543:0x333e'
     translation: 'Si'
     budget: 3
@@ -46441,8 +47044,14 @@ sections:
     translation: 'Niebla comenzo fluir fuera!'
     budget: 29
   - key: 'man:543:0x34af'
-    translation: 'Mientras Niebla este aqui,'
+    translation: 'castillo extrano aparecio cielo,'
     budget: 36
+  - key: 'man:543:0x34d5'
+    translation: 'Niebla comenzo fluir fuera!'
+    budget: 35
+  - key: 'man:543:0x34fb'
+    translation: 'Mientras Niebla este aqui,'
+    budget: 28
   - key: 'man:543:0x3519'
     translation: 'familia amigos estaran'
     budget: 29
@@ -47340,18 +47949,21 @@ sections:
   - key: 'man:552:0x3345'
     translation: 'victima Niebla largo'
     budget: 25
-  - key: 'man:552:0x3384'
+  - key: 'man:552:0x3361'
     translation: 'Emperador Etora: Pero salvaste'
-    budget: 35
+    budget: 33
   - key: 'man:552:0x33a9'
     translation: 'por Castillo Flotante...'
     budget: 25
-  - key: 'man:552:0x33e8'
+  - key: 'man:552:0x33c5'
     translation: 'Emperador Etora: Ordene Usha'
-    budget: 30
+    budget: 33
   - key: 'man:552:0x3408'
     translation: 'correcto al hacerlo.'
     budget: 20
+  - key: 'man:552:0x342f'
+    translation: 'Emperador Etora: Tengo Usha'
+    budget: 33
   - key: 'man:552:0x3452'
     translation: 'Emperador Etora: Tengo Usha'
     budget: 31
@@ -47385,9 +47997,9 @@ sections:
   - key: 'man:552:0x35fb'
     translation: 'Da mi saludo Usha'
     budget: 17
-  - key: 'man:552:0x367b'
+  - key: 'man:552:0x3665'
     translation: 'Emperador Etora: Que?'
-    budget: 25
+    budget: 20
   - key: 'man:552:0x36a6'
     translation: 'Si'
     budget: 3
@@ -47412,6 +48024,9 @@ sections:
   - key: 'man:552:0x37bf'
     translation: 'Emperador Etora: Ahora, si'
     budget: 26
+  - key: 'man:552:0x37db'
+    translation: 'puedes confiar tu memoria,'
+    budget: 25
   - key: 'man:552:0x37f6'
     translation: 'escribelo!'
     budget: 14
@@ -47505,6 +48120,9 @@ sections:
   - key: 'man:552:0x3cc6'
     translation: 'Bueno, vuelve!'
     budget: 17
+  - key: 'man:552:0x3ce9'
+    translation: 'Posadero: Gracias por'
+    budget: 24
   - key: 'man:552:0x3d03'
     translation: 'los 200G.'
     budget: 9
@@ -47514,12 +48132,15 @@ sections:
   - key: 'man:552:0x3e3a'
     translation: 'Posadero: Gracias por'
     budget: 24
+  - key: 'man:552:0x3e54'
+    translation: 'Vuelve!'
+    budget: 11
   - key: 'man:552:0x3e66'
     translation: 'Posadero: Buenos dias!'
     budget: 29
-  - key: 'man:552:0x3e85'
-    translation: 'Vuelve!'
-    budget: 13
+  - key: 'man:552:0x3e94'
+    translation: 'Vuelve cuando tengas 200G.'
+    budget: 29
   - key: 'man:552:0x3f82'
     translation: 'Si'
     budget: 3
@@ -47538,6 +48159,9 @@ sections:
   - key: 'man:552:0x401e'
     translation: 'No'
     budget: 2
+  - key: 'man:552:0x408f'
+    translation: 'Oh, bien! Estoy tan aliviado.'
+    budget: 22
   - key: 'man:552:0x40a8'
     translation: 'Espera un minuto.'
     budget: 14
@@ -47556,6 +48180,9 @@ sections:
   - key: 'man:552:0x41a4'
     translation: 'Veo.'
     budget: 6
+  - key: 'man:552:0x41ad'
+    translation: 'Sobrevivi Niebla, pero si hubiera'
+    budget: 30
   - key: 'man:552:0x41cd'
     translation: 'Sobrevivi Niebla, pero si hubiera'
     budget: 35
@@ -47568,12 +48195,12 @@ sections:
   - key: 'man:552:0x4239'
     translation: 'Y pobre Gaza.'
     budget: 14
-  - key: 'man:552:0x428e'
+  - key: 'man:552:0x424a'
     translation: 'Bajo su espada, pero despues'
-    budget: 30
-  - key: 'man:552:0x42af'
+    budget: 32
+  - key: 'man:552:0x426c'
     translation: 'nietos fueron matados por'
-    budget: 29
+    budget: 32
   - key: 'man:552:0x42ce'
     translation: 'Niebla, la tomo nuevamente.'
     budget: 31
@@ -47625,9 +48252,15 @@ sections:
   - key: 'man:552:0x4682'
     translation: 'Jaj, jaj.'
     budget: 9
+  - key: 'man:552:0x46a3'
+    translation: 'Tan pronto Niebla se disipo,'
+    budget: 28
   - key: 'man:552:0x46e0'
     translation: 'Y me consegui algo valioso'
     budget: 30
+  - key: 'man:552:0x4700'
+    translation: 'armas, tipo tienda arriba'
+    budget: 35
   - key: 'man:552:0x4725'
     translation: 'no puede cargar!'
     budget: 19
@@ -47643,9 +48276,6 @@ sections:
   - key: 'man:552:0x477b'
     translation: 'Casi parece triste!'
     budget: 20
-  - key: 'man:552:0x47e1'
-    translation: 'armas, tipo tienda arriba'
-    budget: 30
   - key: 'man:552:0x4801'
     translation: 'simplemente no lleva!'
     budget: 24
@@ -48075,9 +48705,9 @@ sections:
   - key: 'man:562:0x127a'
     translation: 'tienes dinero'
     budget: 20
-  - key: 'man:562:0x12ae'
+  - key: 'man:562:0x1291'
     translation: 'Pero claro puedes bailar'
-    budget: 24
+    budget: 27
   - key: 'man:562:0x12cb'
     translation: 'en la pista principal.'
     budget: 23
@@ -48117,6 +48747,9 @@ sections:
   - key: 'man:562:0x13f1'
     translation: 'Puedes inscribirte en'
     budget: 28
+  - key: 'man:562:0x150e'
+    translation: 'Ustedes son 3, asi que'
+    budget: 29
   - key: 'man:562:0x152d'
     translation: 'La entrada es 10G'
     budget: 17
@@ -48147,6 +48780,9 @@ sections:
   - key: 'man:562:0x1682'
     translation: 'Ustedes no tienen que'
     budget: 22
+  - key: 'man:562:0x169a'
+    translation: 'Bien. Me esta bien.'
+    budget: 22
   - key: 'man:562:0x16d3'
     translation: 'No quieres'
     budget: 11
@@ -48165,20 +48801,26 @@ sections:
   - key: 'man:562:0x178e'
     translation: 'No me digas que quieren'
     budget: 33
+  - key: 'man:562:0x17b1'
+    translation: 'que quieran. Algunos son tan'
+    budget: 28
   - key: 'man:562:0x17de'
     translation: 'Bueno, creo que pueden hacer lo'
     budget: 31
-  - key: 'man:562:0x17ff'
-    translation: 'que quieran. Algunos son tan'
-    budget: 30
   - key: 'man:562:0x183a'
     translation: 'Ja, ja!'
     budget: 7
   - key: 'man:562:0x1844'
     translation: 'Ja, ja, ja, ja!'
     budget: 15
-  - key: 'man:562:0x1896'
+  - key: 'man:562:0x1856'
     translation: 'Casi me muero de risa!'
+    budget: 33
+  - key: 'man:562:0x1879'
+    translation: 'Asi que descansaba'
+    budget: 27
+  - key: 'man:562:0x1896'
+    translation: 'genial reirse, no?'
     budget: 25
   - key: 'man:562:0x18ee'
     translation: '(Mas fuerte)'
@@ -48198,15 +48840,18 @@ sections:
   - key: 'man:562:0x19a9'
     translation: 'Callate!'
     budget: 10
+  - key: 'man:562:0x19b5'
+    translation: 'El mundo puede estar cubierto'
+    budget: 28
   - key: 'man:562:0x19d3'
     translation: 'Oh, Pippy!'
     budget: 32
+  - key: 'man:562:0x19f8'
+    translation: 'Pippy! Pase lo que pase, me'
+    budget: 30
   - key: 'man:562:0x1a18'
     translation: 'en Niebla, pero nunca te soltare!'
     budget: 35
-  - key: 'man:562:0x1a3d'
-    translation: 'Pippy! Pase lo que pase, me'
-    budget: 27
   - key: 'man:562:0x1ab3'
     translation: 'Oh, amor! Tu'
     budget: 12
@@ -48222,11 +48867,14 @@ sections:
   - key: 'man:562:0x1c28'
     translation: 'Sol-Mar: Hola, gente,'
     budget: 24
+  - key: 'man:562:0x1c42'
+    translation: 'y este es Sol-Mar.'
+    budget: 20
   - key: 'man:562:0x1cad'
     translation: 'Sol-Far: Hola, soy Sol-Far'
     budget: 31
   - key: 'man:562:0x1d11'
-    translation: 'y este es Sol-Mar.'
+    translation: 'Sol-Far: [Cantando] Soy un Sol!'
     budget: 33
   - key: 'man:562:0x1d34'
     translation: 'Sol-Mar: Y yo quiero'
@@ -48249,9 +48897,24 @@ sections:
   - key: 'man:562:0x1f95'
     translation: 'el Maestro {c1:02}.'
     budget: 18
+  - key: 'man:562:0x1fa9'
+    translation: 'sea grande y fuerte...'
+    budget: 17
   - key: 'man:562:0x2002'
     translation: 'Sol-Far: Es nacido natural'
     budget: 32
+  - key: 'man:562:0x2024'
+    translation: 'natural! En otras'
+    budget: 25
+  - key: 'man:562:0x203f'
+    translation: 'naturalmente tonto!'
+    budget: 15
+  - key: 'man:562:0x2083'
+    translation: 'Sol-Mar: Hey, hey!'
+    budget: 18
+  - key: 'man:562:0x2097'
+    translation: 'No puedes decir eso!'
+    budget: 19
   - key: 'man:562:0x20e6'
     translation: 'Sol-Mar: Hey, hey!'
     budget: 21
@@ -48264,12 +48927,18 @@ sections:
   - key: 'man:562:0x2167'
     translation: '{c1:02} me decia...'
     budget: 22
+  - key: 'man:562:0x21d4'
+    translation: 'Hace mucho este teatro'
+    budget: 32
   - key: 'man:562:0x21f6'
     translation: 'realmente popular, y habia'
     budget: 30
-  - key: 'man:562:0x2216'
-    translation: 'Hace mucho este teatro'
-    budget: 25
+  - key: 'man:562:0x2234'
+    translation: 'Por que no suben ustedes tres'
+    budget: 28
+  - key: 'man:562:0x2252'
+    translation: 'al escenario como trio'
+    budget: 23
   - key: 'man:562:0x228a'
     translation: 'Por que no suben ustedes tres'
     budget: 35
@@ -48282,23 +48951,26 @@ sections:
   - key: 'man:562:0x22ec'
     translation: 'no tengo nada mas que hacer,'
     budget: 31
+  - key: 'man:562:0x230d'
+    translation: 'reirse solo una vez antes de'
+    budget: 29
   - key: 'man:562:0x232f'
     translation: 'Quisiera tu talento, {c1:02}.'
     budget: 29
-  - key: 'man:562:0x2364'
-    translation: 'reirse solo una vez antes de'
-    budget: 30
   - key: 'man:562:0x2384'
     translation: 'soy, deberia cerrar esto'
     budget: 28
   - key: 'man:562:0x23a2'
     translation: 'Dueno:'
     budget: 18
+  - key: 'man:562:0x23d6'
+    translation: 'gente aqui no tendria adonde'
+    budget: 30
   - key: 'man:562:0x23f6'
     translation: 'Dueno: Si'
     budget: 11
   - key: 'man:562:0x2404'
-    translation: 'gente aqui no tendria adonde'
+    translation: 'Dueno: Por eso mantengo el lugar'
     budget: 34
   - key: 'man:562:0x244a'
     translation: 'Dueno: Por eso mantengo el lugar'
@@ -48318,9 +48990,18 @@ sections:
   - key: 'man:562:0x251c'
     translation: 'Bueno, veo que no te interesa'
     budget: 35
+  - key: 'man:562:0x2541'
+    translation: 'interesa hacer comedia.'
+    budget: 16
   - key: 'man:562:0x2554'
     translation: 'Bueno, supongo que no te'
     budget: 26
+  - key: 'man:562:0x2570'
+    translation: 'Oh bien. No te'
+    budget: 23
+  - key: 'man:562:0x2589'
+    translation: 'Estaba siendo irrazonable.'
+    budget: 25
   - key: 'man:562:0x25a5'
     translation: 'Mon: (Silencio)'
     budget: 14
@@ -48330,24 +49011,30 @@ sections:
   - key: 'man:562:0x25d5'
     translation: 'Mon: (Silencio)'
     budget: 29
+  - key: 'man:562:0x25f4'
+    translation: 'conmigo?'
+    budget: 8
   - key: 'man:562:0x25ff'
     translation: 'Mon: Que? Subiras al escenario'
     budget: 34
   - key: 'man:562:0x2623'
-    translation: 'conmigo?'
+    translation: 'escenario es este lado. Vamos!'
     budget: 28
   - key: 'man:562:0x2642'
     translation: 'Mon: Oh, gracias! Bien,'
     budget: 25
-  - key: 'man:562:0x265d'
-    translation: 'escenario es este lado. Vamos!'
-    budget: 31
+  - key: 'man:562:0x267e'
+    translation: 'y hago el resto.'
+    budget: 21
   - key: 'man:562:0x2696'
     translation: 'Mon: Escuche que eres un'
     budget: 26
   - key: 'man:562:0x26b2'
     translation: 'gran companero comico!'
     budget: 19
+  - key: 'man:562:0x26c7'
+    translation: 'Asi que no te preocupes,'
+    budget: 25
   - key: 'man:562:0x26f8'
     translation: 'Mon: Oye {c1:02}! Por?'
     budget: 17
@@ -48372,6 +49059,9 @@ sections:
   - key: 'man:562:0x2801'
     translation: 'Mon: {c1:02}! Solo tienes'
     budget: 27
+  - key: 'man:562:0x281e'
+    translation: 'actuar natural!'
+    budget: 32
   - key: 'man:562:0x2840'
     translation: 'Hagamoslos reir!'
     budget: 21
@@ -48381,6 +49071,9 @@ sections:
   - key: 'man:562:0x28e3'
     translation: 'Oye {c1:02}!'
     budget: 13
+  - key: 'man:562:0x28f2'
+    translation: 'Gracias por ayudarme'
+    budget: 25
   - key: 'man:562:0x290d'
     translation: 'Bien,'
     budget: 14
@@ -48405,6 +49098,9 @@ sections:
   - key: 'man:562:0x29e2'
     translation: 'Mon: Pig dice que ha'
     budget: 28
+  - key: 'man:562:0x2a00'
+    translation: 'introspection, y se que no es'
+    budget: 31
   - key: 'man:562:0x2a3b'
     translation: 'introspection, y se que no es'
     budget: 30
@@ -48414,27 +49110,27 @@ sections:
   - key: 'man:562:0x2a73'
     translation: 'Gracias, {c1:02}.'
     budget: 19
+  - key: 'man:562:0x2a88'
+    translation: 'Te tengo que agradecerte por'
+    budget: 23
   - key: 'man:562:0x2ab1'
     translation: 'Mon: Gracias, {c1:02}.'
     budget: 27
   - key: 'man:562:0x2ace'
-    translation: 'Te tengo que agradecerte por'
-    budget: 32
-  - key: 'man:562:0x2b23'
     translation: 'tengamos la oportunidad de hacer'
-    budget: 33
+    budget: 32
   - key: 'man:562:0x2b46'
     translation: 'comedia juntos algun dia.'
     budget: 26
   - key: 'man:562:0x2b62'
     translation: '{c1:02}! Eres genio comico!'
     budget: 26
+  - key: 'man:562:0x2b99'
+    translation: 'El show ha'
+    budget: 21
   - key: 'man:562:0x2bb0'
     translation: 'No dejo a quien no sea'
     budget: 30
-  - key: 'man:562:0x2bd0'
-    translation: 'El show ha'
-    budget: 15
   - key: 'man:562:0x2c24'
     translation: 'que no sea un artista.'
     budget: 25
@@ -48450,6 +49146,9 @@ sections:
   - key: 'man:562:0x2cea'
     translation: 'cuando'
     budget: 12
+  - key: 'man:562:0x2cf8'
+    translation: 'comico, tambien!'
+    budget: 14
   - key: 'man:562:0x2d7a'
     translation: 'Renace 6o Genesis Tree'
     budget: 24
@@ -48501,6 +49200,9 @@ sections:
   - key: 'man:562:0x2f20'
     translation: 'Camb. {c1:02}'
     budget: 9
+  - key: 'man:562:0x3165'
+    translation: 'que no quiere actuar mas,'
+    budget: 32
   - key: 'man:562:0x3187'
     translation: 'y que todo es inutil!'
     budget: 31
@@ -48528,6 +49230,9 @@ sections:
   - key: 'man:562:0x3364'
     translation: 'Mon: Subes al escenario?'
     budget: 29
+  - key: 'man:562:0x3383'
+    translation: 'conmigo?'
+    budget: 8
   - key: 'man:562:0x3392'
     translation: 'Si'
     budget: 3
@@ -48540,9 +49245,18 @@ sections:
   - key: 'man:562:0x33ee'
     translation: 'Bueno, veo que no te interesa'
     budget: 35
+  - key: 'man:562:0x3413'
+    translation: 'interesa hacer comedia.'
+    budget: 16
   - key: 'man:562:0x342d'
     translation: 'Bueno, supongo que no te'
     budget: 26
+  - key: 'man:562:0x3449'
+    translation: 'Oh bien. No te'
+    budget: 23
+  - key: 'man:562:0x3462'
+    translation: 'Estaba siendo irrazonable.'
+    budget: 25
   - key: 'man:562:0x34bb'
     translation: 'Mon: (Silencio)'
     budget: 14
@@ -48552,27 +49266,39 @@ sections:
   - key: 'man:562:0x35ff'
     translation: 'Mon: (Silencio)'
     budget: 29
+  - key: 'man:562:0x361e'
+    translation: 'conmigo?'
+    budget: 8
   - key: 'man:562:0x366e'
     translation: 'te pareces a Pig!'
     budget: 32
   - key: 'man:562:0x3690'
-    translation: 'conmigo?'
+    translation: 'escenario es este lado. Vamos!'
     budget: 28
   - key: 'man:562:0x36e9'
     translation: 'Mon: Oh, gracias! Bien,'
     budget: 25
-  - key: 'man:562:0x3704'
-    translation: 'escenario es este lado. Vamos!'
-    budget: 31
+  - key: 'man:562:0x3725'
+    translation: 'y hago el resto.'
+    budget: 21
   - key: 'man:562:0x375e'
     translation: 'Mon: Escuche que eres un'
     budget: 26
   - key: 'man:562:0x377a'
     translation: 'gran companero comico!'
     budget: 19
+  - key: 'man:562:0x378f'
+    translation: 'Asi que no te preocupes,'
+    budget: 25
+  - key: 'man:562:0x3891'
+    translation: 'Disco Rey: Tu! Esa chica alli!'
+    budget: 33
   - key: 'man:562:0x38dc'
     translation: 'Disco Rey: Tu! Esa chica alli!'
     budget: 31
+  - key: 'man:562:0x38fd'
+    translation: 'lecciones de mi?'
+    budget: 16
   - key: 'man:562:0x3914'
     translation: 'Si'
     budget: 3
@@ -48582,14 +49308,20 @@ sections:
   - key: 'man:562:0x3939'
     translation: 'Disco Rey: Quieres tomar'
     budget: 36
+  - key: 'man:562:0x395f'
+    translation: 'Ahora solo haz lo que hago'
+    budget: 32
   - key: 'man:562:0x39d8'
     translation: 'Disco Rey: Bien! Ese es el'
     budget: 30
+  - key: 'man:562:0x39f8'
+    translation: 'de talento. Que lastima.'
+    budget: 26
   - key: 'man:562:0x3c50'
     translation: 'Disco Rey: Que? Que desperdicio'
     budget: 34
   - key: 'man:562:0x3c74'
-    translation: 'de talento. Que lastima.'
+    translation: 'aqui hoy. Quien sera la nueva'
     budget: 31
   - key: 'man:562:0x3c95'
     translation: 'Hay muchos'
@@ -48603,12 +49335,18 @@ sections:
   - key: 'man:562:0x3d30'
     translation: 'del famoso Concurso de Baile de'
     budget: 34
+  - key: 'man:562:0x3d73'
+    translation: 'Reina Maria por el titulo!'
+    budget: 19
   - key: 'man:562:0x3dca'
     translation: 'Los jueces estan'
     budget: 16
   - key: 'man:562:0x4091'
     translation: 'Wow, eres genio {c1:02}!'
     budget: 21
+  - key: 'man:562:0x40a8'
+    translation: 'El publico nunca ha aplaudido'
+    budget: 32
   - key: 'man:562:0x40ca'
     translation: 'Vaya, eres'
     budget: 10
@@ -48624,9 +49362,15 @@ sections:
   - key: 'man:562:0x424a'
     translation: '{c1:02}: Y-Yo estaba aqui'
     budget: 23
+  - key: 'man:562:0x4263'
+    translation: 'una conversacion seria!'
+    budget: 23
   - key: 'man:562:0x4292'
     translation: 'una conversacion seria!'
     budget: 27
+  - key: 'man:562:0x42fc'
+    translation: 'Las reglas de Biron prohiben'
+    budget: 25
   - key: 'man:562:0x434a'
     translation: '{c1:02}: No, quiero decir...'
     budget: 27
@@ -48729,6 +49473,9 @@ sections:
   - key: 'man:562:0x4b34'
     translation: 'Nada de talento!'
     budget: 17
+  - key: 'man:562:0x4b47'
+    translation: 'Eso fue una perdida de tiempo!'
+    budget: 25
   - key: 'man:562:0x4b7f'
     translation: 'presionar los botones mientras'
     budget: 33
@@ -48741,12 +49488,18 @@ sections:
   - key: 'man:562:0x4d11'
     translation: 'Disco King: {ce:0b} puntos!'
     budget: 22
-  - key: 'man:562:0x4dd7'
+  - key: 'man:562:0x4d73'
+    translation: 'Disco Rey: Admiro tu esfuerzo,'
+    budget: 33
+  - key: 'man:562:0x4d96'
     translation: 'pero el esfuerzo no es bastante.'
-    budget: 32
+    budget: 30
   - key: 'man:562:0x4df9'
     translation: 'el {ce:03} boton. Debes'
     budget: 27
+  - key: 'man:562:0x4e16'
+    translation: 'que trabajar en ello!'
+    budget: 11
   - key: 'man:562:0x4f76'
     translation: 'Rey Disco: Bueno, si tuviera'
     budget: 26
@@ -48759,9 +49512,6 @@ sections:
   - key: 'man:562:0x5041'
     translation: 'Muy bien hecho!'
     budget: 33
-  - key: 'man:562:0x5064'
-    translation: 'que trabajar en ello!'
-    budget: 29
   - key: 'man:562:0x508c'
     translation: 'Disco King: El {ce:03} boton es'
     budget: 32
@@ -48789,6 +49539,9 @@ sections:
   - key: 'man:562:0x52e2'
     translation: '{c1:01}, puedes ser uno de'
     budget: 27
+  - key: 'man:562:0x52ff'
+    translation: 'las mejores en Concurso!'
+    budget: 26
   - key: 'man:562:0x5409'
     translation: 'Rey Disco: Bueno, si tuviera'
     budget: 26
@@ -48834,14 +49587,14 @@ sections:
   - key: 'man:562:0x6227'
     translation: 'Ahora para la'
     budget: 20
+  - key: 'man:562:0x68f1'
+    translation: 'Ahora es hora de final del'
+    budget: 31
   - key: 'man:562:0x6912'
     translation: 'Los ganadores'
     budget: 15
   - key: 'man:562:0x6af7'
     translation: 'Baile preliminares son...'
-    budget: 30
-  - key: 'man:562:0x6b18'
-    translation: 'Ahora es hora de final del'
     budget: 30
   - key: 'man:562:0x6b38'
     translation: 'Concurso de Baile de Sol!'
@@ -48852,33 +49605,39 @@ sections:
   - key: 'man:562:0x6b96'
     translation: 'seguro bailara elegantemente.'
     budget: 34
+  - key: 'man:562:0x6bba'
+    translation: 'una leyenda, Reina del Baile,'
+    budget: 29
   - key: 'man:562:0x6c1e'
     translation: 'Es {c1:01}!'
     budget: 8
   - key: 'man:562:0x6c29'
-    translation: 'una leyenda, Reina del Baile,'
+    translation: 'Ahora para ese momento emocionante'
     budget: 32
+  - key: 'man:562:0x6c4b'
+    translation: '-- El comienzo de la final!'
+    budget: 33
   - key: 'man:562:0x6ecb'
     translation: 'Gracias a todos. Esta noche,'
     budget: 29
+  - key: 'man:562:0x6eea'
+    translation: 'la Reina del Baile'
+    budget: 20
   - key: 'man:562:0x6f00'
     translation: 'hoy?'
     budget: 32
   - key: 'man:562:0x6f2d'
     translation: 'Cuanto tiempo puede'
     budget: 35
-  - key: 'man:562:0x6f52'
-    translation: '-- El comienzo de la final!'
-    budget: 27
   - key: 'man:562:0x6f6f'
     translation: 'vivo de evento muy caliente.'
     budget: 29
-  - key: 'man:562:0x7699'
-    translation: 'la Reina del Baile'
-    budget: 22
   - key: 'man:562:0x76b1'
     translation: 'Maria fue derrotada!'
     budget: 31
+  - key: 'man:562:0x76f9'
+    translation: 'Con un estilo elegante pero'
+    budget: 29
   - key: 'man:562:0x7718'
     translation: 'estilo, {c1:01} obtiene la corona!'
     budget: 30
@@ -48915,6 +49674,9 @@ sections:
   - key: 'man:571:0x1b9'
     translation: 'Gracias! Vuelve pronto!'
     budget: 22
+  - key: 'man:571:0x1ea'
+    translation: 'Soru: Hola! Que te parece'
+    budget: 27
   - key: 'man:571:0x220'
     translation: 'Pan Soru?'
     budget: 11
@@ -48930,6 +49692,9 @@ sections:
   - key: 'man:571:0x2cd'
     translation: 'Soru: Hola! Que te parece'
     budget: 34
+  - key: 'man:571:0x2f2'
+    translation: 'A los Sabios les encanta.'
+    budget: 31
   - key: 'man:571:0x313'
     translation: 'Pan Soru?'
     budget: 28
@@ -48945,6 +49710,15 @@ sections:
   - key: 'man:571:0x373'
     translation: 'Pan Soru es muy bueno,'
     budget: 27
+  - key: 'man:571:0x390'
+    translation: 'Pan Soru tenia poder'
+    budget: 27
+  - key: 'man:571:0x3ad'
+    translation: 'de abrir la Puerta del Sabio!'
+    budget: 21
+  - key: 'man:571:0x3ef'
+    translation: 'Se un camino para obtener Pan'
+    budget: 30
   - key: 'man:571:0x42b'
     translation: 'Si'
     budget: 3
@@ -48954,24 +49728,45 @@ sections:
   - key: 'man:571:0x4a1'
     translation: 'Ve a Muscle Paradise si crees'
     budget: 34
+  - key: 'man:571:0x4c5'
+    translation: 'que eres bastante fuerte.'
+    budget: 34
   - key: 'man:571:0x4e9'
     translation: 'Pan Soru tenia poder'
     budget: 21
+  - key: 'man:571:0x503'
+    translation: 'Hmph. Apuesto que deben ser'
+    budget: 32
+  - key: 'man:571:0x528'
+    translation: 'Me pregunto por que los Cofres'
+    budget: 32
   - key: 'man:571:0x54a'
     translation: 'Soru barato.'
     budget: 17
+  - key: 'man:571:0x55e'
+    translation: 'Quien sabe? Quizas porque al Dr.'
+    budget: 29
   - key: 'man:571:0x57d'
     translation: 'Usha le encantaba Pan Soru.'
     budget: 26
+  - key: 'man:571:0x5bc'
+    translation: 'Conoces a Cara?'
+    budget: 24
   - key: 'man:571:0x5dc'
     translation: 'Si'
     budget: 3
   - key: 'man:571:0x5e1'
     translation: 'No'
     budget: 2
+  - key: 'man:571:0x652'
+    translation: 'Por que chica tan buena'
+    budget: 31
   - key: 'man:571:0x695'
     translation: 'tan linda?'
     budget: 10
+  - key: 'man:571:0x6a2'
+    translation: 'Siempre esta metiendose en'
+    budget: 31
   - key: 'man:571:0x6c3'
     translation: 'peleas y causando problemas.'
     budget: 32
@@ -48987,12 +49782,21 @@ sections:
   - key: 'man:571:0x763'
     translation: 'hielo en Buma puede haberse'
     budget: 32
+  - key: 'man:571:0x785'
+    translation: 'derretido, pero su corazon'
+    budget: 30
   - key: 'man:571:0x7a8'
     translation: 'Siempre esta metiendose en'
     budget: 29
+  - key: 'man:571:0x7c7'
+    translation: 'y Grantes estan de nuevo en'
+    budget: 31
   - key: 'man:571:0x805'
     translation: 'Que vago!'
     budget: 29
+  - key: 'man:571:0x824'
+    translation: 'Tenemos varias armas y'
+    budget: 31
   - key: 'man:571:0x845'
     translation: 'Que puedo conseguir hoy?'
     budget: 24
@@ -49014,6 +49818,9 @@ sections:
   - key: 'man:571:0x96b'
     translation: 'Entonces, nos gustan las mismas'
     budget: 28
+  - key: 'man:571:0x9a6'
+    translation: 'sobre Uru Mais, verdad?'
+    budget: 16
   - key: 'man:571:0x9bd'
     translation: 'Si'
     budget: 3
@@ -49021,14 +49828,20 @@ sections:
     translation: 'No'
     budget: 2
   - key: 'man:571:0xa33'
-    translation: 'y Grantes estan de nuevo en'
+    translation: 'Ha! Y crei que eras un'
     budget: 30
   - key: 'man:571:0xa53'
     translation: 'amor!'
     budget: 16
+  - key: 'man:571:0xa66'
+    translation: 'Entonces no deberias estar'
+    budget: 31
   - key: 'man:571:0xa87'
     translation: 'vagando con esas cosas. gente'
     budget: 32
+  - key: 'man:571:0xaa9'
+    translation: 'pensara que son reales!'
+    budget: 24
   - key: 'man:571:0xae3'
     translation: 'Entonces, a ustedes les gustan'
     budget: 32
@@ -49048,17 +49861,11 @@ sections:
     translation: 'Seru hecho a medida.'
     budget: 19
   - key: 'man:571:0xbc6'
-    translation: 'Ha! Y crei que eras un'
+    translation: 'entrar en concursos y'
     budget: 27
-  - key: 'man:571:0xbf6'
-    translation: 'Entonces no deberias estar'
-    budget: 30
   - key: 'man:571:0xc16'
     translation: 'siquiera sabes sobre Uru'
     budget: 31
-  - key: 'man:571:0xc37'
-    translation: 'pensara que son reales!'
-    budget: 33
   - key: 'man:571:0xc5d'
     translation: 'Te matara Gaza'
     budget: 30
@@ -49119,6 +49926,9 @@ sections:
   - key: 'man:571:0xfb2'
     translation: 'Compra algo antes de irte.'
     budget: 28
+  - key: 'man:571:0x1000'
+    translation: 'de la Niebla, debes tener'
+    budget: 26
   - key: 'man:571:0x1025'
     translation: 'Compra algo antes de irte.'
     budget: 28
@@ -49158,6 +49968,9 @@ sections:
   - key: 'man:571:0x11f2'
     translation: 'Bueno, no te quiero'
     budget: 21
+  - key: 'man:571:0x120a'
+    translation: 'Eso es.'
+    budget: 10
   - key: 'man:571:0x1229'
     translation: 'Vas a comprar algo?'
     budget: 28
@@ -49239,6 +50052,9 @@ sections:
   - key: 'man:571:0x15fb'
     translation: 'Quieres pagar 30G'
     budget: 28
+  - key: 'man:571:0x163a'
+    translation: 'Bueno, nos acabamos de'
+    budget: 22
   - key: 'man:571:0x1657'
     translation: 'Hazlo'
     budget: 9
@@ -49293,6 +50109,12 @@ sections:
   - key: 'man:571:0x19a9'
     translation: 'Me largo de aqui!'
     budget: 15
+  - key: 'man:579:0x133'
+    translation: 'Oh, hola alli!'
+    budget: 16
+  - key: 'man:579:0x145'
+    translation: 'Bienvenido a la Casa de Ninos!'
+    budget: 24
   - key: 'man:579:0x160'
     translation: 'Crees que somos estupidos?'
     budget: 32
@@ -49302,14 +50124,35 @@ sections:
   - key: 'man:579:0x1bd'
     translation: 'Pense que sus'
     budget: 34
+  - key: 'man:579:0x1e1'
+    translation: 'cuando la Niebla'
+    budget: 29
+  - key: 'man:579:0x201'
+    translation: 'Pero desafortunadamente'
+    budget: 30
+  - key: 'man:579:0x245'
+    translation: 'estuvieron en la Niebla...'
+    budget: 26
+  - key: 'man:579:0x262'
+    translation: 'O quiza por Gaza.'
+    budget: 25
+  - key: 'man:579:0x27d'
+    translation: 'Nadie sabe con certeza.'
+    budget: 25
   - key: 'man:579:0x2bf'
     translation: 'Es triste... Estos son solo'
     budget: 31
   - key: 'man:579:0x2e0'
     translation: 'chicos y estan tan'
     budget: 31
+  - key: 'man:579:0x301'
+    translation: 'lo vacio que se sentian,'
+    budget: 27
+  - key: 'man:579:0x31f'
+    translation: 'Pero aqui con los ninos, estoy'
+    budget: 31
   - key: 'man:579:0x340'
-    translation: 'Bienvenido a la Casa de Ninos!'
+    translation: 'muy ocupado para quejarme o'
     budget: 30
   - key: 'man:579:0x360'
     translation: 'Cuidamos a'
@@ -49320,6 +50163,12 @@ sections:
   - key: 'man:579:0x390'
     translation: 'que erais legendario Ra-Seru'
     budget: 35
+  - key: 'man:579:0x3b5'
+    translation: 'y heroes valientes!'
+    budget: 17
+  - key: 'man:579:0x3f3'
+    translation: 'Conoces a Cara?'
+    budget: 17
   - key: 'man:579:0x40c'
     translation: 'Si'
     budget: 3
@@ -49327,17 +50176,14 @@ sections:
     translation: 'No'
     budget: 2
   - key: 'man:579:0x482'
-    translation: 'Pero desafortunadamente'
+    translation: 'Se que se llama a si misma'
     budget: 24
   - key: 'man:579:0x49c'
     translation: 'muchos'
     budget: 15
-  - key: 'man:579:0x4ae'
-    translation: 'estuvieron en la Niebla...'
-    budget: 29
-  - key: 'man:579:0x4cd'
-    translation: 'O quiza por Gaza.'
-    budget: 30
+  - key: 'man:579:0x4ed'
+    translation: 'cuales ella entra en la Niebla'
+    budget: 28
   - key: 'man:579:0x50c'
     translation: 'gente de Sol se quejo de'
     budget: 25
@@ -49348,11 +50194,20 @@ sections:
     translation: 'lo vacio que se sentian,'
     budget: 29
   - key: 'man:579:0x561'
-    translation: 'Pero aqui con los ninos, estoy'
+    translation: 'si debo decirte esto,'
     budget: 31
   - key: 'man:579:0x58b'
     translation: 'muy ocupado para quejarme o'
     budget: 32
+  - key: 'man:579:0x5ad'
+    translation: 'lamentar amor que tenia.'
+    budget: 30
+  - key: 'man:579:0x5ce'
+    translation: 'Realmente no entiendo lo'
+    budget: 30
+  - key: 'man:579:0x5ee'
+    translation: 'que significa, pero suena'
+    budget: 30
   - key: 'man:579:0x60e'
     translation: 'y heroes valientes!'
     budget: 21
@@ -49371,21 +50226,30 @@ sections:
   - key: 'man:579:0x6a1'
     translation: 'Es realmente una'
     budget: 16
+  - key: 'man:579:0x6b6'
+    translation: 'Por diez anos Cara tenia un'
+    budget: 29
+  - key: 'man:579:0x6d5'
+    translation: 'tiempo muy duro.'
+    budget: 10
   - key: 'man:579:0x728'
     translation: 'necesito madre. Solo necesito'
     budget: 32
   - key: 'man:579:0x74a'
     translation: 'Una de ellas es pagar los'
     budget: 29
-  - key: 'man:579:0x7be'
-    translation: 'si debo decirte esto,'
-    budget: 28
+  - key: 'man:579:0x781'
+    translation: 'No vinieron a casa.'
+    budget: 22
   - key: 'man:579:0x7dc'
     translation: 'Cara dijo que roba para no'
     budget: 26
   - key: 'man:579:0x7fb'
     translation: 'Si estudio duro, podre ser'
     budget: 26
+  - key: 'man:579:0x817'
+    translation: 'un guerrero valiente como tu,'
+    budget: 25
   - key: 'man:579:0x83d'
     translation: 'Si'
     budget: 3
@@ -49398,6 +50262,12 @@ sections:
   - key: 'man:579:0x8d9'
     translation: 'complicado'
     budget: 10
+  - key: 'man:579:0x8e5'
+    translation: 'Eso es lo que pense.'
+    budget: 22
+  - key: 'man:579:0x922'
+    translation: 'Al norte de Sol esta'
+    budget: 28
   - key: 'man:579:0x955'
     translation: 'Quiero que sea mi'
     budget: 31
@@ -49407,11 +50277,26 @@ sections:
   - key: 'man:579:0x9b6'
     translation: 'Sabes que? Hay gente llamada'
     budget: 31
+  - key: 'man:579:0x9d7'
+    translation: 'Soren, y tienen Seru,'
+    budget: 33
+  - key: 'man:579:0x9fa'
+    translation: 'y pueden volar!'
+    budget: 17
+  - key: 'man:579:0xa10'
+    translation: 'Apuesto que el Soren podria'
+    budget: 29
   - key: 'man:579:0xa2f'
     translation: 'dama que pueda cuidarnos!'
     budget: 25
   - key: 'man:579:0xa4a'
     translation: 'muy arriba en el cielo!'
+    budget: 11
+  - key: 'man:579:0xa5a'
+    translation: 'El castillo de Niebla se'
+    budget: 30
+  - key: 'man:579:0xa7a'
+    translation: 'Vaya! Increible!'
     budget: 11
   - key: 'man:579:0xab0'
     translation: 'Um, Cara? Siempre nos trae'
@@ -49441,11 +50326,14 @@ sections:
     translation: 'Eso es lo que pense.'
     budget: 27
   - key: 'man:579:0xc3a'
-    translation: 'Al norte de Sol esta'
+    translation: 'Ahora su corazon esta muerto.'
     budget: 22
   - key: 'man:579:0xc55'
     translation: 'Es muy, muy inteligente!'
     budget: 26
+  - key: 'man:579:0xc71'
+    translation: 'fue revivido y Gaza esta'
+    budget: 32
   - key: 'man:579:0xc94'
     translation: 'Fue demasiado celoso.'
     budget: 22
@@ -49467,6 +50355,12 @@ sections:
   - key: 'man:579:0xd90'
     translation: 'El castillo de Niebla se'
     budget: 34
+  - key: 'man:579:0xdb4'
+    translation: 'volvio despues de que la'
+    budget: 30
+  - key: 'man:579:0xdf4'
+    translation: 'Eso es lo que dice algunas'
+    budget: 32
   - key: 'man:579:0xe3c'
     translation: 'Despues de todo, si no'
     budget: 32
@@ -49479,6 +50373,9 @@ sections:
   - key: 'man:579:0xf04'
     translation: 'Ese Gaza, que tipo triste.'
     budget: 31
+  - key: 'man:579:0xf25'
+    translation: 'era alguien que conocia.'
+    budget: 24
   - key: 'man:579:0xf40'
     translation: 'Ahora su corazon esta muerto.'
     budget: 32
@@ -51120,9 +52017,9 @@ sections:
   - key: 'man:616:0x1aaf'
     translation: 'no tengo suficiente dinero.'
     budget: 28
-  - key: 'man:616:0x1b1b'
+  - key: 'man:616:0x1b37'
     translation: 'no es muy amistoso!'
-    budget: 26
+    budget: 20
   - key: 'man:616:0x1b7f'
     translation: 'Su nombre es Poochie.'
     budget: 22
@@ -51175,7 +52072,7 @@ sections:
     translation: '{c1:00} tiene'
     budget: 10
   - key: 'man:616:0x1e77'
-    translation: 'Sabes, es mi sueno abrir'
+    translation: 'Ahora que la Niebla se fue,'
     budget: 25
   - key: 'man:616:0x1e92'
     translation: 'es tiempo de reabrir mi negocio.'
@@ -51183,6 +52080,9 @@ sections:
   - key: 'man:616:0x1eca'
     translation: 'Gracias!'
     budget: 10
+  - key: 'man:616:0x1ed6'
+    translation: 'Sabes, es mi sueno abrir'
+    budget: 31
   - key: 'man:616:0x24ed'
     translation: 'estas dormitando aqui?'
     budget: 30
@@ -51270,9 +52170,15 @@ sections:
   - key: 'man:616:0x3665'
     translation: 'nos ayudo a subir.'
     budget: 29
+  - key: 'man:624:0x41a'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:624:0x430'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:624:0x485'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:624:0x49b'
     translation: 'Esta cerrado por dentro!'
     budget: 29
@@ -51291,18 +52197,33 @@ sections:
   - key: 'man:624:0x53c'
     translation: 'El tocador vacio!'
     budget: 21
+  - key: 'man:624:0x592'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:624:0x5a8'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:624:0x608'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:624:0x61e'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:624:0x670'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:624:0x686'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:624:0x6d8'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:624:0x6ee'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:624:0x740'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:624:0x756'
     translation: 'Esta cerrado por dentro!'
     budget: 29
@@ -51330,6 +52251,9 @@ sections:
   - key: 'man:624:0x115e'
     translation: 'entrar en la celebracion!'
     budget: 34
+  - key: 'man:624:0x1182'
+    translation: 'entrar en la celebracion!'
+    budget: 22
   - key: 'man:624:0x119d'
     translation: 'Oye, mira esto!'
     budget: 18
@@ -51357,14 +52281,11 @@ sections:
   - key: 'man:624:0x133f'
     translation: 'Es la Niebla. Es todo'
     budget: 23
-  - key: 'man:624:0x1390'
-    translation: 'Un dia podria convertirme en'
-    budget: 32
   - key: 'man:624:0x13ce'
     translation: 'Principe Cort descubrio el'
     budget: 26
   - key: 'man:624:0x13ed'
-    translation: 'secreto antiguo de Seru y'
+    translation: 'Un dia podria convertirme en'
     budget: 28
   - key: 'man:624:0x140b'
     translation: 'monstruo Seru y danio'
@@ -51372,6 +52293,9 @@ sections:
   - key: 'man:624:0x1453'
     translation: 'Principe Cort ha hecho'
     budget: 26
+  - key: 'man:624:0x146f'
+    translation: 'secreto antiguo de Seru y'
+    budget: 30
   - key: 'man:624:0x14ca'
     translation: 'cosa terrible!'
     budget: 17
@@ -51405,6 +52329,9 @@ sections:
   - key: 'man:624:0x16c0'
     translation: 'Embarazada, y estaba'
     budget: 25
+  - key: 'man:624:0x170b'
+    translation: 'Estoy muy ocupado! Deseo que'
+    budget: 31
   - key: 'man:624:0x172c'
     translation: 'haria Seru que podria'
     budget: 28
@@ -51420,12 +52347,18 @@ sections:
   - key: 'man:624:0x17b0'
     translation: 'como Niebla.'
     budget: 14
+  - key: 'man:624:0x17d7'
+    translation: 'Dicen que el guerrero Sol, Gaza,'
+    budget: 31
   - key: 'man:624:0x17f8'
     translation: 'increiblemente fuerte. Si viene,'
     budget: 34
   - key: 'man:624:0x181c'
     translation: 'unica cosa es huir!'
     budget: 33
+  - key: 'man:624:0x1842'
+    translation: 'La Fortaleza Absoluta tiene una'
+    budget: 34
   - key: 'man:624:0x1866'
     translation: 'puerta llena energia Seru. Es'
     budget: 30
@@ -51465,6 +52398,9 @@ sections:
   - key: 'man:624:0x1b76'
     translation: 'un monstruo. Mato mucha gente.'
     budget: 33
+  - key: 'man:624:0x1bba'
+    translation: 'escuche lo que hizo...'
+    budget: 20
   - key: 'man:624:0x1c33'
     translation: '(Duerme profundo)'
     budget: 18
@@ -51495,6 +52431,9 @@ sections:
   - key: 'man:624:0x1e0f'
     translation: 'Asi que fuera de aqui ahora.'
     budget: 29
+  - key: 'man:624:0x1e73'
+    translation: 'Asi que fuera de aqui ahora.'
+    budget: 23
   - key: 'man:624:0x1ea9'
     translation: 'Jette: Que molestia'
     budget: 22
@@ -51510,14 +52449,20 @@ sections:
   - key: 'man:624:0x1f58'
     translation: 'Rey Nebular: {c1:01}...'
     budget: 19
+  - key: 'man:624:0x1f6d'
+    translation: 'Estas alli. Tu nombre es'
+    budget: 23
   - key: 'man:624:0x2021'
     translation: 'Este es el palacio del Rey'
     budget: 26
   - key: 'man:624:0x203d'
     translation: 'El Rey y la Reina se retiraron'
     budget: 33
-  - key: 'man:624:0x20cf'
+  - key: 'man:624:0x2075'
     translation: 'Principe Cort debe ser tan'
+    budget: 22
+  - key: 'man:624:0x20cf'
+    translation: 'El Rey y la Reina se retiraron'
     budget: 31
   - key: 'man:624:0x215a'
     translation: 'Puedes pasar.'
@@ -51526,7 +52471,7 @@ sections:
     translation: 'con Sol.'
     budget: 25
   - key: 'man:624:0x21b9'
-    translation: 'Principe Cort esta en el'
+    translation: 'Con un Seru como ese, podria'
     budget: 30
   - key: 'man:624:0x21d9'
     translation: 'hacerme un nombre en la guerra'
@@ -51534,13 +52479,16 @@ sections:
   - key: 'man:624:0x21fc'
     translation: 'con Sol.'
     budget: 9
+  - key: 'man:624:0x220a'
+    translation: 'Principe Cort esta en el'
+    budget: 21
   - key: 'man:624:0x2221'
     translation: 'Principe Cort esta en'
     budget: 23
   - key: 'man:624:0x2286'
     translation: 'Finalmente! Demostracion'
     budget: 27
-  - key: 'man:624:0x22a4'
+  - key: 'man:624:0x22ff'
     translation: 'Despues de la Niebla, un tipo'
     budget: 30
   - key: 'man:624:0x233b'
@@ -51552,14 +52500,20 @@ sections:
   - key: 'man:624:0x23c2'
     translation: 'aqui, dicen.'
     budget: 24
+  - key: 'man:624:0x23df'
+    translation: 'Reuniste con la Reina?'
+    budget: 28
   - key: 'man:624:0x2402'
     translation: 'Si'
     budget: 3
   - key: 'man:624:0x2407'
     translation: 'No'
     budget: 2
-  - key: 'man:624:0x24b2'
+  - key: 'man:624:0x2491'
     translation: 'Debe estar sala trasera.'
+    budget: 31
+  - key: 'man:624:0x24b2'
+    translation: 'Por que no la ves?'
     budget: 25
   - key: 'man:624:0x2580'
     translation: 'Seru y destruir Sol.'
@@ -51693,12 +52647,18 @@ sections:
   - key: 'man:624:0x2cab'
     translation: 'Gi Delilas: La Familia Delilas'
     budget: 30
+  - key: 'man:624:0x2ccb'
+    translation: 'son guardaespaldas Rey.'
+    budget: 26
   - key: 'man:624:0x2cf2'
     translation: 'Gi Delilas: Dicen que usan'
     budget: 31
   - key: 'man:624:0x2d13'
     translation: 'tecnicas de lucha increibles.'
     budget: 31
+  - key: 'man:624:0x2d34'
+    translation: 'Debo luchar contigo algun dia.'
+    budget: 26
   - key: 'man:624:0x2dd6'
     translation: 'Lu Delilas: Pueden luchar'
     budget: 25
@@ -52683,7 +53643,7 @@ sections:
   - key: 'man:624:0x7cf0'
     translation: 'Reina Minea: Creo que'
     budget: 27
-  - key: 'man:624:0x7d0d'
+  - key: 'man:624:0x7d26'
     translation: 'enviados por Dios.'
     budget: 23
   - key: 'man:624:0x7d62'
@@ -54003,6 +54963,9 @@ sections:
   - key: 'man:638:0x594a'
     translation: 'Esos Ra-Seru desearan nunca'
     budget: 33
+  - key: 'man:638:0x59b0'
+    translation: 'Lu Delilas: Uh!'
+    budget: 15
   - key: 'man:638:0x59c1'
     translation: 'Lu Delilas: Uh!'
     budget: 19
@@ -54201,6 +55164,9 @@ sections:
   - key: 'man:638:0x8dad'
     translation: '{c1:01}: Dos!'
     budget: 8
+  - key: 'man:638:0x900f'
+    translation: '{c1:01}: Dr. Usha, mentiroso!'
+    budget: 23
   - key: 'man:638:0x9115'
     translation: '{c1:01}: Dr. Usha, mentiroso!'
     budget: 24
@@ -54219,6 +55185,9 @@ sections:
   - key: 'man:638:0x9299'
     translation: 'poder. Mira la entrada!'
     budget: 28
+  - key: 'man:638:0x939f'
+    translation: 'poderosa! Pero...'
+    budget: 27
   - key: 'man:638:0x9426'
     translation: '{c1:01}: Wow! La Bomba es tan'
     budget: 28
@@ -54252,6 +55221,9 @@ sections:
   - key: 'man:638:0x998b'
     translation: 'Cuidado! Si resbalas,'
     budget: 21
+  - key: 'man:638:0x99a2'
+    translation: 'caeras directo en la Niebla!'
+    budget: 32
   - key: 'man:638:0x9a5d'
     translation: 'caeras directo en la Niebla!'
     budget: 30
@@ -54261,6 +55233,9 @@ sections:
   - key: 'man:638:0x9b8b'
     translation: 'Zora es poderosa!'
     budget: 17
+  - key: 'man:638:0x9cb6'
+    translation: 'Por aca! No hay Niebla'
+    budget: 26
   - key: 'man:638:0x9cd2'
     translation: 'ven aqui!'
     budget: 10
@@ -55878,9 +56853,9 @@ sections:
   - key: 'man:717:0x1e8c'
     translation: 'y lo convirtio en Sim-Seru.'
     budget: 30
-  - key: 'man:717:0x1ecb'
+  - key: 'man:717:0x1eac'
     translation: 'Sim-Seru nacido de un Ra-Seru,'
-    budget: 35
+    budget: 29
   - key: 'man:717:0x208a'
     translation: 'Las ambiciones malvadas de Cort'
     budget: 32
@@ -55893,9 +56868,9 @@ sections:
   - key: 'man:717:0x21fe'
     translation: 'herejes que se han desviado del'
     budget: 34
-  - key: 'man:717:0x22fd'
+  - key: 'man:717:0x22e3'
     translation: 'las cosas en claro.'
-    budget: 29
+    budget: 24
   - key: 'man:717:0x25e0'
     translation: 'separando de mi cuerpo!'
     budget: 24
@@ -56037,15 +57012,18 @@ sections:
   - key: 'man:717:0x484c'
     translation: 'voluntad de Tieg os mostrara el'
     budget: 32
+  - key: 'man:717:0x4945'
+    translation: 'Gran Arbol Genesis?'
+    budget: 24
   - key: 'man:717:0x49c8'
     translation: 'Hari: Gra Arbol Genesis'
     budget: 31
-  - key: 'man:717:0x49e9'
-    translation: 'Gran Arbol Genesis?'
-    budget: 35
   - key: 'man:717:0x4b65'
     translation: 'Hari: Todo lo que podemos hacer'
     budget: 31
+  - key: 'man:717:0x4b86'
+    translation: 'es dar el ultimo poder brillante'
+    budget: 32
   - key: 'man:717:0x4ba8'
     translation: 'la vida de Gra Arbol Genesis.'
     budget: 35
@@ -56217,27 +57195,51 @@ sections:
   - key: 'man:726:0xe23'
     translation: '{c1:01}: Aaaahhh!'
     budget: 12
+  - key: 'man:734:0x1a0'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:734:0x1b6'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:734:0x1e8'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:734:0x1fe'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:734:0x230'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:734:0x246'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:734:0x281'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:734:0x297'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:734:0x2d2'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:734:0x2e8'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:734:0x323'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:734:0x339'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:734:0x374'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:734:0x38a'
     translation: 'Esta cerrado por dentro!'
     budget: 29
+  - key: 'man:734:0x3bc'
+    translation: 'Puerta no abrira.'
+    budget: 20
   - key: 'man:734:0x3d2'
     translation: 'Esta cerrado por dentro!'
     budget: 29
@@ -59589,9 +60591,9 @@ sections:
   - key: 'man:774:0x38ef'
     translation: 'Mejor que proxeneta!'
     budget: 29
-  - key: 'man:774:0x3b89'
+  - key: 'man:774:0x3b65'
     translation: 'No entiendo muy bien tampoco.'
-    budget: 33
+    budget: 34
   - key: 'man:774:0x3cb5'
     translation: 'Puedes decirme que proxeneta?'
     budget: 31
@@ -59628,6 +60630,9 @@ sections:
   - key: 'man:774:0x4680'
     translation: 'Cara: El no es malo.'
     budget: 19
+  - key: 'man:774:0x4695'
+    translation: 'Yo soy la mala.'
+    budget: 22
   - key: 'man:774:0x46ad'
     translation: 'Yo soy la mala.'
     budget: 18
@@ -59658,9 +60663,9 @@ sections:
   - key: 'man:774:0x4ec9'
     translation: 'Tocarlo o no?'
     budget: 15
-  - key: 'man:774:0x4f05'
+  - key: 'man:774:0x4eed'
     translation: 'Bien, lo tocare!'
-    budget: 23
+    budget: 22
   - key: 'man:774:0x4f1e'
     translation: 'Muchachita!'
     budget: 11
@@ -60196,6 +61201,9 @@ sections:
   - key: 'raw:70:0x10ff'
     translation: 'de mi reino.'
     budget: 14
+  - key: 'raw:70:0x1110'
+    translation: 'Cuando la Niebla se acercaba'
+    budget: 27
   - key: 'raw:70:0x112d'
     translation: 'Hizo decision:'
     budget: 16
@@ -60469,9 +61477,21 @@ sections:
   - key: 'raw:70:0x1daf'
     translation: 'Hurra, hurra!'
     budget: 26
+  - key: 'raw:70:0x1dce'
+    translation: 'Papa, valientes de Rim Elm'
+    budget: 28
+  - key: 'raw:70:0x1dec'
+    translation: 'vinieron a comprar!'
+    budget: 30
+  - key: 'raw:70:0x1e4b'
+    translation: 'de la pesadilla de la Niebla...'
+    budget: 33
   - key: 'raw:70:0x1e6e'
     translation: 'Esa familia es dura.'
     budget: 26
+  - key: 'raw:70:0x1eb2'
+    translation: 'del Juggernaut que envolvio'
+    budget: 29
   - key: 'raw:70:0x1ed1'
     translation: 'Rim Elm.'
     budget: 8
@@ -60484,18 +61504,33 @@ sections:
   - key: 'raw:70:0x1f4a'
     translation: 'Mundo entero?'
     budget: 17
+  - key: 'raw:70:0x1f8c'
+    translation: 'mi billetera?!'
+    budget: 22
   - key: 'raw:70:0x1fd7'
     translation: 'Ahora que Niebla se fue,'
     budget: 26
+  - key: 'raw:70:0x1ff3'
+    translation: 'hay muchos trabajos.'
+    budget: 25
   - key: 'raw:70:0x200e'
     translation: 'Solo voy ganar mas!'
     budget: 27
   - key: 'raw:70:0x202e'
     translation: 'Me pregunto si Rim Elm terminara'
     budget: 31
+  - key: 'raw:70:0x20a2'
+    translation: 'norte, ve al noreste y sigue'
+    budget: 29
   - key: 'raw:70:0x20c1'
     translation: 'Sigue rio aguas arriba.'
     budget: 26
+  - key: 'raw:70:0x20e0'
+    translation: 'Estoy comprando para preparar'
+    budget: 30
+  - key: 'raw:70:0x2100'
+    translation: 'un viaje a Legaia.'
+    budget: 21
   - key: 'raw:70:0x211a'
     translation: 'Estoy comprando para preparar'
     budget: 31
@@ -60523,6 +61558,9 @@ sections:
   - key: 'raw:70:0x2279'
     translation: 'Generador Niebla. Eso'
     budget: 22
+  - key: 'raw:70:0x22a0'
+    translation: 'Escuche lo que paso en'
+    budget: 24
   - key: 'raw:70:0x2325'
     translation: 'Reabiertos sus negocios.'
     budget: 31
@@ -60550,6 +61588,9 @@ sections:
   - key: 'raw:70:0x2490'
     translation: 'Monasterio Biron quizas'
     budget: 24
+  - key: 'raw:70:0x24aa'
+    translation: 'envuelta en la Niebla.'
+    budget: 22
   - key: 'raw:70:0x24c2'
     translation: 'Biron Monastery podria estar'
     budget: 28
@@ -60577,9 +61618,15 @@ sections:
   - key: 'raw:70:0x25db'
     translation: 'Un viajero nos dijo que Rim Elm'
     budget: 27
+  - key: 'raw:70:0x25f8'
+    translation: 'se ha convertido en un infierno'
+    budget: 29
   - key: 'raw:70:0x263a'
     translation: 'Que vago!'
     budget: 29
+  - key: 'raw:70:0x2659'
+    translation: 'Tenemos varias armas y'
+    budget: 31
   - key: 'raw:70:0x267a'
     translation: 'Que puedo conseguir hoy?'
     budget: 24
@@ -60610,6 +61657,9 @@ sections:
   - key: 'raw:70:0x28dd'
     translation: 'Posada: Bienvenido!'
     budget: 19
+  - key: 'raw:70:0x28f2'
+    translation: 'La tarifa aqui es 100G por noche.'
+    budget: 32
   - key: 'raw:70:0x2914'
     translation: 'Quieres pasar la noche?'
     budget: 31
@@ -60646,12 +61696,18 @@ sections:
   - key: 'raw:70:0x2b3d'
     translation: 'Que descansa bien!'
     budget: 26
-  - key: 'raw:70:0x2bbc'
+  - key: 'raw:70:0x2b59'
     translation: 'para ti! Te dare un buen'
+    budget: 29
+  - key: 'raw:70:0x2bbc'
+    translation: 'la trastienda del castillo'
     budget: 27
   - key: 'raw:70:0x2bd9'
     translation: 'Gratis.'
     budget: 9
+  - key: 'raw:70:0x2be5'
+    translation: 'Pero si quieres gastar tu dinero,'
+    budget: 29
   - key: 'raw:70:0x2c04'
     translation: 'sin costo.'
     budget: 24
@@ -60682,6 +61738,9 @@ sections:
   - key: 'raw:70:0x2dca'
     translation: 'Rey Drake parece molesto'
     budget: 25
+  - key: 'raw:70:0x2de5'
+    translation: 'por lo que paso a Rim Elm.'
+    budget: 28
   - key: 'raw:70:0x2e24'
     translation: 'Ustedes tienen Llave Agua'
     budget: 26
@@ -60700,8 +61759,11 @@ sections:
   - key: 'raw:70:0x2f22'
     translation: 'Pregunto si...'
     budget: 14
-  - key: 'raw:70:0x2f68'
+  - key: 'raw:70:0x2f32'
     translation: 'Lezam... esta muerto.'
+    budget: 17
+  - key: 'raw:70:0x2f68'
+    translation: 'decirle a Rim Elm'
     budget: 24
   - key: 'raw:70:0x2f82'
     translation: 'Sobre Niebla?'
@@ -60748,12 +61810,18 @@ sections:
   - key: 'raw:70:0x323f'
     translation: 'Por orden del Rey, lo lance'
     budget: 29
+  - key: 'raw:70:0x325e'
+    translation: 'los Seru del castillo'
+    budget: 26
   - key: 'raw:70:0x327a'
     translation: 'al rio.'
     budget: 15
   - key: 'raw:70:0x32aa'
     translation: 'Antes de que llegara la Niebla'
     budget: 26
+  - key: 'raw:70:0x32c6'
+    translation: 'oui un rumor preocupante...'
+    budget: 28
   - key: 'raw:70:0x32e5'
     translation: '...que la Niebla viene de'
     budget: 27
@@ -60796,6 +61864,12 @@ sections:
   - key: 'raw:70:0x34df'
     translation: 'esa jaula!'
     budget: 10
+  - key: 'raw:70:0x34ee'
+    translation: 'Cuando pienso en el futuro de'
+    budget: 28
+  - key: 'raw:70:0x3545'
+    translation: 'Realmente los Ra-Seru tienen el'
+    budget: 30
   - key: 'raw:70:0x358e'
     translation: 'Si'
     budget: 3
@@ -60814,6 +61888,9 @@ sections:
   - key: 'raw:70:0x3670'
     translation: 'Otra en Mt. Rikuroa.'
     budget: 23
+  - key: 'raw:70:0x368a'
+    translation: 'Los otros dos estan en el bosque'
+    budget: 31
   - key: 'raw:70:0x36ab'
     translation: 'norte de Biron Monastery.'
     budget: 29
@@ -60841,9 +61918,15 @@ sections:
   - key: 'raw:70:0x3855'
     translation: 'tiempo.'
     budget: 10
-  - key: 'raw:70:0x3902'
+  - key: 'raw:70:0x38b6'
     translation: 'Casi siento que comer es'
+    budget: 28
+  - key: 'raw:70:0x38e0'
+    translation: 'Pase lo que pase a Rim Elm, voy'
     budget: 32
+  - key: 'raw:70:0x3924'
+    translation: 'me siento culpable!'
+    budget: 20
   - key: 'raw:70:0x39b5'
     translation: 'Bueno. Supongo que estar'
     budget: 29
@@ -60916,6 +61999,9 @@ sections:
   - key: 'raw:70:0x3d6e'
     translation: 'Nos pusimos Seru, entramos'
     budget: 26
+  - key: 'raw:70:0x3d8a'
+    translation: 'la mazmorra, y llego la Niebla.'
+    budget: 29
   - key: 'raw:70:0x3dc2'
     translation: 'Casi no recuerdo nada sobre'
     budget: 31
@@ -60961,12 +62047,21 @@ sections:
   - key: 'raw:70:0x4047'
     translation: 'haber esperado eso.'
     budget: 19
+  - key: 'raw:70:0x405d'
+    translation: 'Pero por favor! No cuentes a nadie'
+    budget: 29
   - key: 'raw:70:0x409b'
     translation: 'Oh, bien.'
     budget: 9
+  - key: 'raw:70:0x40a6'
+    translation: 'Estaria muy avergonzada para vivir'
+    budget: 34
   - key: 'raw:70:0x40ca'
     translation: 'lo que leiste en mi diario!'
     budget: 33
+  - key: 'raw:70:0x4121'
+    translation: 'Soy el Profesor de la Corte. Soy'
+    budget: 35
   - key: 'raw:70:0x416b'
     translation: 'ser asesor del Rey Drake'
     budget: 25
@@ -60982,11 +62077,17 @@ sections:
   - key: 'raw:70:0x41d8'
     translation: 'Estudio la Niebla y'
     budget: 26
+  - key: 'raw:70:0x41f4'
+    translation: 'Juggernaut, pero no puedo'
+    budget: 32
   - key: 'raw:70:0x4216'
     translation: 'nada sobre ellos.'
     budget: 20
   - key: 'raw:70:0x4247'
     translation: 'Estoy estudiando la Niebla y el'
+    budget: 33
+  - key: 'raw:70:0x426a'
+    translation: 'en Mt. Rikuroa tiene el poder'
     budget: 33
   - key: 'raw:70:0x428d'
     translation: 'rechazar la Niebla.'
@@ -61015,6 +62116,9 @@ sections:
   - key: 'raw:70:0x43fc'
     translation: 'la criatura que ataco Rim Elm'
     budget: 34
+  - key: 'raw:70:0x445e'
+    translation: 'no puedo recordar donde lo oui.'
+    budget: 34
   - key: 'raw:70:0x4485'
     translation: 'dijo que su nombre era Zeto.'
     budget: 29
@@ -61042,6 +62146,9 @@ sections:
   - key: 'raw:70:0x4617'
     translation: 'florecen cuando el mundo esta'
     budget: 32
+  - key: 'raw:70:0x4639'
+    translation: 'son cunas de Seru sagrados.'
+    budget: 21
   - key: 'raw:70:0x4653'
     translation: 'Arboles Genesis fueron'
     budget: 22
@@ -61051,6 +62158,9 @@ sections:
   - key: 'raw:70:0x46c5'
     translation: '{c1:00}, vas a recuperar'
     budget: 29
+  - key: 'raw:70:0x46e4'
+    translation: 'algo que olvidaste alli?'
+    budget: 27
   - key: 'raw:70:0x471a'
     translation: 'Drake Castle fue salvado por'
     budget: 29
@@ -61060,6 +62170,9 @@ sections:
   - key: 'raw:70:0x475c'
     translation: 'Genesis Tree.'
     budget: 13
+  - key: 'raw:70:0x476e'
+    translation: 'Lo que paso en Rim Elm parece'
+    budget: 32
   - key: 'raw:70:0x4790'
     translation: 'mi como ultimo acto desesperado'
     budget: 31
@@ -61102,6 +62215,9 @@ sections:
   - key: 'raw:70:0x4a1e'
     translation: 'las tiendas de abajo.'
     budget: 22
+  - key: 'raw:70:0x4a39'
+    translation: 'Um, oui que el Rey esta tratando'
+    budget: 30
   - key: 'raw:70:0x4a59'
     translation: 'de decidir si debe afeitarse'
     budget: 28
@@ -61123,6 +62239,9 @@ sections:
   - key: 'raw:70:0x4b78'
     translation: 'Rey Drake: La Niebla aun fluye'
     budget: 33
+  - key: 'raw:70:0x4b9b'
+    translation: 'de estrategia? Si es asi, me'
+    budget: 32
   - key: 'raw:70:0x4bf7'
     translation: 'Rastrear a Songi!'
     budget: 20
@@ -61153,6 +62272,9 @@ sections:
   - key: 'raw:70:0x4da7'
     translation: '{c1:00}, viniste aqui'
     budget: 21
+  - key: 'raw:70:0x4dbe'
+    translation: 'desde Rim Elm?'
+    budget: 13
   - key: 'raw:70:0x4dd2'
     translation: 'Si'
     budget: 3
@@ -61171,9 +62293,6 @@ sections:
   - key: 'raw:70:0x4ec8'
     translation: 'Espero que la gente Rim Elm este'
     budget: 32
-  - key: 'raw:70:0x4eea'
-    translation: 'desde Rim Elm?'
-    budget: 31
   - key: 'raw:70:0x4f14'
     translation: 'Lo siento!'
     budget: 13
@@ -62215,6 +63334,12 @@ sections:
   - key: 'raw:70:0x8ad7'
     translation: 'a esa gente!'
     budget: 16
+  - key: 'raw:70:0x8b45'
+    translation: 'que salvaron Drake Castle, no'
+    budget: 33
+  - key: 'raw:70:0x8ba9'
+    translation: 'intercambias para comprar cosas'
+    budget: 32
   - key: 'raw:70:0x8c1f'
     translation: 'saben G''s, verdad? Eso dinero!'
     budget: 30
@@ -62227,11 +63352,14 @@ sections:
   - key: 'raw:70:0x8c87'
     translation: 'sabes...'
     budget: 23
+  - key: 'raw:70:0x8ca1'
+    translation: 'Vendedor: Te dare la'
+    budget: 30
   - key: 'raw:70:0x8cc1'
     translation: '{c2:4c} gratis'
     budget: 12
   - key: 'raw:70:0x8ccf'
-    translation: 'Vendedor: Te dare la'
+    translation: 'Como un regalo para ti.'
     budget: 28
   - key: 'raw:70:0x8cf3'
     translation: '{c1:01} tiene'
@@ -62317,9 +63445,9 @@ sections:
   - key: 'raw:70:0x927c'
     translation: 'Puerta Luz'
     budget: 11
-  - key: 'raw:70:0x92ca'
+  - key: 'raw:70:0x9292'
     translation: 'Volver a Rim Elm.'
-    budget: 24
+    budget: 18
   - key: 'raw:70:0x933b'
     translation: '{c1:01}: Asi es!'
     budget: 17
@@ -62383,9 +63511,9 @@ sections:
   - key: 'raw:70:0x9779'
     translation: '{c1:01}: Muy mal, {c1:00}'
     budget: 16
-  - key: 'raw:70:0x97a3'
+  - key: 'raw:70:0x978b'
     translation: 'Estabas realmente cerca.'
-    budget: 24
+    budget: 22
   - key: 'raw:70:0x989f'
     translation: '{c1:01}: Jee, jee'
     budget: 13
@@ -62854,6 +63982,9 @@ sections:
   - key: 'raw:157:0x27e5'
     translation: '{cf:04}{c7:01}{cf:07}: Esta cueva no'
     budget: 35
+  - key: 'raw:157:0x280a'
+    translation: 'No pares hasta que lleguemos!'
+    budget: 28
   - key: 'raw:157:0x2a41'
     translation: 'Se que fue duro,'
     budget: 22
@@ -62911,6 +64042,9 @@ sections:
   - key: 'raw:157:0x3305'
     translation: 'Seru atado a cabeza'
     budget: 30
+  - key: 'raw:157:0x3325'
+    translation: 'este viejo lobo.'
+    budget: 14
   - key: 'raw:157:0x333a'
     translation: '{cf:04}{c7:01}{cf:07}: Yo, Terra, te salve'
     budget: 31
@@ -63034,15 +64168,18 @@ sections:
   - key: 'raw:157:0x3cba'
     translation: 'Zeto: Que son un fastidio.'
     budget: 35
+  - key: 'raw:157:0x3cdf'
+    translation: 'tu pequeno campamento!'
+    budget: 25
+  - key: 'raw:157:0x3cfb'
+    translation: 'Zeto: Si te hubieras rendido'
+    budget: 34
   - key: 'raw:157:0x3d3a'
     translation: 'sufrimiento hubiera terminado!'
     budget: 32
   - key: 'raw:157:0x3d78'
     translation: 'Zeto: Que asi sea! Si insistes'
     budget: 32
-  - key: 'raw:157:0x3d9a'
-    translation: 'Zeto: Si te hubieras rendido'
-    budget: 31
   - key: 'raw:157:0x3dbb'
     translation: 'acabare contigo ahora!'
     budget: 24
@@ -63070,11 +64207,11 @@ sections:
   - key: 'raw:157:0x419e'
     translation: 'Mi error...'
     budget: 13
+  - key: 'raw:157:0x41ad'
+    translation: 'Fui descuidado...'
+    budget: 17
   - key: 'raw:157:0x41ee'
     translation: 'es casi... agotada...'
-    budget: 24
-  - key: 'raw:157:0x425a'
-    translation: 'Fui descuidado...'
     budget: 24
   - key: 'raw:157:0x42a6'
     translation: 'tuya. Haz lo quieras!'
@@ -63376,6 +64513,9 @@ sections:
   - key: 'raw:157:0x6ff6'
     translation: 'Hari: {c1:01}: y Terra,'
     budget: 19
+  - key: 'raw:157:0x7027'
+    translation: 'viajado desde el pasado!'
+    budget: 23
   - key: 'raw:157:0x7041'
     translation: 'Hari: Tieg te da'
     budget: 28
@@ -63433,6 +64573,9 @@ sections:
   - key: 'raw:201:0x6bc'
     translation: 'Deseas establecer bandera?'
     budget: 26
+  - key: 'raw:201:0x6e9'
+    translation: 'Colapso de Casa 3 ON'
+    budget: 22
   - key: 'raw:201:0x701'
     translation: 'AT'
     budget: 23
@@ -63496,6 +64639,9 @@ sections:
   - key: 'raw:201:0xc24'
     translation: 'Kina: Hey, sentiste eso'
     budget: 24
+  - key: 'raw:201:0xc3e'
+    translation: 'terremoto hace poco, verdad?'
+    budget: 26
   - key: 'raw:201:0xc5b'
     translation: 'Kina: Bueno por aqui'
     budget: 29
@@ -63505,6 +64651,9 @@ sections:
   - key: 'raw:201:0xc9c'
     translation: 'nadie murio, aunque.'
     budget: 20
+  - key: 'raw:201:0xcb3'
+    translation: 'Kina: Por cierto, viniste aqui'
+    budget: 35
   - key: 'raw:201:0xcd8'
     translation: 'ver a Hari?'
     budget: 12
@@ -63517,6 +64666,9 @@ sections:
   - key: 'raw:201:0xda1'
     translation: 'Kina: Lo saba! Podia decirlo!'
     budget: 35
+  - key: 'raw:201:0xdc7'
+    translation: 'Kina: Te llevare alli!'
+    budget: 26
   - key: 'raw:201:0xde3'
     translation: 'Sigueme!'
     budget: 10
@@ -63571,6 +64723,9 @@ sections:
   - key: 'raw:201:0x128d'
     translation: 'Ese es lema esta semana!'
     budget: 32
+  - key: 'raw:201:0x12b2'
+    translation: 'Y tu tambien! Si no'
+    budget: 26
   - key: 'raw:201:0x12f3'
     translation: 'estaras muerto!'
     budget: 15
@@ -63598,6 +64753,9 @@ sections:
   - key: 'raw:201:0x14a9'
     translation: 'Oye! Vasa tener problemas!'
     budget: 33
+  - key: 'raw:201:0x154c'
+    translation: 'Hace mas de 10 anos que'
+    budget: 32
   - key: 'raw:201:0x156e'
     translation: 'huido aqui desde superficie'
     budget: 29
@@ -64822,9 +65980,15 @@ sections:
   - key: 'raw:201:0x5e5a'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x5e6f'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x5e92'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x5eb4'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x5f56'
     translation: 'Hari muerto.'
     budget: 13
@@ -64849,9 +66013,15 @@ sections:
   - key: 'raw:201:0x60f9'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x610e'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x6131'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x6153'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x61f5'
     translation: 'Hari muerto.'
     budget: 13
@@ -64873,9 +66043,15 @@ sections:
   - key: 'raw:201:0x638a'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x639f'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x63c2'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x63e4'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x6486'
     translation: 'Gracias a Dios!'
     budget: 15
@@ -64900,9 +66076,18 @@ sections:
   - key: 'raw:201:0x6637'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x664c'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x666f'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x6691'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
+  - key: 'raw:201:0x676f'
+    translation: 'Esta era la casa del alcalde,'
+    budget: 34
   - key: 'raw:201:0x6793'
     translation: 'Esta era la casa del alcalde,'
     budget: 33
@@ -64921,9 +66106,15 @@ sections:
   - key: 'raw:201:0x68b6'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x68cb'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x68ee'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x6910'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x69f2'
     translation: 'Sr. Alcalde siempre arriba,'
     budget: 29
@@ -64942,9 +66133,15 @@ sections:
   - key: 'raw:201:0x6b0f'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x6b24'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x6b47'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x6b69'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x6c49'
     translation: 'Aqui habia ruinas antiguas'
     budget: 30
@@ -64966,9 +66163,15 @@ sections:
   - key: 'raw:201:0x6db6'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x6dcb'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x6dee'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x6e10'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x6eff'
     translation: 'Bueno, !ustedes jovenes'
     budget: 24
@@ -64999,9 +66202,15 @@ sections:
   - key: 'raw:201:0x70fb'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x7110'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x7133'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x7155'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x71f7'
     translation: 'Me pregunto que dira Hari.'
     budget: 28
@@ -65035,9 +66244,15 @@ sections:
   - key: 'raw:201:0x742d'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x7442'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x7465'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x7487'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x7608'
     translation: 'Kina: Shhhhh'
     budget: 13
@@ -65050,9 +66265,15 @@ sections:
   - key: 'raw:201:0x7663'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x7678'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x769b'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x76bd'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x77a4'
     translation: 'Esa mujer vieja perdio toda su'
     budget: 30
@@ -65074,9 +66295,15 @@ sections:
   - key: 'raw:201:0x78f4'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x7909'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x792c'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x794e'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x7a35'
     translation: 'No puedo soportar esto -- !solo'
     budget: 32
@@ -65098,9 +66325,15 @@ sections:
   - key: 'raw:201:0x7b8c'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x7ba1'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x7bc4'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x7be6'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x7cdc'
     translation: '(Duerme profundo)'
     budget: 18
@@ -65116,9 +66349,15 @@ sections:
   - key: 'raw:201:0x7dda'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x7def'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x7e12'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x7e34'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x7f31'
     translation: 'Estoy haciendo Hari hace --'
     budget: 27
@@ -65137,9 +66376,15 @@ sections:
   - key: 'raw:201:0x8056'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x806b'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x808e'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x80b0'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x8152'
     translation: 'Estoy haciendo lo que Hari hace --'
     budget: 35
@@ -65167,9 +66412,15 @@ sections:
   - key: 'raw:201:0x8314'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x8329'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x834c'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x836e'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x846b'
     translation: 'Esta realidad peor que'
     budget: 30
@@ -65185,9 +66436,15 @@ sections:
   - key: 'raw:201:0x8581'
     translation: 'Kina: Eh, vamos!'
     budget: 19
+  - key: 'raw:201:0x8596'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x85b9'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x85db'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x86ca'
     translation: 'Lo siento, este ascensor'
     budget: 30
@@ -65257,6 +66514,9 @@ sections:
   - key: 'raw:201:0x8e86'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x8ea8'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x8f42'
     translation: 'Kina: Deseo que dejaras de'
     budget: 27
@@ -65281,6 +66541,9 @@ sections:
   - key: 'raw:201:0x91ef'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x9211'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x92ab'
     translation: 'Kina: Deseo que dejaras de'
     budget: 27
@@ -65305,6 +66568,9 @@ sections:
   - key: 'raw:201:0x9554'
     translation: 'Kina: !Que haces? Dije que'
     budget: 32
+  - key: 'raw:201:0x9576'
+    translation: 'La casa de Hari esta por aca!'
+    budget: 24
   - key: 'raw:201:0x9616'
     translation: 'Kina: Deseo que dejaras de'
     budget: 27
@@ -65995,6 +67261,9 @@ sections:
   - key: 'raw:228:0x1746'
     translation: 'Por supuesto, hare una excepcion'
     budget: 33
+  - key: 'raw:228:0x1769'
+    translation: 'para ti. Los tripulantes esperan'
+    budget: 32
   - key: 'raw:228:0x178b'
     translation: 'arriba. Y, bueno...'
     budget: 20
@@ -66133,6 +67402,9 @@ sections:
   - key: 'raw:228:0x1fe4'
     translation: 'desafortunadamente, no hay un'
     budget: 35
+  - key: 'raw:228:0x2009'
+    translation: 'tiempo de regreso de Karisto.'
+    budget: 29
   - key: 'raw:228:0x20cf'
     translation: 'tiempo de regreso de Karisto.'
     budget: 30
@@ -66175,12 +67447,21 @@ sections:
   - key: 'raw:228:0x2306'
     translation: 'Veo. No listo aun'
     budget: 24
+  - key: 'raw:228:0x2320'
+    translation: 'Esta bien!'
+    budget: 15
   - key: 'raw:228:0x2332'
     translation: 'Veo. No estas listo.'
     budget: 26
   - key: 'raw:228:0x234e'
     translation: 'cuando estes listo!'
     budget: 22
+  - key: 'raw:228:0x23ad'
+    translation: 'Reino de Karisto, usa la'
+    budget: 27
+  - key: 'raw:228:0x23ca'
+    translation: 'Puerta del Viento.'
+    budget: 13
   - key: 'raw:228:0x2444'
     translation: 'Tren volador, volador, volador.'
     budget: 29
@@ -66196,9 +67477,9 @@ sections:
   - key: 'raw:228:0x2a6e'
     translation: '!Aqui vamos!'
     budget: 29
-  - key: 'raw:228:0x332f'
-    translation: 'Puerta del Viento.'
-    budget: 28
+  - key: 'raw:228:0x334d'
+    translation: 'listos! !Ahora deja de aplazar'
+    budget: 24
   - key: 'raw:228:0x3367'
     translation: 'y sube abordo'
     budget: 17
@@ -66259,9 +67540,9 @@ sections:
   - key: 'raw:228:0x3fc2'
     translation: '{c1:02}: Eso es raro. Somos'
     budget: 26
-  - key: 'raw:228:0x4099'
+  - key: 'raw:228:0x3fde'
     translation: 'todavia en medio del oceano,'
-    budget: 35
+    budget: 33
   - key: 'raw:228:0x40be'
     translation: 'algo anda mal!'
     budget: 31
@@ -66319,6 +67600,9 @@ sections:
   - key: 'raw:228:0x483a'
     translation: 'Dejen todo nosotros. Cierren'
     budget: 34
+  - key: 'raw:228:0x485e'
+    translation: 'directo a Karisto!'
+    budget: 26
   - key: 'raw:228:0x493d'
     translation: '!Contamos contigo!'
     budget: 22
@@ -67357,9 +68641,9 @@ sections:
   - key: 'raw:320:0x47c3'
     translation: 'dios del destino'
     budget: 16
-  - key: 'raw:320:0x47f2'
+  - key: 'raw:320:0x47d6'
     translation: 'Carros voladores viajan'
-    budget: 30
+    budget: 26
   - key: 'raw:320:0x4812'
     translation: 'duerme bien bajo tierra.'
     budget: 24
@@ -67372,12 +68656,12 @@ sections:
   - key: 'raw:320:0x4864'
     translation: 'Templo de Rem.'
     budget: 14
-  - key: 'raw:320:0x488b'
+  - key: 'raw:320:0x4875'
     translation: 'Conoces el dicho,'
-    budget: 27
-  - key: 'raw:320:0x48a9'
+    budget: 20
+  - key: 'raw:320:0x488b'
     translation: '"Ve Octam y muere," verdad?'
-    budget: 31
+    budget: 27
   - key: 'raw:320:0x48ca'
     translation: 'felices tras oirlo'
     budget: 24
@@ -67465,8 +68749,11 @@ sections:
   - key: 'raw:320:0x4c1c'
     translation: 'profeta divino...'
     budget: 19
-  - key: 'raw:320:0x4c55'
+  - key: 'raw:320:0x4c32'
     translation: 'podria al menos decirme si'
+    budget: 33
+  - key: 'raw:320:0x4c55'
+    translation: 'algun dia trabajo como guia'
     budget: 29
   - key: 'raw:320:0x4c80'
     translation: 'Jajajaja!'
@@ -67519,8 +68806,11 @@ sections:
   - key: 'raw:320:0x4e18'
     translation: 'Vamos, mi trabajo!'
     budget: 24
-  - key: 'raw:320:0x4e58'
+  - key: 'raw:320:0x4e38'
     translation: 'Ah, quieres que te cuente'
+    budget: 30
+  - key: 'raw:320:0x4e58'
+    translation: 'mas de este area, eh?'
     budget: 25
   - key: 'raw:320:0x4e7c'
     translation: 'Queremos ver Vidna!'
@@ -67888,6 +69178,9 @@ sections:
   - key: 'raw:320:0x600a'
     translation: 'Se llama puerta, pero no hay'
     budget: 28
+  - key: 'raw:320:0x6028'
+    translation: 'escondido, pero nadie'
+    budget: 27
   - key: 'raw:320:0x6045'
     translation: 'adentro, pero'
     budget: 15
@@ -67966,6 +69259,9 @@ sections:
   - key: 'raw:320:0x63bc'
     translation: 'Sobre vagones voladores'
     budget: 23
+  - key: 'raw:320:0x63d5'
+    translation: 'Sobre el Templo de Rem'
+    budget: 23
   - key: 'raw:320:0x63ee'
     translation: 'Donde esta Octam'
     budget: 14
@@ -68011,6 +69307,9 @@ sections:
   - key: 'raw:320:0x6569'
     translation: 'Sobre vagones voladores'
     budget: 23
+  - key: 'raw:320:0x6582'
+    translation: 'Sobre el Templo de Rem'
+    budget: 23
   - key: 'raw:320:0x659b'
     translation: 'Donde esta Octam'
     budget: 14
@@ -68053,6 +69352,9 @@ sections:
   - key: 'raw:320:0x673a'
     translation: 'Sobre vagones voladores'
     budget: 23
+  - key: 'raw:320:0x6753'
+    translation: 'Sobre el Templo de Rem'
+    budget: 23
   - key: 'raw:320:0x676c'
     translation: 'Donde esta Octam'
     budget: 14
@@ -68071,6 +69373,9 @@ sections:
   - key: 'raw:320:0x67d5'
     translation: 'carros voladores Octam deben'
     budget: 29
+  - key: 'raw:320:0x67f4'
+    translation: 'operando de nuevo.'
+    budget: 18
   - key: 'raw:320:0x687b'
     translation: 'Bienvenidos! Esto era antes'
     budget: 24
@@ -68083,6 +69388,9 @@ sections:
   - key: 'raw:320:0x68e6'
     translation: 'Gracias! Vuelve pronto!'
     budget: 22
+  - key: 'raw:320:0x6962'
+    translation: 'Ven al mostrador si'
+    budget: 32
   - key: 'raw:320:0x6984'
     translation: 'quieres comprar algo.'
     budget: 22
@@ -68116,6 +69424,9 @@ sections:
   - key: 'raw:320:0x6be0'
     translation: 'de nuevo, eh, muchacho?'
     budget: 35
+  - key: 'raw:320:0x6c05'
+    translation: 'cliente tengo tiempo!'
+    budget: 33
   - key: 'raw:320:0x6c28'
     translation: 'Soy feliz!'
     budget: 13
@@ -68257,12 +69568,12 @@ sections:
   - key: 'raw:320:0x745c'
     translation: 'tambien otro uso!'
     budget: 31
+  - key: 'raw:320:0x747e'
+    translation: 'Como ves, Vidna nunca'
+    budget: 32
   - key: 'raw:320:0x74a0'
     translation: 'tenemos que preocuparnos de'
     budget: 31
-  - key: 'raw:320:0x74c1'
-    translation: 'Como ves, Vidna nunca'
-    budget: 33
   - key: 'raw:320:0x74e7'
     translation: 'Oh, si? Ja ja!'
     budget: 16
@@ -68314,11 +69625,14 @@ sections:
   - key: 'raw:320:0x76af'
     translation: 'Buscas algo mas?'
     budget: 17
+  - key: 'raw:320:0x76c3'
+    translation: 'No hace mucho sentido,'
+    budget: 27
   - key: 'raw:320:0x76e0'
     translation: 'tiempo como esto?'
     budget: 31
   - key: 'raw:320:0x7701'
-    translation: 'No hace mucho sentido,'
+    translation: 'Bien, te cuento.'
     budget: 25
   - key: 'raw:320:0x771d'
     translation: 'Ve a la sala de maquinas, hay'
@@ -68350,6 +69664,9 @@ sections:
   - key: 'raw:320:0x781e'
     translation: 'Busco Danpas.'
     budget: 26
+  - key: 'raw:320:0x783e'
+    translation: 'Bien, entonces.'
+    budget: 17
   - key: 'raw:320:0x7851'
     translation: 'Cuidado, jovencito.'
     budget: 21
@@ -68365,6 +69682,9 @@ sections:
   - key: 'raw:320:0x78bf'
     translation: 'Me apena ver'
     budget: 26
+  - key: 'raw:320:0x78db'
+    translation: 'motores como este.'
+    budget: 18
   - key: 'raw:320:0x7949'
     translation: 'Oye, cuidado! El agua quema!'
     budget: 35
@@ -68383,12 +69703,12 @@ sections:
   - key: 'raw:320:0x7a0f'
     translation: 'Ves, te lo dije!'
     budget: 16
+  - key: 'raw:320:0x7a21'
+    translation: 'Agua caliente, dije!'
+    budget: 24
   - key: 'raw:320:0x7a3e'
     translation: 'Ver, te dije!'
     budget: 34
-  - key: 'raw:320:0x7a62'
-    translation: 'Agua caliente, dije!'
-    budget: 27
   - key: 'raw:320:0x7acf'
     translation: 'El manantial enfrio, asi'
     budget: 32
@@ -68401,12 +69721,12 @@ sections:
   - key: 'raw:320:0x7b35'
     translation: 'aqui, pero mucho trabajo, asi'
     budget: 32
+  - key: 'raw:320:0x7b57'
+    translation: 'Te sentiras refrescado!'
+    budget: 22
   - key: 'raw:320:0x7b72'
     translation: 'Que catastrofe!'
     budget: 19
-  - key: 'raw:320:0x7b88'
-    translation: 'Te sentiras refrescado!'
-    budget: 34
   - key: 'raw:320:0x7bd0'
     translation: 'nos burlabamos!'
     budget: 12
@@ -68473,6 +69793,9 @@ sections:
   - key: 'raw:320:0x7fa3'
     translation: 'Pepe: Mi padre nombre'
     budget: 28
+  - key: 'raw:320:0x7fc1'
+    translation: 'se iba, podria ir'
+    budget: 28
   - key: 'raw:320:0x7fdf'
     translation: 'Jeremi y ver a mi padre...'
     budget: 28
@@ -68485,6 +69808,9 @@ sections:
   - key: 'raw:320:0x8044'
     translation: 'llevandomelo de el.'
     budget: 20
+  - key: 'raw:320:0x8099'
+    translation: 'Oh, si buscas Pepe,'
+    budget: 31
   - key: 'raw:320:0x80ba'
     translation: 'tomarla de el.'
     budget: 29
@@ -68497,6 +69823,9 @@ sections:
   - key: 'raw:320:0x811b'
     translation: 'dijo que iba a casa.'
     budget: 23
+  - key: 'raw:320:0x818d'
+    translation: 'Papi en trabajo y'
+    budget: 19
   - key: 'raw:320:0x81a2'
     translation: 'mama esta en las termas.'
     budget: 26
@@ -68530,6 +69859,9 @@ sections:
   - key: 'raw:320:0x82f3'
     translation: 'No'
     budget: 2
+  - key: 'raw:320:0x836f'
+    translation: 'Entonces canto para ti.'
+    budget: 26
   - key: 'raw:320:0x83ab'
     translation: 'Lagrimas silentes'
     budget: 23
@@ -68572,12 +69904,12 @@ sections:
   - key: 'raw:320:0x850c'
     translation: 'Eso es todo.'
     budget: 35
+  - key: 'raw:320:0x8531'
+    translation: 'Como es afuera?'
+    budget: 30
   - key: 'raw:320:0x8556'
     translation: 'Llegaron ustedes afuera?'
     budget: 32
-  - key: 'raw:320:0x8578'
-    translation: 'Como es afuera?'
-    budget: 28
   - key: 'raw:320:0x85c3'
     translation: 'Tengo miedo! Ayuda!'
     budget: 19
@@ -68599,6 +69931,9 @@ sections:
   - key: 'raw:320:0x86d5'
     translation: 'No son de aqui, verdad?'
     budget: 22
+  - key: 'raw:320:0x86ed'
+    translation: 'Vinieron ver Danpas?'
+    budget: 27
   - key: 'raw:320:0x870f'
     translation: 'Si'
     budget: 3
@@ -68608,9 +69943,12 @@ sections:
   - key: 'raw:320:0x8785'
     translation: 'Sra. Danpas: Si buscas'
     budget: 30
-  - key: 'raw:320:0x87e7'
+  - key: 'raw:320:0x87a5'
     translation: 'mi marido, esta underground.'
-    budget: 35
+    budget: 33
+  - key: 'raw:320:0x87c8'
+    translation: 'Solo baja esas escaleras.'
+    budget: 26
   - key: 'raw:320:0x880c'
     translation: 'aqui, echen un vistazo al'
     budget: 26
@@ -68650,12 +69988,12 @@ sections:
   - key: 'raw:320:0x895a'
     translation: 'nunca volvio!'
     budget: 26
+  - key: 'raw:320:0x8976'
+    translation: 'pense mi marido preocupado'
+    budget: 28
   - key: 'raw:320:0x8994'
     translation: 'es mucho.'
     budget: 9
-  - key: 'raw:320:0x89a0'
-    translation: 'pense mi marido preocupado'
-    budget: 29
   - key: 'raw:320:0x89bf'
     translation: 'mucho.'
     budget: 32
@@ -68731,6 +70069,9 @@ sections:
   - key: 'raw:320:0x8fed'
     translation: 'Danpas: Te das cuenta de lo'
     budget: 26
+  - key: 'raw:320:0x9009'
+    translation: 'grave situacion es?'
+    budget: 25
   - key: 'raw:320:0x9029'
     translation: 'Si'
     budget: 3
@@ -68776,12 +70117,12 @@ sections:
   - key: 'raw:320:0x928a'
     translation: 'Construi refugio subterraneo'
     budget: 31
+  - key: 'raw:320:0x92ac'
+    translation: 'Danpas: Y que hacen pueblerinos?'
+    budget: 35
   - key: 'raw:320:0x92d1'
     translation: 'Construi refugio underground.'
     budget: 33
-  - key: 'raw:320:0x92f4'
-    translation: 'Danpas: Y que hacen pueblerinos?'
-    budget: 32
   - key: 'raw:320:0x9317'
     translation: 'Danpas: Parece que sabes lo que'
     budget: 31
@@ -68830,6 +70171,9 @@ sections:
   - key: 'raw:320:0x9525'
     translation: 'Danpas: Cuando voy a la ciudad,'
     budget: 28
+  - key: 'raw:320:0x9543'
+    translation: 'no pueden alabarme bastante,'
+    budget: 28
   - key: 'raw:320:0x9561'
     translation: 'diciendo heroe!'
     budget: 18
@@ -68869,12 +70213,18 @@ sections:
   - key: 'raw:320:0x96a7'
     translation: 'Danpas: Mejor seguro que pesar,'
     budget: 31
+  - key: 'raw:320:0x96c8'
+    translation: 'Esta cosa inteligente hacer.'
+    budget: 30
   - key: 'raw:320:0x96eb'
     translation: 'Danpas: Un momento!'
     budget: 22
   - key: 'raw:320:0x9703'
     translation: 'Vas a tomar mi foto'
     budget: 32
+  - key: 'raw:320:0x9725'
+    translation: 'con eso Camera Stone?'
+    budget: 23
   - key: 'raw:320:0x9743'
     translation: 'Si'
     budget: 3
@@ -68885,7 +70235,7 @@ sections:
     translation: 'Vas tomar mi foto'
     budget: 30
   - key: 'raw:320:0x97d9'
-    translation: 'con eso Camera Stone?'
+    translation: 'foto viejo tipo como yo,'
     budget: 30
   - key: 'raw:320:0x97f9'
     translation: 'tomar linda chica!'
@@ -68980,6 +70330,9 @@ sections:
   - key: 'raw:320:0x9eac'
     translation: 'Sashia: Deseas escuchar Mensaje'
     budget: 32
+  - key: 'raw:320:0x9ece'
+    translation: 'Ve los Libros Profecia!'
+    budget: 31
   - key: 'raw:320:0x9f31'
     translation: 'Un valiente Ra-Seru obtendra una'
     budget: 30
@@ -69205,6 +70558,9 @@ sections:
   - key: 'raw:320:0xb0ae'
     translation: 'Ves, te lo dije!'
     budget: 16
+  - key: 'raw:320:0xb0c0'
+    translation: 'Agua caliente, dije!'
+    budget: 24
   - key: 'raw:320:0xb116'
     translation: '{c1:01}: No lo hiciste!'
     budget: 18
@@ -69220,6 +70576,9 @@ sections:
   - key: 'raw:320:0xb20a'
     translation: 'Ves, te lo dije!'
     budget: 16
+  - key: 'raw:320:0xb21c'
+    translation: 'Agua caliente, dije!'
+    budget: 24
   - key: 'raw:320:0xb236'
     translation: 'Aun asi...'
     budget: 10
@@ -69673,6 +71032,9 @@ sections:
   - key: 'raw:320:0xcf82'
     translation: 'Sashia: Deseas escuchar Mensaje'
     budget: 32
+  - key: 'raw:320:0xcfa4'
+    translation: 'Ve los Libros Profecia!'
+    budget: 31
   - key: 'raw:320:0xcfe4'
     translation: 'Sashia: el secreto sera claro!'
     budget: 33
@@ -69967,6 +71329,9 @@ sections:
   - key: 'raw:339:0x1607'
     translation: 'Que vago!'
     budget: 29
+  - key: 'raw:339:0x1626'
+    translation: 'Tenemos varias armas y'
+    budget: 31
   - key: 'raw:339:0x1647'
     translation: 'Que puedo conseguir hoy?'
     budget: 24
@@ -70411,6 +71776,9 @@ sections:
   - key: 'raw:339:0x2c72'
     translation: 'Aquellos caminan Niebla:'
     budget: 30
+  - key: 'raw:339:0x2c92'
+    translation: 'Esta es la Tercera Profecia.'
+    budget: 27
   - key: 'raw:339:0x2caf'
     translation: 'Leanlo bien.'
     budget: 13
@@ -71194,9 +72562,15 @@ sections:
   - key: 'raw:373:0xda4'
     translation: 'sube palanca!'
     budget: 13
-  - key: 'raw:373:0xdee'
+  - key: 'raw:373:0xdcb'
     translation: 'Palanca ya fue movida.'
+    budget: 33
+  - key: 'raw:373:0xdee'
+    translation: 'No necesita mas manipulacion!'
     budget: 34
+  - key: 'raw:373:0xf73'
+    translation: 'Deseas mover el switch'
+    budget: 30
   - key: 'raw:373:0xf93'
     translation: 'Deseas mover el switch'
     budget: 31
@@ -71224,6 +72598,9 @@ sections:
   - key: 'raw:373:0x1087'
     translation: 'y no se mueve'
     budget: 15
+  - key: 'raw:373:0x109b'
+    translation: 'Deseas usar el aparato?'
+    budget: 34
   - key: 'raw:373:0x10c4'
     translation: 'Si'
     budget: 3
@@ -71236,9 +72613,9 @@ sections:
   - key: 'raw:373:0x10ea'
     translation: '{c1:00} encendio el aparato!'
     budget: 24
-  - key: 'raw:373:0x164d'
+  - key: 'raw:373:0x162e'
     translation: 'Luctes: Que sucede? Ya'
-    budget: 27
+    budget: 29
   - key: 'raw:373:0x166a'
     translation: 'acobardado? Ja ja!'
     budget: 28
@@ -71263,7 +72640,7 @@ sections:
   - key: 'raw:373:0x17ec'
     translation: 'Cuida'
     budget: 10
-  - key: 'raw:373:0x182d'
+  - key: 'raw:373:0x180f'
     translation: 'Desearia ir contigo,'
     budget: 28
   - key: 'raw:373:0x199e'
@@ -71277,6 +72654,9 @@ sections:
     budget: 25
   - key: 'raw:373:0x1a02'
     translation: '{c1:00} ahora tiene'
+    budget: 14
+  - key: 'raw:373:0x1a12'
+    translation: 'Secretos Soren.'
     budget: 14
   - key: 'raw:373:0x1a3e'
     translation: 'en dispositivo'
@@ -71392,9 +72772,12 @@ sections:
   - key: 'raw:373:0x220b'
     translation: 'o solo estabas blofando?'
     budget: 24
-  - key: 'raw:373:0x227f'
+  - key: 'raw:373:0x2266'
     translation: 'una unidad de poder como esta,'
-    budget: 31
+    budget: 23
+  - key: 'raw:373:0x22a7'
+    translation: 'Oye, eres nuevo. Que'
+    budget: 26
   - key: 'raw:373:0x22c3'
     translation: 'Oye, eres nuevo. Que'
     budget: 30
@@ -71421,6 +72804,9 @@ sections:
     budget: 16
   - key: 'raw:373:0x2682'
     translation: 'Zora: Eso es raro'
+    budget: 17
+  - key: 'raw:373:0x2695'
+    translation: 'Como pude perder?'
     budget: 17
   - key: 'raw:373:0x2720'
     translation: '{c1:01}: Zora'
@@ -71467,12 +72853,18 @@ sections:
   - key: 'raw:373:0x2e13'
     translation: '{c1:01}: Songi. Viniste'
     budget: 22
+  - key: 'raw:373:0x2e2b'
+    translation: 'a ayudar a Zora, eh?'
+    budget: 17
   - key: 'raw:373:0x2efd'
     translation: 'interesado en alguien'
     budget: 21
   - key: 'raw:373:0x2f14'
     translation: 'interesa alguien'
     budget: 23
+  - key: 'raw:373:0x2fd2'
+    translation: 'cerradura puny...'
+    budget: 24
   - key: 'raw:373:0x3167'
     translation: 'Songi: Disculpa, pero tengo'
     budget: 27
@@ -71488,6 +72880,9 @@ sections:
   - key: 'raw:373:0x3322'
     translation: 'Songi: Ja, ja, ja!'
     budget: 18
+  - key: 'raw:373:0x341a'
+    translation: 'vamos tras Songi!'
+    budget: 19
   - key: 'raw:373:0x3a05'
     translation: 'heroes. Ahora trabaja'
     budget: 24
@@ -71557,6 +72952,9 @@ sections:
   - key: 'raw:373:0x5bb9'
     translation: 'Generador!'
     budget: 15
+  - key: 'raw:373:0x5bcf'
+    translation: 'Si, lo oigo tambien!'
+    budget: 20
   - key: 'raw:373:0x5be5'
     translation: 'Si, lo oigo tambien!'
     budget: 22
@@ -71569,9 +72967,9 @@ sections:
   - key: 'raw:373:0x5c89'
     translation: 'Zora, la que engano a Grantes.'
     budget: 30
-  - key: 'raw:373:0x5d72'
+  - key: 'raw:373:0x5d53'
     translation: 'Esa Bomba TiempoEspacio debe'
-    budget: 28
+    budget: 29
   - key: 'raw:373:0x5de8'
     translation: '{c1:01}: Pero no esta aqui --'
     budget: 25
@@ -71632,13 +73030,16 @@ sections:
   - key: 'raw:373:0x722a'
     translation: '{c1:01}: Zora. Eres Zora'
     budget: 28
+  - key: 'raw:373:0x729d'
+    translation: 'Eres tan tonto como oi!'
+    budget: 33
   - key: 'raw:373:0x72c0'
     translation: 'Ja, ja, ja!'
     budget: 11
   - key: 'raw:373:0x72e5'
     translation: 'Zora: Estoy protegida'
     budget: 33
-  - key: 'raw:373:0x732b'
+  - key: 'raw:373:0x7308'
     translation: 'por Cort. Seguro no esperabas'
     budget: 33
   - key: 'raw:373:0x73fe'
@@ -71647,6 +73048,9 @@ sections:
   - key: 'raw:373:0x7459'
     translation: 'pero donde esta Zora...'
     budget: 33
+  - key: 'raw:373:0x77d0'
+    translation: 'Songi: Correctamente!'
+    budget: 30
   - key: 'raw:373:0x77f0'
     translation: 'Ja, ja!'
     budget: 7
@@ -71683,12 +73087,15 @@ sections:
   - key: 'raw:373:0x7d83'
     translation: 'Songi: Zora!'
     budget: 19
-  - key: 'raw:373:0x7dec'
+  - key: 'raw:373:0x7dd6'
     translation: 'Songi: Cierto.'
-    budget: 33
+    budget: 20
   - key: 'raw:373:0x7e2d'
     translation: 'Songi: Ni Cort esperaria'
     budget: 33
+  - key: 'raw:373:0x7e50'
+    translation: 'que derrotaras Ra-Seru!'
+    budget: 26
   - key: 'raw:373:0x7ea1'
     translation: 'Dijo amaba'
     budget: 20
@@ -71704,12 +73111,12 @@ sections:
   - key: 'raw:373:0x80e0'
     translation: 'Songi: Si esta mujer molesta'
     budget: 31
-  - key: 'raw:373:0x8122'
+  - key: 'raw:373:0x8101'
     translation: 'no hubiera abierto su boca...'
-    budget: 34
-  - key: 'raw:373:0x8169'
-    translation: 'trampa, no hubiera tenido que'
     budget: 30
+  - key: 'raw:373:0x8146'
+    translation: 'trampa, no hubiera tenido que'
+    budget: 33
   - key: 'raw:373:0x820a'
     translation: '{c1:01}: Songi. Que trampa'
     budget: 23
@@ -71728,9 +73135,9 @@ sections:
   - key: 'raw:373:0x82d9'
     translation: 'del Generador para flotar.'
     budget: 32
-  - key: 'raw:373:0x8320'
+  - key: 'raw:373:0x82fb'
     translation: 'Que sucede al Castillo Flotante'
-    budget: 32
+    budget: 35
   - key: 'raw:373:0x860f'
     translation: 'caer. Castillo Flotante'
     budget: 28
@@ -71740,7 +73147,7 @@ sections:
   - key: 'raw:373:0x865e'
     translation: 'a caer!'
     budget: 27
-  - key: 'raw:373:0x869e'
+  - key: 'raw:373:0x867b'
     translation: 'bien! Tu premio es caida'
     budget: 33
   - key: 'raw:373:0x8761'
@@ -71761,9 +73168,9 @@ sections:
   - key: 'raw:373:0x8880'
     translation: 'tu propia vida'
     budget: 14
-  - key: 'raw:373:0x88ce'
+  - key: 'raw:373:0x88b0'
     translation: 'Songi: Solo seis minutos hasta'
-    budget: 30
+    budget: 28
   - key: 'raw:401:0x3d4'
     translation: 'Si'
     budget: 2
@@ -71953,6 +73360,9 @@ sections:
   - key: 'raw:401:0x7a0'
     translation: 'Senora Usha: Hola!'
     budget: 27
+  - key: 'raw:401:0x7bd'
+    translation: 'desconocidos que veo en diez anos!'
+    budget: 33
   - key: 'raw:401:0x7e0'
     translation: 'desconocidos que veo en diez anos!'
     budget: 35
@@ -71998,6 +73408,9 @@ sections:
   - key: 'raw:401:0xa84'
     translation: 'Senora Usha: Parece que'
     budget: 28
+  - key: 'raw:401:0xaa2'
+    translation: 'se van a algun lado.'
+    budget: 27
   - key: 'raw:401:0xac0'
     translation: 'Senora Usha: Los oi hablando'
     budget: 30
@@ -72013,9 +73426,9 @@ sections:
   - key: 'raw:401:0xb68'
     translation: 'un poco rara...'
     budget: 24
-  - key: 'raw:401:0xba4'
+  - key: 'raw:401:0xb82'
     translation: 'preguntas para ver si'
-    budget: 22
+    budget: 32
   - key: 'raw:401:0xbbd'
     translation: 'entendieron todo!'
     budget: 29
@@ -72028,6 +73441,9 @@ sections:
   - key: 'raw:401:0xc86'
     translation: 'Uru Mais'
     budget: 8
+  - key: 'raw:401:0xd18'
+    translation: 'OK, siguiente pregunta.'
+    budget: 18
   - key: 'raw:401:0xd4c'
     translation: 'hacer en Uru Mais'
     budget: 18
@@ -72040,6 +73456,9 @@ sections:
   - key: 'raw:401:0xd87'
     translation: 'Suena suenos.'
     budget: 24
+  - key: 'raw:401:0xda1'
+    translation: 'Derrocar al lider.'
+    budget: 21
   - key: 'raw:401:0xdf9'
     translation: 'Eres muy inteligente!'
     budget: 32
@@ -72085,6 +73504,9 @@ sections:
   - key: 'raw:401:0x1068'
     translation: 'Senora Usha: Mi esposo'
     budget: 28
+  - key: 'raw:401:0x10a4'
+    translation: 'conexion a Uru Mais.'
+    budget: 23
   - key: 'raw:401:0x10be'
     translation: 'Sra. Usha: Buena suerte! Se que'
     budget: 35
@@ -72106,9 +73528,15 @@ sections:
   - key: 'raw:401:0x1173'
     translation: 'Senora Usha: Bienvenidos! Me'
     budget: 28
+  - key: 'raw:401:0x1191'
+    translation: 'alegra mucho que volvieron'
+    budget: 30
   - key: 'raw:401:0x11dd'
     translation: 'para ti en laboratorio arriba'
     budget: 35
+  - key: 'raw:401:0x1202'
+    translation: 'Vayan a verlo de inmediato!'
+    budget: 22
   - key: 'raw:401:0x127c'
     translation: 'Sra. Usha'
     budget: 22
@@ -72154,6 +73582,9 @@ sections:
   - key: 'raw:401:0x1507'
     translation: 'Un segundo'
     budget: 28
+  - key: 'raw:401:0x1545'
+    translation: 'Ahora pregunta final.'
+    budget: 26
   - key: 'raw:401:0x15bd'
     translation: 'Bomba TiempoEspacio?'
     budget: 26
@@ -72226,18 +73657,21 @@ sections:
   - key: 'raw:401:0x1a6d'
     translation: 'llegar al punto! Que vas a'
     budget: 30
-  - key: 'raw:401:0x1abc'
+  - key: 'raw:401:0x1a9b'
     translation: 'Uru Mais esta al oeste del'
-    budget: 29
+    budget: 31
   - key: 'raw:401:0x1adb'
     translation: 'viaje alli'
     budget: 14
-  - key: 'raw:401:0x1b0d'
+  - key: 'raw:401:0x1aee'
     translation: 'Lo hiciste tan bien!'
-    budget: 34
-  - key: 'raw:401:0x1b31'
+    budget: 29
+  - key: 'raw:401:0x1b0d'
     translation: 'Es hora de que Dr. Usha'
-    budget: 26
+    budget: 34
+  - key: 'raw:401:0x1b50'
+    translation: 'Barranco Nivora esta al norte'
+    budget: 30
   - key: 'raw:401:0x1b70'
     translation: 'Barranco Nivora esta al norte'
     budget: 29
@@ -72250,14 +73684,17 @@ sections:
   - key: 'raw:401:0x1bdc'
     translation: 'que la Niebla lentamente'
     budget: 28
-  - key: 'raw:401:0x1c1b'
+  - key: 'raw:401:0x1bfd'
     translation: 'Tambien vemos que Conkram'
-    budget: 27
+    budget: 28
   - key: 'raw:401:0x1c38'
     translation: 'que pasa alli'
     budget: 24
-  - key: 'raw:401:0x1cb1'
+  - key: 'raw:401:0x1c8f'
     translation: 'Desean algo saludable'
+    budget: 32
+  - key: 'raw:401:0x1cb1'
+    translation: 'y satisfactorio para comer?'
     budget: 22
   - key: 'raw:401:0x1ccf'
     translation: 'Si'
@@ -72265,24 +73702,24 @@ sections:
   - key: 'raw:401:0x1cd4'
     translation: 'No'
     budget: 2
-  - key: 'raw:401:0x1d45'
-    translation: 'y satisfactorio para comer?'
-    budget: 31
   - key: 'raw:401:0x1d80'
     translation: 'HP y MP estan'
     budget: 13
   - key: 'raw:401:0x1d8f'
     translation: 'totalmente sanos.'
     budget: 20
+  - key: 'raw:401:0x1da6'
+    translation: 'Que buen apetito tienen!'
+    budget: 31
   - key: 'raw:401:0x1dc7'
     translation: 'Que buen apetito tienen!'
     budget: 24
   - key: 'raw:401:0x1de4'
     translation: 'Se ven muy refrescados.'
     budget: 26
-  - key: 'raw:401:0x1e31'
+  - key: 'raw:401:0x1e10'
     translation: 'Cuando esta cansado, dormir es'
-    budget: 32
+    budget: 31
   - key: 'raw:401:0x1e53'
     translation: 'ir durmamos'
     budget: 13
@@ -72307,9 +73744,15 @@ sections:
   - key: 'raw:401:0x2106'
     translation: 'podras traer de vuelta el'
     budget: 32
+  - key: 'raw:401:0x214d'
+    translation: 'herramientas, es el lugar.'
+    budget: 25
   - key: 'raw:401:0x2168'
     translation: 'Que puedo ofrecerte?'
     budget: 23
+  - key: 'raw:401:0x2199'
+    translation: 'Vendedor: Necesitas algo mas?'
+    budget: 35
   - key: 'raw:401:0x21c4'
     translation: 'Si'
     budget: 3
@@ -72328,6 +73771,9 @@ sections:
   - key: 'raw:401:0x22f4'
     translation: 'Hora de batalla, eh? Usaremos'
     budget: 34
+  - key: 'raw:401:0x2328'
+    translation: 'Desde que empezamos a mover este'
+    budget: 28
   - key: 'raw:401:0x2346'
     translation: 'Desde que empezamos a mover este'
     budget: 32
@@ -72343,6 +73789,9 @@ sections:
   - key: 'raw:401:0x2410'
     translation: 'ir?'
     budget: 23
+  - key: 'raw:401:0x244d'
+    translation: 'la Niebla se llama Cort...'
+    budget: 22
   - key: 'raw:401:0x24d5'
     translation: 'Si'
     budget: 3
@@ -72382,9 +73831,24 @@ sections:
   - key: 'raw:401:0x26ef'
     translation: 'sin Seru'
     budget: 15
+  - key: 'raw:401:0x2727'
+    translation: 'Oh, entonces hay tres heroes'
+    budget: 28
+  - key: 'raw:401:0x2750'
+    translation: 'Por eso era tan pesado!'
+    budget: 30
+  - key: 'raw:401:0x2794'
+    translation: 'mas fuertes, y te moveremos'
+    budget: 31
+  - key: 'raw:401:0x27b5'
+    translation: 'mucho mas rapido!'
+    budget: 16
   - key: 'raw:401:0x27eb'
     translation: 'mucho mas rapido!'
     budget: 26
+  - key: 'raw:401:0x280a'
+    translation: 'Hmf! Algunos solo no aprecian'
+    budget: 28
   - key: 'raw:401:0x28a4'
     translation: 'Entonces heroes son'
     budget: 28
@@ -72415,6 +73879,9 @@ sections:
   - key: 'raw:401:0x2ab7'
     translation: 'puede tener en Uru Mais'
     budget: 25
+  - key: 'raw:401:0x2ad5'
+    translation: 'Alguna vez tuviste un sueno en'
+    budget: 28
   - key: 'raw:401:0x2af3'
     translation: 'Uru Mais'
     budget: 9
@@ -72448,6 +73915,9 @@ sections:
   - key: 'raw:401:0x2cd5'
     translation: 'En resumen, Niebla fue'
     budget: 22
+  - key: 'raw:401:0x2d34'
+    translation: 'Conoces esa mujer abajo?'
+    budget: 31
   - key: 'raw:401:0x2da1'
     translation: 'Bueno, es realmente'
     budget: 30
@@ -72466,9 +73936,18 @@ sections:
   - key: 'raw:401:0x2e48'
     translation: 'darte prueba'
     budget: 16
+  - key: 'raw:401:0x2e61'
+    translation: 'Mi investigacion muestra que'
+    budget: 28
   - key: 'raw:401:0x2e7f'
     translation: 'hay un area especial llamada'
     budget: 24
+  - key: 'raw:401:0x2e99'
+    translation: 'Torre Rogue en Seru-kai.'
+    budget: 30
+  - key: 'raw:401:0x2eba'
+    translation: 'La Niebla es artificial, y es'
+    budget: 28
   - key: 'raw:401:0x2ed8'
     translation: 'casi identica en composicion'
     budget: 31
@@ -72493,6 +73972,12 @@ sections:
   - key: 'raw:401:0x3044'
     translation: 'Juggernaut ataco Uru Mais?!'
     budget: 30
+  - key: 'raw:401:0x3086'
+    translation: 'antes que apareciera la Niebla.'
+    budget: 25
+  - key: 'raw:401:0x30a2'
+    translation: 'Pero no que Koru estaba en'
+    budget: 31
   - key: 'raw:401:0x30c3'
     translation: 'Nivora Ravine y ordeno'
     budget: 29
@@ -72502,6 +73987,12 @@ sections:
   - key: 'raw:401:0x312a'
     translation: 'Castillo Flotante.'
     budget: 20
+  - key: 'raw:401:0x3143'
+    translation: 'Fue alrededor del tiempo que'
+    budget: 31
+  - key: 'raw:401:0x3164'
+    translation: 'aparecio la Niebla que la ruta'
+    budget: 33
   - key: 'raw:401:0x3228'
     translation: 'Has discutido mucho con'
     budget: 28
@@ -72517,6 +74008,9 @@ sections:
   - key: 'raw:401:0x32e5'
     translation: 'de Nivora Ravine'
     budget: 19
+  - key: 'raw:401:0x32fd'
+    translation: 'Por que Juggernaut destruyo'
+    budget: 28
   - key: 'raw:401:0x331b'
     translation: 'Uru Mais'
     budget: 9
@@ -72970,8 +74464,11 @@ sections:
   - key: 'raw:401:0x542b'
     translation: 'a Dr. Usha!'
     budget: 29
-  - key: 'raw:401:0x546d'
+  - key: 'raw:401:0x544a'
     translation: 'de Fuego, tesoro misterioso!'
+    budget: 33
+  - key: 'raw:401:0x546d'
+    translation: 'Siento una energia poderosa!'
     budget: 28
   - key: 'raw:401:0x54eb'
     translation: 'Estas listo?'
@@ -72982,12 +74479,18 @@ sections:
   - key: 'raw:401:0x57fd'
     translation: 'Listo!'
     budget: 28
+  - key: 'raw:401:0x581b'
+    translation: 'disolvente este listo!'
+    budget: 30
   - key: 'raw:401:0x595d'
     translation: 'con Agua Dragon'
     budget: 18
   - key: 'raw:401:0x5a4d'
     translation: 'en el Disolvente!'
     budget: 26
+  - key: 'raw:401:0x5a82'
+    translation: 'Proteccion de destello lista!'
+    budget: 23
   - key: 'raw:401:0x5ab4'
     translation: 'Proteccion de destello lista!'
     budget: 32
@@ -73015,14 +74518,23 @@ sections:
   - key: 'raw:401:0x5f25'
     translation: 'Dr. Usha: Una es para abrir'
     budget: 34
+  - key: 'raw:401:0x5f49'
+    translation: 'la entrada a Nivora Ravine.'
+    budget: 30
   - key: 'raw:401:0x5f6d'
     translation: 'la entrada a Nivora Ravine.'
     budget: 34
+  - key: 'raw:401:0x5faf'
+    translation: 'y presiona el boton.'
+    budget: 21
   - key: 'raw:401:0x6009'
     translation: 'y presiona el boton.'
     budget: 31
-  - key: 'raw:401:0x604d'
+  - key: 'raw:401:0x602a'
     translation: 'segundos despues de presionar,'
+    budget: 33
+  - key: 'raw:401:0x604d'
+    translation: 'encuentren refugio rapido!'
     budget: 32
   - key: 'raw:401:0x60d4'
     translation: 'Dr. Usha: En Nivora Ravine, el'
@@ -73030,6 +74542,9 @@ sections:
   - key: 'raw:401:0x6129'
     translation: 'esposa del Dr. Usha.'
     budget: 30
+  - key: 'raw:401:0x6207'
+    translation: 'al mismo tiempo!'
+    budget: 33
   - key: 'raw:401:0x622e'
     translation: 'Dr. Usha: Koru solo puede'
     budget: 26
@@ -73039,11 +74554,17 @@ sections:
   - key: 'raw:401:0x6285'
     translation: 'Dr. Usha: Buena suerte! Se que'
     budget: 31
+  - key: 'raw:401:0x62a6'
+    translation: 'pueden hacerlo. Pueden fundir el'
+    budget: 34
   - key: 'raw:401:0x63a2'
     translation: 'Dr. Usha: Entiendes? La primera'
     budget: 32
-  - key: 'raw:401:0x63e5'
+  - key: 'raw:401:0x63c4'
     translation: 'Bomba Temporal es para la'
+    budget: 31
+  - key: 'raw:401:0x63e5'
+    translation: 'entrada a Nivora Ravine.'
     budget: 26
   - key: 'raw:401:0x6425'
     translation: 'destruir a Koru!'
@@ -73291,24 +74812,30 @@ sections:
   - key: 'raw:401:0x74e8'
     translation: '{c1:01}: Necesito verte!'
     budget: 22
+  - key: 'raw:401:0x7500'
+    translation: 'Necesito verte, doctor!'
+    budget: 26
   - key: 'raw:401:0x755f'
     translation: 'Dra. Usha: Eso es!'
     budget: 20
   - key: 'raw:401:0x7575'
     translation: 'contrasena!'
     budget: 22
+  - key: 'raw:401:0x758d'
+    translation: 'Finalmente llegasteis!'
+    budget: 20
   - key: 'raw:401:0x75e4'
     translation: 'espera.'
     budget: 14
   - key: 'raw:401:0x76e9'
     translation: '{c1:02}: Eso nos sube'
     budget: 24
+  - key: 'raw:401:0x7703'
+    translation: 'a Dr. Usha!'
+    budget: 12
   - key: 'raw:401:0x7779'
     translation: 'Dra. Usha: No! Estan muy mal!'
     budget: 32
-  - key: 'raw:401:0x779b'
-    translation: 'a Dr. Usha!'
-    budget: 33
   - key: 'raw:401:0x77bf'
     translation: 'Dra. Usha: Si fueras real,'
     budget: 27
@@ -73357,6 +74884,9 @@ sections:
   - key: 'raw:401:0x7be4'
     translation: 'el ascensor ahora mismo!'
     budget: 33
+  - key: 'raw:401:0x7c20'
+    translation: 'Si tienes asuntos aqui,'
+    budget: 26
   - key: 'raw:401:0x7c3c'
     translation: 'habla en el tubo de voz.'
     budget: 26
@@ -73375,11 +74905,17 @@ sections:
   - key: 'raw:401:0x7d87'
     translation: '{c1:00} devolvio el diario.'
     budget: 22
+  - key: 'raw:401:0x7dac'
+    translation: 'Mes Bounty, 12 dia. Hemos'
+    budget: 30
   - key: 'raw:401:0x7dcc'
     translation: 'espero diez anos. Todos estan'
     budget: 33
   - key: 'raw:401:0x7def'
-    translation: 'Mes Bounty, 12 dia. Hemos'
+    translation: 'desanimados, excepto mi esposo.'
+    budget: 32
+  - key: 'raw:401:0x7e1c'
+    translation: 'Debo hacer algo. Con las cosas'
     budget: 32
   - key: 'raw:401:0x7e3e'
     translation: 'como estan, debo ser fuerte.'
@@ -73408,12 +74944,12 @@ sections:
   - key: 'raw:401:0x7f85'
     translation: 'debe llegar pronto.'
     budget: 22
+  - key: 'raw:401:0x7fc9'
+    translation: 'Los heroes han llegado. Pero'
+    budget: 28
   - key: 'raw:401:0x7fe7'
     translation: 'para sorpresa...'
     budget: 18
-  - key: 'raw:401:0x8006'
-    translation: 'Los heroes han llegado. Pero'
-    budget: 33
   - key: 'raw:401:0x806d'
     translation: 'todos lucen muy jovenes. Una es'
     budget: 33
@@ -73465,9 +75001,18 @@ sections:
   - key: 'raw:401:0x8294'
     translation: 'Uru Mais. Parece que estan aun'
     budget: 31
+  - key: 'raw:401:0x82b5'
+    translation: 'Quiza sea solo mi imaginacion.'
+    budget: 34
   - key: 'raw:401:0x82e8'
     translation: 'Uru Mais. Parece que estan aun'
     budget: 31
+  - key: 'raw:401:0x8309'
+    translation: 'Quiza sea solo mi imaginacion.'
+    budget: 34
+  - key: 'raw:401:0x835b'
+    translation: 'fueron a Nivora Ravine con las'
+    budget: 32
   - key: 'raw:401:0x837d'
     translation: 'Bombas del Espacio.'
     budget: 20
@@ -73606,6 +75151,9 @@ sections:
   - key: 'raw:401:0x8a1a'
     translation: 'O-Oye! No me mires!'
     budget: 25
+  - key: 'raw:401:0x8a35'
+    translation: 'Es vergonzoso!'
+    budget: 18
   - key: 'raw:401:0x8ab7'
     translation: 'Eh! No me mires asi!'
     budget: 32
@@ -73621,6 +75169,9 @@ sections:
   - key: 'raw:401:0x8b38'
     translation: 'Es... picante...'
     budget: 21
+  - key: 'raw:401:0x8b6f'
+    translation: 'Despues de que el Doctor me lo'
+    budget: 28
   - key: 'raw:401:0x8b8d'
     translation: 'me lo dio...'
     budget: 16
@@ -73693,12 +75244,12 @@ sections:
   - key: 'raw:401:0x950a'
     translation: '{c1:01}: Quiero banarme!'
     budget: 26
+  - key: 'raw:401:0x9526'
+    translation: 'Quiero meterme en la fuente!'
+    budget: 32
   - key: 'raw:401:0x95b1'
     translation: 'O-Oye! Un momento!'
     budget: 21
-  - key: 'raw:401:0x9634'
-    translation: 'Quiero meterme en la fuente!'
-    budget: 30
   - key: 'raw:401:0x9654'
     translation: 'banarme!'
     budget: 12
@@ -73762,6 +75313,9 @@ sections:
   - key: 'raw:401:0x9b18'
     translation: 'Quisiera, pero...'
     budget: 19
+  - key: 'raw:401:0x9b2d'
+    translation: 'La Sra. Usha se enojaria conmigo.'
+    budget: 30
   - key: 'raw:401:0x9d08'
     translation: 'Enrolla!'
     budget: 14
@@ -74137,21 +75691,24 @@ sections:
   - key: 'raw:648:0x1585'
     translation: '{cf:04}{c7:01}{cf:07}: Seru son naturales'
     budget: 27
+  - key: 'raw:648:0x15a2'
+    translation: 'ni buenos ni malos.'
+    budget: 22
   - key: 'raw:648:0x1626'
     translation: '{cf:09}{c7:00}{cf:07}: Koru se volvio malo'
     budget: 30
+  - key: 'raw:648:0x1646'
+    translation: 'solo por la Niebla.'
+    budget: 25
   - key: 'raw:648:0x16d0'
     translation: '{cf:05}{c7:02}{cf:07}: Seru solo amplifican lo'
     budget: 31
   - key: 'raw:648:0x16f1'
-    translation: 'solo por la Niebla.'
+    translation: 'fuerza de los humanos.'
     budget: 19
   - key: 'raw:648:0x1784'
     translation: '{cf:04}{c7:01}{cf:07}: Si un Seru hace bien o'
     budget: 32
-  - key: 'raw:648:0x17a6'
-    translation: 'fuerza de los humanos.'
-    budget: 29
   - key: 'raw:648:0x17c5'
     translation: 'quien lo usa.'
     budget: 20

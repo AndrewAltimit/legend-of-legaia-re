@@ -133,12 +133,10 @@ fn shipped_dialog_lines_sit_on_their_own_rows() {
         .find(|(n, _)| n == "fr")
         .expect("the French pack ships");
     for (name, pack) in packs.iter().filter(|(n, _)| n != "fr") {
-        // The Polish pack still has slipped batches.
-        let limit = if name == "pl" { 18 } else { 8 };
         let (wrong, total) = speaker_mismatch(reference, pack);
         assert!(total > 2000, "{name}.yaml: only {total} speaker lines");
         assert!(
-            wrong * 100 <= total * limit,
+            wrong * 100 <= total * 8,
             "{name}.yaml: {wrong} of {total} speaker lines are on another line's row"
         );
     }
@@ -153,9 +151,16 @@ fn shipped_packs_hold_no_tool_placeholders() {
             for e in entries {
                 let t = e.translation.to_ascii_lowercase();
                 assert!(
-                    !["(continued)", "[untranslated]", "(fragment"]
-                        .iter()
-                        .any(|p| t.contains(p)),
+                    ![
+                        "(continued)",
+                        "[untranslated]",
+                        "(fragment",
+                        "[powin zaznacz]",
+                        "(break",
+                        "(section incomplete)",
+                    ]
+                    .iter()
+                    .any(|p| t.contains(p)),
                     "{name}.yaml [{section}] {}: placeholder {:?}",
                     e.key,
                     e.translation
