@@ -219,6 +219,9 @@ const MOVED_LABELS: &[(&str, &str)] = &[
     ("pt-BR", "ui:899:0x801cea00"),   // Load
     ("pt-BR", "ui:899:0x801cea8c"),   // No
     ("pt-BR", "scus:str:0x8007b684"), // Run (battle)
+    ("es", "ui:899:0x801ce8cc"),      // Run (field movement)
+    ("es", "ui:899:0x801ce948"),      // Far (battle camera)
+    ("es", "scus:str:0x8007b684"),    // Run (battle)
     ("de", "ui:897:0x801cf110"),      // No (coin counter)
 ];
 
