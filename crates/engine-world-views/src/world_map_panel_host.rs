@@ -334,6 +334,39 @@ mod tests {
             panels.windows.is_open(SUBLIST_PANEL_INDEX),
             "and its open script spawned a window"
         );
+
+        // Switching the developer menu off closes a panel left open.
+        w.set_world_map_dev_panel_chords(false);
+        assert!(!w.world_map.ctrl.as_ref().unwrap().panels.is_active());
+    }
+
+    /// The chord that closes a panel also closes a travel art, whose opener
+    /// has stopped the player by then: he gets his walk back.
+    #[test]
+    fn closing_a_travel_art_gives_the_player_his_walk_back() {
+        use legaia_engine_field::travel_art_actor::TravelArt;
+        let mut w = world_on_the_overworld();
+        w.player_actor_slot = Some(0);
+        w.actors[0].active = true;
+        w.actors[0].move_state.field_72 = 0x1000;
+        w.set_pad(0);
+        let _ = w.tick();
+        let panels = &mut w.world_map.ctrl.as_mut().unwrap().panels;
+        panels.install(PanelActorKind::TravelArt(TravelArt::Riremito), 0x1A);
+        let stopped = (0..200).any(|_| {
+            let _ = w.tick();
+            w.actors[0].move_state.field_72 == 0
+        });
+        assert!(stopped, "the opener stops him");
+        assert!(w.world_map.ctrl.as_ref().unwrap().panels.is_active());
+        w.set_pad(legaia_engine_system::input::PadButton::Square.mask());
+        let _ = w.tick();
+        w.set_pad(0);
+        for _ in 0..400 {
+            let _ = w.tick();
+        }
+        assert!(!w.world_map.ctrl.as_ref().unwrap().panels.is_active());
+        assert_eq!(w.actors[0].move_state.field_72, 0x1000);
     }
 
     /// The screen is a debug tool: without `debug_enabled` no chord installs

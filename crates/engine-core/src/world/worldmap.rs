@@ -561,7 +561,32 @@ impl World {
     /// ([`WorldMapState::dev_panel_chords`]). Hosts call it every frame from
     /// their dev-menu switch.
     pub fn set_world_map_dev_panel_chords(&mut self, on: bool) {
-        self.world_map.dev_panel_chords = on;
+        let was = std::mem::replace(&mut self.world_map.dev_panel_chords, on);
+        // The chord that closes a panel goes with the switch: one left open
+        // has no other way off the screen.
+        if was && !on {
+            self.dismiss_world_map_panel();
+        }
+    }
+
+    /// Take the developer panel actor off the screen, if one is up. A travel
+    /// art has already sent its opener by then, which stops the player for
+    /// the trip, so the arrival's closing programs run here as they do where
+    /// it lands: without them he stood on the spot for good.
+    fn dismiss_world_map_panel(&mut self) {
+        use legaia_engine_field::world_map_panel_host::PanelActorKind;
+        let Some(ctrl) = self.world_map.ctrl.as_mut() else {
+            return;
+        };
+        let travelling = matches!(ctrl.panels.kind, Some(PanelActorKind::TravelArt(_)));
+        if !ctrl.panels.dismiss() {
+            return;
+        }
+        log::info!("world-map: panel actor dismissed");
+        if travelling {
+            self.apply_travel_art_outputs(None, true, None, true);
+            self.man_load_resume_programs();
+        }
     }
 
     /// Retail's dev flag `_DAT_8007B868`, which the map display's label pass
@@ -1576,9 +1601,9 @@ impl World {
             } else if pressed(B::Square) {
                 // The escape hatch: several arms park instead of exiting, so
                 // the chord that opens the screen also closes it.
-                if ctrl.panels.dismiss() {
-                    log::info!("world-map: panel actor dismissed");
-                }
+                self.world_map.ctrl = Some(ctrl);
+                self.dismiss_world_map_panel();
+                return;
             } else if pressed(B::L1) {
                 ctrl.panels.release_flash();
             }
