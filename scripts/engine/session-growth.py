@@ -38,7 +38,8 @@ import phone  # noqa: E402
 
 SCENES = ["town01", "map01", "keikoku", "koin1", "vell", "rikuroa", "jou",
           "town0b", "garmel", "retock", "map02", "nilboa", "doman", "uru"]
-KEYS = ("Up Down Left Right z x a s q w e Return BackSpace space Tab Escape F1 F2 F3 F4 F5 F6 F7 "
+# Not Escape: pressed twice it quits.
+KEYS = ("Up Down Left Right z x a s q w e Return BackSpace space Tab F1 F2 F3 F4 F5 F6 F7 "
         "F8 F9 F10 F11 F12 Insert Home Prior Next b c g i l m n o p r t u v 1 2 3 4 5 6 7 8 9").split()
 BAD = re.compile(r"panicked|validation|wgpu.*error|\bERROR\b|out of memory|device lost", re.I)
 

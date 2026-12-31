@@ -2,17 +2,21 @@
 // What grows in the browser play page over many scene changes, the sibling of
 // session-growth.py.
 //
-//   scripts/engine/session-growth-web.mjs [--site site] [--rounds 20] [--frames 300]
-//       [--scene town01,..] [--gl egl|swiftshader]
+//   scripts/engine/session-growth-web.mjs [--site site] [--rounds 20] [--hold 1500]
+//       [--scene town01,..] [--gl egl|swiftshader] [--keys seconds [--seed 1]]
 //
 // Serves `site/`, loads the disc named by LEGAIA_DISC_BIN, then runs the same round
-// again and again: each scene through the page's own scene list, `--frames` animation
-// frames in it, the pause menu, and a fight in every second one. After a round it
+// again and again: each scene through the page's own scene list, `--hold` milliseconds
+// in it, the pause menu, and a fight in every second one, three holds long. After a round it
 // collects garbage and prints the module's memory, the JS heap, DOM nodes, event
 // listeners, live WebGL objects by kind, the renderer's and the GPU process's resident
 // memory, and the mean time of the page's frame function. A figure that climbs from round
 // to round is a leak; one that settles is a cache. It prints numbers and asserts
-// nothing. See docs/tooling/soak-harness.md.
+// nothing.
+//
+// `--keys` sends random keys, window sizes, scene picks and fights for that many seconds
+// instead, and prints page errors as they come and, every ten seconds, how many frames
+// the page drew. See docs/tooling/soak-harness.md.
 
 import fs from 'fs';
 import path from 'path';
@@ -26,7 +30,7 @@ const arg = (name, dflt) => {
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const site = path.resolve(arg('site', path.join(REPO, 'site')));
 const ROUNDS = +arg('rounds', 20);
-const FRAMES = +arg('frames', 300);
+const HOLD = +arg('hold', 1500);
 const SCENES = arg('scene', 'town01,map01,keikoku,koin1,vell,rikuroa,jou,town0b,garmel,retock,nilboa,doman').split(',');
 const disc = process.env.LEGAIA_DISC_BIN;
 if (!disc || !fs.existsSync(disc) || !playBundle(site)) {
@@ -69,13 +73,58 @@ await page.waitForFunction(() => !!window.__playRuntime, null, { timeout: 300000
 const cdp = await page.context().newCDPSession(page);
 await cdp.send('Performance.enable');
 
-for (let round = 0; round < ROUNDS; round++) {
+const KEYS = arg('keys') ? await randomKeys(+arg('keys'), +arg('seed', 1)) : false;
+
+async function randomKeys(seconds, seed) {
+  /* mulberry32 */
+  const rnd = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const pick = (a) => a[Math.floor(rnd() * a.length)];
+  const HELD = 'ArrowUp ArrowDown ArrowLeft ArrowRight z x a s q w e Enter Shift'.split(' ');
+  /* F5 reloads, F11 and F12 are the browser's. */
+  const TAPS = HELD.concat('Escape Backspace Space Tab F1 F2 F3 F4 F6 F7 F8 F9 F10 Insert Home PageUp PageDown b c g i m n o p r t v 1 2 3 4 5 6 7 8 9'.split(' '));
+  await page.evaluate((label) => {
+    document.querySelector(`[data-scene="${label}"]`).click();
+    window.__drawn = 0;
+    const count = () => { window.__drawn++; requestAnimationFrame(count); };
+    requestAnimationFrame(count);
+  }, SCENES[0]);
+  await page.focus('#play-canvas').catch(() => {});
+  const end = Date.now() + seconds * 1000;
+  let sent = 0, told = Date.now();
+  while (Date.now() < end) {
+    const roll = rnd();
+    if (roll < 0.01) await page.setViewportSize({ width: 200 + Math.floor(rnd() * 2200), height: 150 + Math.floor(rnd() * 1300) });
+    else if (roll < 0.015) await page.evaluate((l) => { const b = document.querySelector(`[data-scene="${l}"]`); if (b) b.click(); }, pick(SCENES));
+    else if (roll < 0.02) await page.evaluate(() => { window.__playRuntime.debug_force_battle(-1); });
+    else if (roll < 0.35) await page.keyboard.down(pick(HELD));
+    else if (roll < 0.6) await page.keyboard.up(pick(HELD));
+    else await page.keyboard.press(pick(TAPS));
+    sent++;
+    await new Promise((r) => setTimeout(r, pick([0, 5, 20, 100])));
+    if (Date.now() - told > 10000) {
+      told = Date.now();
+      const at = await page.evaluate(() => { const n = window.__drawn; window.__drawn = 0;
+        return { drawn: n, battle: !!(window.__playView && window.__playView._battle), url: location.pathname }; });
+      console.log(JSON.stringify({ sent, ...at, errors: errors.length }));
+    }
+  }
+  return true;
+}
+
+for (let round = 0; round < ROUNDS && !KEYS; round++) {
   const t0 = Date.now();
-  const { frameMs, fights } = await page.evaluate(async ({ SCENES, FRAMES }) => {
+  const { frameMs, fights } = await page.evaluate(async ({ SCENES, HOLD }) => {
     const frames = (n) => new Promise((res) => {
       const step = () => (n-- > 0 ? requestAnimationFrame(step) : res());
       requestAnimationFrame(step);
     });
+    /* The game runs on the clock, the frames of an uncapped browser do not. */
+    const hold = (t) => new Promise((res) => setTimeout(res, t));
     let ms = 0, n = 0, fights = 0;
     for (const [i, label] of [...SCENES, SCENES[0]].entries()) {
       const btn = document.querySelector(`[data-scene="${label}"]`);
@@ -90,13 +139,13 @@ for (let round = 0; round < ROUNDS; round++) {
           try { return orig.apply(this, a); } finally { view.__timed.ms += performance.now() - t; view.__timed.n++; }
         };
       }
-      await frames(FRAMES);
+      await hold(HOLD);
       const rt = window.__playRuntime;
-      if (rt.play_menu_open) { rt.play_menu_open(); await frames(30); rt.play_menu_close(); }
+      if (rt.play_menu_open) { rt.play_menu_open(); await hold(300); rt.play_menu_close(); await hold(300); }
       if (i % 2 === 0) {
         rt.debug_force_battle(-1);
-        for (let k = 0; k < 40 && !view._battle; k++) await frames(10);
-        if (view._battle) { fights++; await frames(FRAMES); }
+        for (let k = 0; k < 80 && !window.__playView._battle; k++) await hold(100);
+        if (window.__playView._battle) { fights++; await hold(3 * HOLD); }
       }
       if (view && view.__timed) { ms = view.__timed.ms; n = view.__timed.n; }
     }
@@ -106,7 +155,7 @@ for (let round = 0; round < ROUNDS; round++) {
     const t = window.__playView.__timed;
     if (t) { t.ms = 0; t.n = 0; await frames(300); ms = t.ms; n = t.n; }
     return { frameMs: n ? ms / n : null, fights };
-  }, { SCENES, FRAMES });
+  }, { SCENES, HOLD });
   await cdp.send('HeapProfiler.collectGarbage');
   const m = Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((x) => [x.name, x.value]));
   const held = await page.evaluate(() => ({
