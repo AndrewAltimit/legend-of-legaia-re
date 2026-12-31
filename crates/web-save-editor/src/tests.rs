@@ -493,4 +493,10 @@ fn a_release_nobody_read_is_told_from_another_game() {
         save_of(&open(&card(5), "").unwrap(), 5)["other_release"],
         false
     );
+    // The same save in a file of its own, which says so in its name only.
+    let raw = export(&card(5), "raw", 5, "").unwrap();
+    let l = open(&raw, "BISCPS-10059PRO-00").unwrap();
+    assert_eq!(l["saves"][0]["other_release"], true);
+    assert_eq!(l["saves"][0]["legaia"], false);
+    assert_eq!(open(&raw, "").unwrap()["saves"][0]["legaia"], true);
 }

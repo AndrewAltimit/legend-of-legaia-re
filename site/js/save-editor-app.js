@@ -77,6 +77,11 @@
     state.listing = JSON.parse(m.save_editor_open(state.edited, state.rawName));
   }
 
+  function pickFirst() {
+    var first = (state.listing.saves || []).filter(function (s) { return s.legaia; })[0];
+    state.block = first ? first.block : null;
+  }
+
   function setEdit(block, field, value) {
     var prev = state.edits.slice();
     state.edits = state.edits.filter(function (e) {
@@ -160,7 +165,9 @@
         : '.');
     if (!l.nameless) return;
     /* A card names its saves by release, and the console lists its own only. */
+    var listed = l.releases.some(function (r) { return state.rawName.indexOf(r.code) > 0; });
     el.innerHTML += ' <label>This file does not say which release the save is from. Release: <select id="se-release">'
+      + (listed ? '' : '<option selected disabled>' + esc(state.rawName) + ', by its file name</option>')
       + l.releases.map(function (r) {
         return '<option value="' + r.code + '"' + (state.rawName.indexOf(r.code) > 0 ? ' selected' : '') + '>' + esc(r.label) + '</option>';
       }).join('') + '</select></label>';
@@ -451,8 +458,7 @@
       state.edits = [];
       state.originalListing = JSON.parse(state.mod.save_editor_open(state.original, state.rawName));
       recompute();
-      var first = (state.listing.saves || []).filter(function (s) { return s.legaia; })[0];
-      state.block = first ? first.block : null;
+      pickFirst();
       $('se-target').value = '';
       render();
       var n = (state.listing.saves || []).filter(function (s) { return s.legaia; }).length;
@@ -533,6 +539,7 @@
       if (e.target.id !== 'se-release') return;
       state.rawName = (e.target.value.indexOf('SCUS') === 0 ? 'BA' : 'BE') + e.target.value + 'PRO-00';
       recompute();
+      if (!state.block) pickFirst();
       render();
     });
     $('se-warnings').addEventListener('click', function (e) {

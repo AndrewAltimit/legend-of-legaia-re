@@ -23,7 +23,7 @@ use legaia_save::card::{
     RETAIL_COINS_OFFSET, RETAIL_GAME_DATA_OFFSET, RETAIL_GOLD_OFFSET, RETAIL_INVENTORY_OFFSET,
     RETAIL_SUMMARY_COUNT_OFFSET, RETAIL_SUMMARY_HP_CUR_ROW, RETAIL_SUMMARY_IDS_OFFSET,
     RETAIL_SUMMARY_LEVELS_OFFSET, RETAIL_SUMMARY_MEMBERS_MAX, RETAIL_SUMMARY_MP_CUR_ROW,
-    legaia_save_number, read_retail_location_name, read_retail_play_counter,
+    legaia_save_number, names_a_legaia_save, read_retail_location_name, read_retail_play_counter,
     read_retail_present_party, read_retail_scene_label, restamp_sc_block_checksum, save_clock_hz,
     sc_block_checksum_valid,
 };
@@ -559,7 +559,6 @@ pub fn open(bytes: &[u8], raw_name: &str) -> Result<Value> {
     let mut saves = Vec::new();
     let mut nameless = false;
     for save in view.saves(bytes)? {
-        let legaia = is_legaia(&view, &save);
         nameless |= is_nameless(&view, &save);
         let name = if is_nameless(&view, &save) {
             raw_name
@@ -567,12 +566,16 @@ pub fn open(bytes: &[u8], raw_name: &str) -> Result<Value> {
             &save.product_code
         };
         let release = release_of(name);
+        // A raw save whose file says a release nobody read is no more
+        // editable than the same save on a card.
+        let unread = release.is_none() && !name.is_empty() && names_a_legaia_save(name);
+        let legaia = is_legaia(&view, &save) && !unread;
         let mut entry = json!({
             "block": save.block,
             "product_code": save.product_code,
             "legaia": legaia,
             // The game, in a release whose saves have not been read.
-            "other_release": !legaia && save.is_legaia(),
+            "other_release": unread && save.has_sc_magic,
             "release": release.map(|(_, label)| label),
             "exe": release.map(|(code, _)| exe_of(code)),
         });
