@@ -4312,13 +4312,6 @@ changes = [
 ]
 
 [[loosening]]
-file = "scripts/ci/audio-pcm-baseline.json"
-reason = "The music behind the fight starts 0.15 s ahead of the recording's: the port prices a frame retail measures at 535 hblanks under its two-vsync edge, so the fight ends about 6 vsyncs sooner. The other 0.10 s was the scorer's, which put a 59.826 Hz recording against a 60 Hz film. The sound itself scores as it did."
-changes = [
-  ["states/noa_levelup_fight_pre/mix_lag", 0.1, 0.25],
-]
-
-[[loosening]]
 file = "scripts/ci/retail-compare-baseline.json"
 reason = "The port plays this fight from its start on its own rolls to the matching moment, and the battle timing changes moved that course. A dozen pixels of 71680 differ; the film taken from the same state is retail's in every frame."
 changes = [
@@ -4420,4 +4413,12 @@ file = "scripts/ci/cutscene-story-baseline.json"
 reason = "Two vsyncs of a shot whose frames cost 716 to 728 hblanks, on the edge of the fourth vsync, since record ops are priced by arm. On retail's own steps the camera is never off."
 changes = [
   ["films/conc3_ceremony/camera", 1172, 1174],
+]
+
+[[loosening]]
+file = "scripts/ci/audio-pcm-baseline.json"
+reason = "A report-only value that stayed at its old reading when the row it belongs to (`cast_corr`, 0.453) was accepted: on the port's own frame price Zenoir's cues stand up to 4 vsyncs from the Mednafen recording's, the edge of the search each half second gets. On the recording's frame steps both read 0.998 and above."
+changes = [
+  ["states/zenoir_summon_mid_cast/piece_cast_core_corr", 0.9998, 0.2097],
+  ["states/zenoir_summon_mid_cast/piece_cast_corr", 0.9983, 0.2103],
 ]
