@@ -681,14 +681,22 @@ impl World {
         } else {
             None
         };
+        // PCSX-Redux's: the line was fitted on frames with no read under them,
+        // and the grounded table holds the read itself.
+        let end_read = self
+            .end_read_in_frame()
+            .filter(|_| !derived && !self.escape_exit_on_table());
         let with_me = |w: u16| {
             use legaia_engine_battle_loop::console_cost as cc;
             let mut w = with_me(w);
             if births > 0 {
                 w = cc::with_added_work(w, births);
             }
-            if let Some(first) = sectors {
-                w = cc::with_read_sectors(w, first);
+            if let Some(read) = end_read {
+                w = read.lengthen(w);
+            }
+            if let Some((first, count)) = sectors {
+                w = cc::with_read_sectors(w, first, count);
             }
             w
         };
@@ -1059,27 +1067,17 @@ impl World {
     /// packets (`hud_packets`, negative where the census holds no surface
     /// count: a strike's HUD), the pass's `"ME"` decodes and the scanline
     /// wash.
-    /// Whether this pass starts one of the battle end's data reads
-    /// (`frame_clock::battle_end_read_starts`), advancing the track.
-    fn battle_end_read_starts_now(&mut self, state: u8, passes: u8) -> bool {
-        use legaia_engine_battle::victory::VictoryPhase as P;
-        let stage = match self.battle.victory.as_ref() {
-            Some(v) => match v.phase {
-                P::Loading { .. } if !v.stream_cleared => 2,
-                P::Loading { .. } => 3,
-                P::Results { .. } => 4,
-                P::Exit { .. } => 5,
-            },
-            None if state == 0x51 && passes == 0 => 1,
-            None if state == 0x51 => self.battle.end_read_track.stage.min(1),
-            None => 0,
-        };
-        let step = self.battle_frame_step();
-        legaia_engine_battle_loop::frame_clock::battle_end_read_starts(
-            &mut self.battle.end_read_track,
-            stage,
-            step,
-        )
+    /// Whether this pass starts one of the battle end's data reads: the Done
+    /// band's side-band read on its first pass, then every read the results
+    /// sequencer issues (`BattleState::end_read`).
+    fn battle_end_read_starts_now(&self, state: u8, passes: u8) -> bool {
+        match self.battle.victory {
+            Some(_) => self
+                .battle
+                .end_read
+                .is_some_and(|r| r.at == self.clock.display_frames),
+            None => state == 0x51 && passes == 0,
+        }
     }
 
     /// The action state whose arm the pass being priced ran. The push stands
@@ -1101,7 +1099,9 @@ impl World {
         }
     }
 
-    /// Whether this pass is an escape's exit priced on the grounded table
+    /// Whether this pass is a run action's (`0x64..=0x67`: the party turning
+    /// and running, whose frames hold no strike the line was fitted on) or an
+    /// escape's exit priced on the grounded table
     /// ([`WorldToggles::battle_escape_exit_table`](crate::world::WorldToggles::battle_escape_exit_table)):
     /// its cycles are PCSX-Redux's, so on that timing alone.
     fn escape_exit_on_table(&self) -> bool {
@@ -1109,7 +1109,10 @@ impl World {
         self.toggles.battle_escape_exit_table
             && self.toggles.battle_cd_timing
                 == legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
-            && self.battle_end_frame() == Some(EndFrame::Escape)
+            && match self.battle_end_frame() {
+                Some(end) => end == EndFrame::Escape,
+                None => matches!(self.battle_ctx.action_state, 0x64..=0x67),
+            }
     }
 
     /// The battle's end as the grounded table prices it, once the signal is
@@ -1195,7 +1198,7 @@ impl World {
             // The side-band applier's stage (`ctx[+0x276]`) with no clip
             // holding its read back (`tick_sideband_token`).
             side_band_read: self.battle_ctx.menu_open != 0 && self.audio.battle_xa_busy_frames == 0,
-            side_band_slot: self.side_band_slot_in_frame(),
+            side_band_slot: self.side_band_slot_in_frame().or(self.end_read_in_frame()),
             table_words: match self.battle.waited_table_words {
                 // A fight's first priced pass stands on its own table.
                 0 => gc::table_words(units),
@@ -1222,7 +1225,7 @@ impl World {
     /// (`grounded_cost::SELECTOR_SEEK_CYCLES`,
     /// `WorldToggles::battle_selector_seek_cost`), a cued clip's own
     /// (`grounded_cost::CLIP_SEEK_ISSUE_CYCLES`) and a battle end's data
-    /// read (`frame_clock::battle_end_read_starts`: the stream request, the
+    /// read (`BattleState::end_read`: the stream request, the
     /// teardown staging and its streamer's reads), which is the same three
     /// commands a side-band slot's issue is
     /// (`grounded_cost::SIDE_BAND_ISSUE_CYCLES`) and is left to the slot
@@ -1242,6 +1245,7 @@ impl World {
         let end_read = if self.battle.end_read_issue
             && self.toggles.battle_sideband_sector_cost
             && self.side_band_slot_in_frame().is_none()
+            && self.end_read_priced().is_none()
         {
             gc::SIDE_BAND_ISSUE_CYCLES
         } else {
@@ -1355,16 +1359,54 @@ impl World {
         });
         Some(legaia_engine_battle_loop::grounded_cost::SideBandSlot {
             second_sector,
+            sectors: legaia_engine_battle_loop::grounded_cost::SIDE_BAND_SLOT_SECTORS as u32,
             issues: st.issue == Some(start),
         })
+    }
+
+    /// The battle end's read against the pass being priced, on PCSX-Redux's
+    /// drive ([`Self::side_band_slot_in_frame`]'s law).
+    fn end_read_in_frame(&self) -> Option<legaia_engine_battle_loop::grounded_cost::SideBandSlot> {
+        use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if self.toggles.battle_cd_timing != CdTiming::PcsxRedux {
+            return None;
+        }
+        let read = self.end_read_priced()?;
+        // The sequencer's passes are priced on their own first tick; the
+        // frame starts the action SM notes stand still under the signal.
+        let start = self.clock.display_frames;
+        Some(legaia_engine_battle_loop::grounded_cost::SideBandSlot {
+            second_sector: Some(
+                (read.at as i64 - start as i64) * cd::PCSX_VSYNC_CYCLES as i64
+                    + (read.sent + cd::PCSX_READ_SECOND_SECTOR_CYCLES) as i64,
+            ),
+            sectors: read.sectors,
+            issues: read.at == start,
+        })
+    }
+
+    /// The latest read of the end sequence, while one runs.
+    fn end_read_priced(&self) -> Option<legaia_engine_battle_loop::frame_clock::EndRead> {
+        self.battle
+            .end_read
+            .filter(|_| self.battle.victory.is_some() && self.toggles.battle_sideband_sector_cost)
     }
 
     /// Where the first sector of the side-band slot in flight stands against
     /// the pass being priced, in cycles past its start, on a drive that takes
     /// time to seek (a console's, Mednafen's). `None` with no slot being read
     /// and behind a sounding clip, which sends the read back to its request.
-    fn console_slot_first_sector(&self) -> Option<i64> {
+    fn console_slot_first_sector(&self) -> Option<(i64, u64)> {
         use legaia_engine_battle_vm::battle_cd_drive as cd;
+        if let Some(read) = self.end_read_priced() {
+            let (head, lba) = read.place?;
+            let start = self.clock.display_frames;
+            return Some((
+                (read.at as i64 - start as i64) * cd::CONSOLE_VSYNC_CYCLES as i64
+                    + cd::seeking_first_sector_cycles(head, lba) as i64,
+                u64::from(read.sectors),
+            ));
+        }
         let st = self.casting.sideband_turn_passes?;
         if !self.toggles.battle_sideband_sector_cost
             || self.battle_ctx.menu_open == 0
@@ -1373,10 +1415,11 @@ impl World {
             return None;
         }
         let (head, read, start) = (st.head?, st.issue?, self.battle.frame_start_ticks[0]?);
-        Some(
+        Some((
             (read as i64 - start as i64) * cd::CONSOLE_VSYNC_CYCLES as i64
                 + cd::seeking_first_sector_cycles(head, st.lba) as i64,
-        )
+            legaia_engine_battle_loop::grounded_cost::SIDE_BAND_SLOT_SECTORS,
+        ))
     }
 
     fn derived_battle_work(

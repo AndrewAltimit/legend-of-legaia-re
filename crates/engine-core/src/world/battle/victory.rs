@@ -62,10 +62,10 @@
 //! SM's `BattleComplete` used to call `finish_battle` on the spot, and
 //! [`World::tick_battle_end_sequence`] walks it one retail frame per tick
 //! while the scene stays in [`SceneMode::Battle`]. The two CD-bound waits are
-//! one constant per drive, `VICTORY_LOAD_FRAMES` on PCSX-Redux's timing and
-//! `VICTORY_LOAD_FRAMES_SEEKING` on a console's or Mednafen's
-//! (`WorldToggles::battle_cd_timing`) - the engine streams nothing, so the
-//! measured span is kept as a hold rather than modelled as a drive. The hero
+//! their reads' lengths under each drive's law
+//! (`WorldToggles::battle_cd_timing`), or one constant per drive
+//! (`VICTORY_LOAD_FRAMES`, `VICTORY_LOAD_FRAMES_SEEKING`) where the
+//! `monster.snd` table is not installed. The hero
 //! voice clip is the pose's `monster.snd` bank
 //! ([`VictorySequence::voice_bank`]), which both hosts stage over slot 7
 //! from the sequence's arming (`World::battle_monster_sound_banks`); the pose
@@ -87,6 +87,11 @@
 use super::*;
 use legaia_engine_battle::battle_events::BattleSfxCue;
 use legaia_engine_battle::victory::*;
+
+/// Where a flee leaves the head: the seek-ahead selector's voice file.
+fn voice_file_head() -> u32 {
+    legaia_engine_battle_vm::battle_cd_drive::XA_FILE_LBA[0]
+}
 
 /// The yaw counter `ctx[+0x6DA]` the annihilated arm's results frame stores
 /// (`li v0,0x7c0` at `0x8004F920`).
@@ -116,6 +121,7 @@ impl World {
             return;
         }
         let cause = self.battle.end.unwrap_or(BattleEndCause::MonsterWipe);
+        self.battle.end_read = None;
         // The load hold is three CD waits, so its length is the drive's:
         // PCSX-Redux's answers a seek at once, a console's and Mednafen's
         // take the seeks' time ([`victory_load_window`]).
@@ -155,8 +161,9 @@ impl World {
             reward_wait: 0,
             // A flee's exit waits out the teardown staging's read; the
             // port's instant loads skip it with the other load holds.
-            teardown_load: (cause == BattleEndCause::Escaped && !self.toggles.skip_load_holds)
-                .then(|| TeardownLoad::new(seeking)),
+            teardown_load: (cause == BattleEndCause::Escaped)
+                .then(|| self.teardown_staging(voice_file_head()))
+                .flatten(),
             head_request_up: None,
             face_counter: 0,
         };
@@ -219,12 +226,29 @@ impl World {
         seq.pose_id = self.pick_victory_pose(seq.pose_actor);
         // ... and streams the pose's voice into VAB slot 7.
         seq.voice_bank = self.victory_voice_bank(seq.pose_actor, seq.pose_id);
-        // ... whose read is the clip bank's own span, so on a drive that
-        // answers a seek at once the hold's first wait is that read's length
-        // and the second read starts behind it.
-        if let Some(sectors) = self.victory_clip_sectors(seq.voice_bank) {
-            seq.rest_after_pick = victory_cd_wait_vsyncs(sectors);
-            seq.reward_wait = victory_cd_wait_vsyncs(VICTORY_REWARD_READ_SECTORS);
+        // ... whose read is the clip bank's own span, so the hold's first
+        // wait is that read's length and the second read starts behind it.
+        if let Some((lba, sectors)) = self.victory_clip_read(seq.voice_bank) {
+            let head = victory_stream_end_lba(self.victory_seat_char(seq.pose_actor));
+            let end = lba + u32::from(sectors);
+            if self.end_drive_seeks() {
+                seq.rest_after_pick = victory_cd_wait_seeking(head, lba, sectors, 0);
+                // Phase 2 starts the second read behind the clip's transfer.
+                let transfer = self.victory_clip_body(seq.voice_bank).map_or(
+                    0,
+                    legaia_engine_battle_loop::console_cost::spu_bank_transfer_cycles,
+                );
+                seq.reward_wait = victory_cd_wait_seeking(
+                    end,
+                    REWARD_BANK_LBA,
+                    VICTORY_REWARD_READ_SECTORS,
+                    transfer,
+                );
+            } else {
+                seq.rest_after_pick = victory_cd_wait_vsyncs(sectors);
+                seq.reward_wait = victory_cd_wait_vsyncs(VICTORY_REWARD_READ_SECTORS);
+            }
+            self.start_end_read(head, lba, u32::from(sectors));
         }
         // ... and, under the Close camera, pulls the framing depth in
         // (`0x8004ED04..0x8004ED48`).
@@ -239,10 +263,79 @@ impl World {
         // reads are timed apart; a one-span hold has no such pass, and keeps
         // its work here.
         if seq.reward_wait == 0 {
-            self.stage_victory_sequencer_work(
-                legaia_engine_battle_loop::frame_clock::VICTORY_BANK_PASS_WORK,
-            );
+            self.stage_voice_bank_install(seq.voice_bank);
         }
+    }
+
+    /// Phase 2's bank install (`FUN_8001E54C(7, ..)` at `0x8004ED68`): the
+    /// pass's own work and the clip's transfer to the SPU.
+    fn stage_voice_bank_install(&mut self, bank: Option<u16>) {
+        let transfer = self.victory_clip_body(bank);
+        self.stage_victory_sequencer_work(
+            legaia_engine_battle_loop::frame_clock::VICTORY_BANK_PASS_WORK
+                + self.spu_bank_wait(transfer),
+        );
+    }
+
+    /// The VAG bodies' bytes of the clip in `monster.snd` bank `bank`.
+    fn victory_clip_body(&self, bank: Option<u16>) -> Option<u32> {
+        let bodies = self.tables.monster_snd_bodies.as_ref()?;
+        bodies.get(usize::from(bank?)).copied()
+    }
+
+    /// How far into a pass of `step` vsyncs the load hold's waits start and
+    /// poll ([`victory_wait_from_pass`]): PCSX-Redux's recordings read it as
+    /// the pass's own length less one, Mednafen's as nothing.
+    fn load_poll_depth(&self, step: u8) -> u8 {
+        if self.end_drive_seeks() { 0 } else { step }
+    }
+
+    /// The hblanks a pass stands in `SsVabTransCompleted(1)` on a sound bank
+    /// whose VAG bodies are `bytes` long. PCSX-Redux finishes the transfer
+    /// inside the call.
+    ///
+    /// REF: FUN_8002630C
+    fn spu_bank_wait(&self, bytes: Option<u32>) -> u16 {
+        use legaia_engine_battle_loop::console_cost as cc;
+        match bytes {
+            Some(n) if self.end_drive_seeks() => cc::hblanks(cc::spu_bank_transfer_cycles(n)),
+            _ => 0,
+        }
+    }
+
+    /// The drive under the fight takes time to seek (a console's, Mednafen's).
+    fn end_drive_seeks(&self) -> bool {
+        self.toggles.battle_cd_timing != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
+    }
+
+    /// The teardown staging with the head at `head`, or `None` where the port
+    /// skips its load holds.
+    fn teardown_staging(&self, head: u32) -> Option<TeardownLoad> {
+        (!self.toggles.skip_load_holds).then(|| {
+            TeardownLoad::new(self.end_drive_seeks().then(|| TeardownSeek {
+                head,
+                scene_lba: self.tables.scene_lba.unwrap_or(0),
+            }))
+        })
+    }
+
+    /// Note a read the results sequencer issues on this pass, whose sectors
+    /// the passes under it pay for (`BattleState::end_read`).
+    fn start_end_read(&mut self, head: u32, lba: u32, sectors: u32) {
+        self.note_end_read(
+            self.end_drive_seeks().then_some((head, lba)),
+            sectors,
+            legaia_engine_battle_loop::grounded_cost::END_READ_AT_CYCLES,
+        );
+    }
+
+    fn note_end_read(&mut self, place: Option<(u32, u32)>, sectors: u32, sent: u64) {
+        self.battle.end_read = Some(legaia_engine_battle_loop::frame_clock::EndRead {
+            at: self.clock.display_frames,
+            sent,
+            sectors,
+            place,
+        });
     }
 
     /// The results sequencer's own work on one of its heavy passes, priced
@@ -255,8 +348,8 @@ impl World {
         // clock: the retail interpreter runs the two passes of
         // `party_battle_vahn_string_pre`'s end `31` and `33` hblanks over
         // their neighbours there, the decode left out. What Mednafen's own
-        // frames hold past that is the sound bank's SPU transfer, the
-        // machine's wait and no work of the pass.
+        // frames hold past that is the sound bank's SPU transfer
+        // ([`Self::spu_bank_wait`]).
         if self.toggles.battle_me_decode_cost && self.toggles.battle_sm_frame_cadence {
             self.battle.sequencer_work = self.battle.sequencer_work.saturating_add(work);
         }
@@ -326,24 +419,19 @@ impl World {
         legaia_game_tables::victory_pose::victory_voice_bank(table, char_id, pose?)
     }
 
-    /// The voice clip's read length in sectors, on PCSX-Redux's drive with the
-    /// `monster.snd` index table installed: `None` on a seeking drive, whose
-    /// hold stays the one measured span ([`victory_rest_window`]), and
-    /// disc-free. A bank past the count reads on in retail (the bound only
+    /// Where the voice clip opens on the disc and its length in sectors, with
+    /// the `monster.snd` index table installed; `None` disc-free, whose hold
+    /// stays the one measured span ([`victory_rest_window`]). A bank past the count reads on in retail (the bound only
     /// prints); a span off the end of the resident block, or one too long
     /// to be a clip, is left unpriced.
     ///
     /// REF: FUN_8003E104 (`subu s1,v1,s0` at `0x8003E1DC`, the read's sectors;
     /// the kernel is `vab_multi_bank::bank_read`)
-    fn victory_clip_sectors(&self, bank: Option<u16>) -> Option<u16> {
-        if self.toggles.battle_cd_timing
-            != legaia_engine_battle_loop::frame_clock::CdTiming::PcsxRedux
-        {
-            return None;
-        }
+    fn victory_clip_read(&self, bank: Option<u16>) -> Option<(u32, u16)> {
         let index = self.tables.monster_snd_index.as_ref()?;
         let read = legaia_container_formats::vab_multi_bank::bank_read(index, u32::from(bank?))?;
-        u16::try_from(read.sectors).ok().filter(|&n| n <= 0x7FFF)
+        let sectors = u16::try_from(read.sectors).ok().filter(|&n| n <= 0x7FFF)?;
+        Some((MONSTER_SND_LBA.wrapping_add(read.start_sector), sectors))
     }
 
     /// Phase 0's pose pick (`0x8004E78C..0x8004EAF0`) for `seat`.
@@ -396,9 +484,38 @@ impl World {
         let teardown_reading = seq.teardown_load.is_some();
         if let Some(load) = seq.teardown_load.as_mut() {
             load.tick();
-            if self.battle.pass_step() != 0 && !load.step(self.audio.battle_xa_busy_frames != 0) {
-                seq.teardown_load = None;
+            if self.battle.pass_step() != 0 {
+                if !load.step(self.audio.battle_xa_busy_frames != 0) {
+                    seq.teardown_load = None;
+                } else if load.waited == 0 {
+                    let (place, sectors) = (load.place, load.sectors);
+                    self.note_end_read(
+                        place,
+                        sectors,
+                        legaia_engine_battle_loop::grounded_cost::END_READ_AT_CYCLES,
+                    );
+                }
             }
+        }
+        // The win pose's archive: the transfer SM issues its read on the pass
+        // behind the one that raised the request.
+        if self.battle.pass_step() != 0
+            && seq.head_request_up.is_none()
+            && seq.side_band_request_up()
+        {
+            let char_id = self.victory_seat_char(seq.pose_actor);
+            let lba = victory_stream_lba(char_id);
+            let place = self.end_drive_seeks().then(|| {
+                (
+                    self.voice_seek_head_at_victory(victory_stream_end_lba(char_id)),
+                    lba,
+                )
+            });
+            self.note_end_read(
+                place,
+                victory_stream_end_lba(char_id) - lba,
+                legaia_engine_battle_loop::grounded_cost::SIDE_BAND_READ_AT_CYCLES,
+            );
         }
         if let Some(live) = self.battle.victory.as_mut() {
             live.teardown_load = seq.teardown_load;
@@ -428,7 +545,7 @@ impl World {
                     if pass {
                         frames_left = legaia_engine_battle::victory::victory_wait_from_pass(
                             seq.rest_after_pick,
-                            self.battle.pass_step(),
+                            self.load_poll_depth(self.battle.pass_step()),
                         ) + 1;
                     }
                 }
@@ -446,7 +563,7 @@ impl World {
                 // The pass's own depth into its vsyncs comes off the count
                 // ([`victory_wait_from_pass`]).
                 let polled = if seq.phase_zero_ran {
-                    1 + u16::from(self.battle.pass_step())
+                    1 + u16::from(self.load_poll_depth(self.battle.pass_step()))
                 } else {
                     1
                 };
@@ -459,13 +576,18 @@ impl World {
                     // installs the voice bank (`jal 0x8001E54C` at
                     // `0x8004ED68`) and starts the second read, which
                     // phase 4 waits out.
-                    self.stage_victory_sequencer_work(
-                        legaia_engine_battle_loop::frame_clock::VICTORY_BANK_PASS_WORK,
-                    );
+                    self.stage_voice_bank_install(seq.voice_bank);
+                    if let Some((lba, sectors)) = self.victory_clip_read(seq.voice_bank) {
+                        self.start_end_read(
+                            lba + u32::from(sectors),
+                            REWARD_BANK_LBA,
+                            u32::from(VICTORY_REWARD_READ_SECTORS),
+                        );
+                    }
                     seq.phase = VictoryPhase::Loading {
                         frames_left: legaia_engine_battle::victory::victory_wait_from_pass(
                             seq.reward_wait,
-                            self.battle.pass_step(),
+                            self.load_poll_depth(self.battle.pass_step()),
                         ),
                     };
                     seq.reward_wait = 0;
@@ -489,7 +611,9 @@ impl World {
                 // (`0x8004F770..0x8004F77C`); between passes it stands.
                 let step = self.battle.pass_step();
                 let hold = hold.saturating_add(u16::from(step));
-                if step != 0 && hold >= VICTORY_RESULTS_HOLD_FRAMES {
+                // ... and with the teardown staging through, whose byte the
+                // pass before stored (`lbu v0,0xb(a0)` at `0x8004F784`).
+                if step != 0 && hold >= VICTORY_RESULTS_HOLD_FRAMES && !teardown_reading {
                     // The exit fade (`0x8004F7B4..0x8004F7F0` / the wipe
                     // twin at `0x8004FB1C`): the same kind-2 template the
                     // escape teardown spawns - `B - F`, black -> white, a
@@ -629,9 +753,17 @@ impl World {
             BattleEndCause::MonsterWipe => {
                 // The spoils and the reward windows' build: the sequencer's
                 // heaviest pass after phase 0's.
+                // Phase 4 installs the reward bank ahead of it (`jal
+                // 0x8001E54C` at `0x8004EDC4`).
                 self.stage_victory_sequencer_work(
-                    legaia_engine_battle_loop::frame_clock::VICTORY_RESULTS_PASS_WORK,
+                    legaia_engine_battle_loop::frame_clock::VICTORY_RESULTS_PASS_WORK
+                        + self.spu_bank_wait(self.tables.reward_bank_body),
                 );
+                // The results pass raises `ctx[+0xC]` to `2` on its way out
+                // (`0x8004F84C..0x8004F8B0`), and the next one ticks the
+                // staging's first state.
+                seq.teardown_load =
+                    self.teardown_staging(REWARD_BANK_LBA + u32::from(VICTORY_REWARD_READ_SECTORS));
                 // `FUN_8003CE08(0x35)` + the round bump (`0x8004EEE4`).
                 self.system_flag_set(VICTORY_STORY_FLAG);
                 self.advance_battle_mode();

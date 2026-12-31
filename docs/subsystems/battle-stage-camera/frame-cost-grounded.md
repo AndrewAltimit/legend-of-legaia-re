@@ -362,10 +362,10 @@ seven films. The HUD keeps the plaques linked and adds the end's own windows
 
 Two of the battle end's passes carry work no census count reads, and the table takes both from
 where the fitted leaves already price them. A pass that starts one of the end's data reads (the
-stream request, the teardown staging and its streamer's reads,
-`frame_clock::battle_end_read_starts`) sends `CdlSetloc`, `CdlSetmode`, `CdlReadN`, the three
-commands a side-band slot's issue is, and pays the issue's cycles
-(`grounded_cost::SIDE_BAND_ISSUE_CYCLES`) where no slot stands. The results sequencer's heavy
+stream request, the voice clip, the reward bank, the teardown staging's six) sends `CdlSetloc`,
+`CdlSetmode`, `CdlReadN`, the three commands a side-band slot's issue is, and pays the issue's
+cycles (`grounded_cost::SIDE_BAND_ISSUE_CYCLES`); the passes behind it pay for the sectors that land
+in them ([their schedule](frame-cost-fight-offset.md#cd-reads-at-the-end-of-a-battle)). The results sequencer's heavy
 passes (`World::stage_victory_sequencer_work`: the voice banks' install, the reward commit) add their own
 work to the pass in flight. Grade `capture`. The end films are in the [case
 notes](frame-cost-case-notes.md#battle-end-films).

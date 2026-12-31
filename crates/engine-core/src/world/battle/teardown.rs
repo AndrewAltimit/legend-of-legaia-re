@@ -155,6 +155,7 @@ impl World {
         self.expansion_end_battle();
         self.run_rules_end_battle();
         self.battle.victory = None;
+        self.battle.end_read = None;
         // The fade actor dies with the battle scene: the held black of the
         // exit / escape template (`holds_at_end`) comes down here, never in
         // the world tick. A wipe to the title keeps it: the screen stays
@@ -589,6 +590,7 @@ impl World {
             return;
         }
         self.battle.victory = None;
+        self.battle.end_read = None;
         self.battle.end = None;
         self.battle.loot_applied = false;
         self.expansion_end_battle();

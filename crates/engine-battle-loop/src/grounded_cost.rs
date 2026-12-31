@@ -590,6 +590,21 @@ pub const SIDE_BAND_ISSUE_CYCLES: u64 = 20_444;
 /// `--cd-trace` recordings (Hyper Elbow's, Side Kick's) is sent `39_843` and
 /// `38_109` cycles past the frame's `VSync` return.
 pub const SIDE_BAND_READ_AT_CYCLES: u64 = 39_000;
+/// Where a battle end's read command goes out in its frame: the results
+/// sequencer stands at the head of the pass, ahead of the actor walk, so its
+/// loader sends the `CdlSetloc` `16_273` to `17_250` cycles past the frame's
+/// `VSync` return on a flee's `--cd-trace` recording.
+///
+/// REF: FUN_80025358
+pub const END_READ_AT_CYCLES: u64 = 16_700;
+/// What a read's last sector costs over the sectors before it
+/// ([`SIDE_BAND_SECTOR_IRQ_CYCLES`]): the poller `FUN_8003EF14` sends the
+/// `CdlPause` from inside the data-ready interrupt (`729` cycles), and the
+/// command's acknowledge and completion each raise one of their own (`2773`
+/// and `2870`). The same on all seven reads of a flee's recording.
+///
+/// REF: FUN_8003EF14, FUN_8005DAB0
+pub const READ_PAUSE_IRQ_CYCLES: u64 = 6_372;
 /// Cycles between two sectors of a double-speed read (`150` a second).
 pub const SIDE_BAND_SECTOR_PERIOD_CYCLES: u64 = 33_868_800 / 150;
 /// Sectors of one side-band slot (`0x10800` bytes).
@@ -612,9 +627,54 @@ pub struct SideBandSlot {
     /// first behind the drive's wait (negative once the sectors are
     /// landing); `None` while no read is issued.
     pub second_sector: Option<i64>,
+    /// Sectors of the read, the first included.
+    pub sectors: u32,
     /// The frame's own transfer SM issues the read
     /// ([`SIDE_BAND_ISSUE_CYCLES`]).
     pub issues: bool,
+}
+
+impl SideBandSlot {
+    /// A frame another table prices at `work` hblanks, with the read's
+    /// commands and the sectors that land inside it: each lengthens the
+    /// frame, which can bring the next one in.
+    pub fn lengthen(&self, work: u16) -> u16 {
+        let issue = if self.issues {
+            SIDE_BAND_ISSUE_CYCLES
+        } else {
+            0
+        };
+        let mut irqs = 0;
+        loop {
+            let added = crate::derived_cost::hblanks(issue + irqs) as u16;
+            let longer = crate::frame_clock::with_uncounted_work(
+                work,
+                added,
+                crate::frame_clock::CdTiming::PcsxRedux,
+            );
+            let landed = self.sector_irq_cycles(
+                u64::from(longer) * crate::derived_cost::PCSX_CYCLES_PER_HBLANK_NUM
+                    / crate::derived_cost::PCSX_CYCLES_PER_HBLANK_DEN,
+            );
+            if landed <= irqs {
+                return longer;
+            }
+            irqs = landed;
+        }
+    }
+
+    /// The interrupts of the sectors that land inside the frame's first `len`
+    /// cycles, the last one's `CdlPause` among them.
+    pub fn sector_irq_cycles(&self, len: u64) -> u64 {
+        let (Some(second), Some(rest @ 1..)) = (self.second_sector, self.sectors.checked_sub(1))
+        else {
+            return 0;
+        };
+        let rest = u64::from(rest);
+        let last = second + (rest as i64 - 1) * SIDE_BAND_SECTOR_PERIOD_CYCLES as i64;
+        side_band_sectors_in(second, len, rest) * SIDE_BAND_SECTOR_IRQ_CYCLES
+            + side_band_sectors_in(last, len, 1) * READ_PAUSE_IRQ_CYCLES
+    }
 }
 
 /// Of `sectors` in a row whose first lands `first` cycles into the frame,
@@ -1345,14 +1405,9 @@ pub fn frame_terms(u: &DerivedUnits, w: &GroundedWorld) -> GroundedTerms {
                 };
             let mut sectors = 0;
             loop {
-                let total = with_scored_interrupts(
-                    work + fixed + sectors * SIDE_BAND_SECTOR_IRQ_CYCLES,
-                    w.open_score,
-                    &w.blank_score,
-                );
-                let landed = slot.second_sector.map_or(0, |second| {
-                    side_band_sectors_in(second, total, SIDE_BAND_SLOT_SECTORS - 1)
-                });
+                let total =
+                    with_scored_interrupts(work + fixed + sectors, w.open_score, &w.blank_score);
+                let landed = slot.sector_irq_cycles(total);
                 if landed <= sectors {
                     break total - work;
                 }
@@ -1774,6 +1829,7 @@ mod tests {
                     side_band_read: true,
                     side_band_slot: Some(SideBandSlot {
                         second_sector,
+                        sectors: 33,
                         issues,
                     }),
                     ..Default::default()

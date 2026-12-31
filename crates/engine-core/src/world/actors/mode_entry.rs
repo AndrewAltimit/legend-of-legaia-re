@@ -353,6 +353,7 @@ impl World {
         // result windows' raise belong to the same sequence.
         // REF: FUN_80055B6C
         self.battle.victory = None;
+        self.battle.end_read = None;
         self.battle.loot_applied = false;
         // The seek-ahead selector opens held on an idle drive, as a fresh
         // world's: the round's first pick re-arms it.

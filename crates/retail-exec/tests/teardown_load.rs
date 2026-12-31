@@ -90,7 +90,7 @@ fn the_teardown_staging_steps_as_retail_steps_it() {
         cpu.mem.wr32(STATE, 0);
         drive.now.set(0);
         drive.done_at.set(0);
-        let mut load = TeardownLoad::new(false);
+        let mut load = TeardownLoad::new(None);
         let mut ended = false;
         for pass in 0..2_000 {
             // A pass runs one to four vsyncs behind the last.

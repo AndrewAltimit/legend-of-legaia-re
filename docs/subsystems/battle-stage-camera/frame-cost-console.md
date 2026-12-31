@@ -284,14 +284,28 @@ Grade `capture` for the passes, the emulator's source for the model.
 The voice banks' install and the results frame work `31` and `33` hblanks over the
 passes beside them on this clock, without the decode. PCSX-Redux's traces read the same
 (`frame_clock::VICTORY_BANK_PASS_WORK`). The interpreter runs them with `--cd-ack`, which answers
-the drive and the SPU. Mednafen's own frames hold about `110` hblanks more on each. Both passes
-install a sound bank, a `4864`-word SPU transfer the game waits out, and the first also sends a
-read's three commands; those are the machine's waits. They are not priced here: a field
-install's transfer is ([its rate](../audio/bgm-swap.md#a-seeking-drive)), a battle's is not, so the first of the two costs `553` and raises step `3` on
-Mednafen and stays on `2` on the port. Grade `capture` (runner and Mednafen).
+the drive and the SPU, so it leaves out one wait. Both passes install a sound bank, and
+`FUN_8002630C` ends in `SsVabTransCompleted(1)` (`FUN_8006BBC8`), which spins until the bank's
+transfer to the SPU is through. The transfer moves the VAB's VAG bodies in blocks of `0x40` bytes
+(`FUN_80069B18`), and Mednafen `1.29.0` holds the channel `47` cycles behind each word it moves
+(`psx/dma.cpp`, `RunChannelI`). That is `48` cycles a word: `109.9` hblanks for the `19648` bytes of
+Noa's clip and `108.3` for the reward bank's `19344`. Mednafen's frame that installs Noa's clip costs
+`546`, against `391` to `398` around it; the work, the transfer and the read's three commands make up
+the difference. The port charges it on this clock (`console_cost::spu_bank_transfer_cycles`), off each
+bank's own size table. The author's note beside the constant puts the machine's average nearer `69`
+cycles, so a console's wait may be longer; none has been timed. PCSX-Redux ends the transfer inside the
+call and pays nothing. A field install waits the same way ([its rate](../audio/bgm-swap.md#a-seeking-drive)).
 
-The install is phase 2's, a pass behind the pick. On this clock the port runs the two phases on one
-pass, so the work stands on that one.
+The transfer moves the fight's step. On `noa_levelup_fight_pre` it puts the install at `0x1FF` or over,
+so the ring holds step `3` from there on retail and on the port, and the battle leaves for the map
+`440` vsyncs past the end signal on both.
+
+The load hold's two reads run at the drive's own law on this clock (`victory::victory_cd_wait_seeking`): the
+clip `27.1` vsyncs for twelve sectors and `24.7` for six, polled at `28` and `26`, and the reward bank
+`42.0` behind the clip's transfer, polled at `44` where the passes stay at two vsyncs and at `45` where
+they go to three. Three Mednafen recordings read `28` / `28` / `26` and `45` / `45` / `44`. The passes
+under the end's reads pay `5.5` hblanks a sector, as under a side-band slot. Grade `disassembly` for the
+transfer, the emulator's source for its rate, `capture` for the frames.
 
 A shout's commands load its own pass from its seek's end, and the port times them there. No console has been timed ([its frame cost](#a-real-consoles-frame-cost)): on hardware the rate is Mednafen's model of the cache.
 

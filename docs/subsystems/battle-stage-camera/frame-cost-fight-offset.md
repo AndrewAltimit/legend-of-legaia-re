@@ -72,7 +72,7 @@ Filmed with the grounded table, both garmel films read `.997` against `.986` and
 With the table, `rugi_flee`'s run band runs retail's `23` passes over retail's `62` vsyncs and enters `0x66` on step `2`.
 
 The exit fade `0xE4` behind it lasts `195` vsyncs on retail and `213` with every pass on the fitted line. No single pass is dear: each reads about `50` hblanks over retail's. The line's intercept holds the action machine, the separation driver and the effect walker, which do not run [behind the end signal](frame-cost-grounded.md#a-battle-ends-reads-and-its-results-frame).
-On PCSX-Redux's timing the exit's passes are therefore priced on the grounded table whatever prices the fight (`WorldToggles::battle_escape_exit_table`, on; `LEGAIA_BATTLE_ESCAPE_EXIT_TABLE=0` lowers it), and the fade lasts `200` vsyncs. The five left come from its entry pass, still on step `3`, and from later passes a few hblanks dear. On the console's timing, which play uses, the fade lasts `210`; the recording is PCSX-Redux's, so that figure has nothing of its own clock to be read against.
+On PCSX-Redux's timing the exit's passes are therefore priced on the grounded table whatever prices the fight (`WorldToggles::battle_escape_exit_table`, on; `LEGAIA_BATTLE_ESCAPE_EXIT_TABLE=0` lowers it), and so are the run band's own passes, `0x64` to `0x66`: the table reads those within `5` hblanks of retail's until the last four, where the line reads `521` and `523` against `485` and `493` and holds the exit's first sixteen passes on step `3`. With the staging's reads priced in the passes they land in ([reads at the end of a battle](#cd-reads-at-the-end-of-a-battle)), the exit lasts retail's `195` vsyncs and opens the field on retail's `rand()` word.
 
 The same subtraction taken off the fitted line at every battle end lowers `ropeway_noa_javelin_kill` (results hold `257` vsyncs for retail's `255`, image `.968` from `.999`), because the line's offset differs by fight, so only the escape is moved.
 
@@ -155,6 +155,14 @@ The reads go through the queue `FUN_8003E800`. Marks on it (`LEGAIA_CD_MARKS`) n
 
 Grade `capture`.
 
+The staging's reads are PROT 0978 (2 sectors), four strips of 16 sectors and the scene pack (145), started by the loader the port walks as `victory::TeardownLoad` ([its states](../battle-round-loop.md#escape-exit)). A flee's `--cd-trace` recording with marks prices what they put on the passes above them:
+
+- The first sector lands inside the pass that sends the command and the second `12.8` vsyncs later. The others follow one every `105` hblanks, so four or five land in a pass.
+- A sector's interrupt costs `3771` cycles. The last one costs `6372` more: the poller `FUN_8003EF14` sends `CdlPause` from inside it (`729`), and the acknowledge and the completion raise an interrupt each (`2773` and `2870`). All seven reads of the recording read the same.
+- Under the pack's read this carries the flee's passes past `508.8` hblanks, where the second vertical blank's handler adds its own. Retail's ring reads `504..534` there and holds step `3`; the port reads `502..534`.
+
+The pricing keeps the read in flight (`BattleState::end_read`, `frame_clock::EndRead`) and counts the sectors that land inside each pass (`grounded_cost::SideBandSlot`), on the grounded table and on the fitted line. On seven won films the line's distance from retail's cost dips by `3` to `12` hblanks under the pack's read when the reads are left out, and is level across the hold with them in. No step on those films changes. The win-pose archive, the voice clip and the reward bank of the load hold are priced the same way. Grade `disassembly` for the reads, `capture` for the cycles.
+
 ## The regrounded price
 
 `frame_clock::regrounded_leaf_frame_work` keeps the line's terms and grounds three of them: the grid at its walk's cycles, a shadow packet at its builder's `.15`, and each drawn body's draw, decode and tick as a term of its own (`12.1` hblanks). The rest are fitted by least squares on `619` frames of `194` fights (library battle states and states recorded inside films, with no live effect child, outside the summon and capture bands). The target is the ring entry with its interrupts and the party shortfall added back.
@@ -174,7 +182,7 @@ On the half of the fights held out of the fit, the line reads `+4.2` over with a
 
 The gain on the medallion comes from its two one-ghost `0x1F` frames, which price `712` and `715` where the line's `726` crossed the step-`4` threshold; Mednafen reads `708` and `709`, on a census that matches the interpreter's leaf by leaf on the recording's images. The stills do not move because they run on seeded steps.
 
-With the frame span fixed at an end of `6` hblanks, the ropeway's results hold and exit fade take retail's `258` and `66` under this price, which settles the span half ([the frame step](frame-step.md)). The rest is the CD reads. Priced on the passes above (`frame_clock::battle_end_read_starts`, `END_READ_START_WORK`), the battle ends score:
+With the frame span fixed at an end of `6` hblanks, the ropeway's results hold and exit fade take retail's `258` and `66` under this price, which settles the span half ([the frame step](frame-step.md)). The rest is the CD reads. Priced on the passes above (`END_READ_START_WORK`), without their sectors, the battle ends score:
 
 | Film | Compared with | Regrounded, before the span and read terms | Regrounded, with both |
 |---|---|---|---|
@@ -199,16 +207,6 @@ The `rand()` and length rows of the garmel and ropeway films still differ. Compa
   `35442` cycles where the port's `ticks` column holds `14750`. The creature's own tick is among
   what the column leaves out; the rest is not separated. The films' length does not show it. Grade
   `capture`.
-- `rugi_flee`: the return load is two vsyncs short, for want of the field's reads in the price.
-  Once the run-away succeeds the three monsters have no node, and retail runs the animation tick
-  `FUN_80047430` for the three party seats alone. Priced so, the exit's last passes read `502..506`,
-  as the retail runner's do (`498..506`), and the port leaves the battle at step `2`. The recorder's
-  ring reads `504..534` there and holds step `3`. A `--cd-trace` recording with marks shows why: the
-  exit loads five files, the last of `145` sectors, and a sector's interrupt lands every `105`
-  hblanks at about `2.5` each, four or five a pass. That carries the pass past `508.8`, where the
-  second vertical blank's handler adds its own `12` or more. The port has no schedule for these
-  reads. Charging three monster ticks that retail does not run adds `4.5` hblanks and happens to
-  reach the same step. Grade `capture`.
 - `map01_gobu_wipe`: the wipe's polled frames cost the port `1298` and `1290` hblanks. Retail's take five vsyncs, so they end past the edge at `1303`. The port takes four on each.
 
 ## Frames under a module's voice line

@@ -31,6 +31,14 @@ pub struct DiscTables {
     /// Installed by the scene host with the battle's sound inputs; `None`
     /// disc-free, where the hold keeps its one measured span.
     pub monster_snd_index: Option<Arc<[u8]>>,
+    /// The VAG bodies' bytes of each `monster.snd` bank, by bank: what an
+    /// install of one sends to the SPU. `None` disc-free.
+    pub monster_snd_bodies: Option<Arc<[u32]>>,
+    /// The same of the reward bank, PROT 0889.
+    pub reward_bank_body: Option<u32>,
+    /// Where the scene's first TOC entry opens on the disc, set at each scene
+    /// entry: the teardown staging reads its scene pack back from there.
+    pub scene_lba: Option<u32>,
     /// The inline 8-byte names the dialog's `0xC7 XX` escape splices
     /// (`0x80073F24 + XX * 8`, `FUN_80036044`): the Ra-Seru names Meta /
     /// Terra / Ozma. Indexed by `XX`; read from the disc's executable at
@@ -328,6 +336,9 @@ impl DiscTables {
             victory_pose_table: None,
             victory_voice_table: None,
             monster_snd_index: None,
+            monster_snd_bodies: None,
+            reward_bank_body: None,
+            scene_lba: None,
             inline_names: Vec::new(),
             rot_limb_table: None,
             rot_clut_windows: None,

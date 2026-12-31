@@ -42,7 +42,7 @@ fn fled_world(skip_load_holds: bool) -> World {
 /// The loader stepped every `step` vsyncs from the signal: each state store's
 /// vsync past the signal, and the vsync the loading byte clears.
 fn loading_passes(step: u16) -> (Vec<u16>, u16) {
-    let mut load = TeardownLoad::new(false);
+    let mut load = TeardownLoad::new(None);
     let mut stores = Vec::new();
     for vsync in 1u16..1000 {
         load.tick();
@@ -130,5 +130,46 @@ fn the_ports_instant_loads_leave_on_the_fade() {
     assert!(
         ticks <= VICTORY_EXIT_PHASE + 2,
         "the fade's {VICTORY_EXIT_PHASE:#x} phases, not {ticks} ticks"
+    );
+}
+
+/// A won fight's results arm runs the same staging behind its results frame
+/// (`0x8004F800..0x8004F8B0`), each read noted on the pass that issues it for
+/// the passes under it to pay for; a wipe's arm runs none.
+#[test]
+fn a_win_reads_the_staging_under_its_results() {
+    let mut world = fled_world(false);
+    world.battle.victory = None;
+    world.battle.end = Some(BattleEndCause::MonsterWipe);
+    world.begin_battle_end_sequence();
+    let mut reads = Vec::new();
+    while let Some(seq) = world.battle.victory {
+        if matches!(seq.phase, VictoryPhase::Loading { .. }) {
+            assert_eq!(seq.teardown_load, None);
+        }
+        if let Some(read) = world.battle.end_read
+            && matches!(seq.phase, VictoryPhase::Results { .. })
+            && seq
+                .teardown_load
+                .is_some_and(|l| l.waited == 0 && l.sectors > 0)
+        {
+            assert_eq!(read.sectors, seq.teardown_load.unwrap().sectors);
+            reads.push(read.sectors);
+        }
+        world.tick_battle_end_sequence();
+        world.clock.display_frames += 1;
+    }
+    assert_eq!(reads, [2, 16, 16, 16, 16, 145]);
+    assert_eq!(world.battle.end_read, None);
+
+    let mut world = fled_world(false);
+    world.battle.victory = None;
+    world.battle.end = Some(BattleEndCause::PartyWipe);
+    world.begin_battle_end_sequence();
+    assert!(
+        world
+            .battle
+            .victory
+            .is_some_and(|v| v.teardown_load.is_none())
     );
 }
