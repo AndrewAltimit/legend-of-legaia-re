@@ -81,7 +81,8 @@ impl World {
                 b.liveness = 1;
             }
         }
-        if reseated {
+        // The members who sat the fight out have theirs on the record alone.
+        if reseated || self.party.roster.members.len() > n {
             self.adopt_record_statuses();
         }
     }

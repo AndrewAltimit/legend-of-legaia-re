@@ -41,6 +41,8 @@ impl World {
 
     /// Hand each seat of a fight being set up the word of the record that
     /// takes it. A seat that is its own record keeps what the tracker holds.
+    /// The seats behind the party are the enemies', which start with none: a
+    /// record of the same index is a member sitting the fight out.
     ///
     /// PORT: FUN_800513F0 (`lhu v0,0x6f6(v0)` / `sh v0,0x16e(v1)`,
     /// `0x80051718..0x80051720`)
@@ -52,6 +54,10 @@ impl World {
                 self.battle.status_effects.drop_slot(seat as u8);
                 self.battle.status_effects.raise_word(seat as u8, word);
             }
+        }
+        let slots = legaia_engine_battle_vm::battle_action::ACTOR_SLOTS as u8;
+        for seat in self.party.party_count..slots {
+            self.battle.status_effects.drop_slot(seat);
         }
     }
 }

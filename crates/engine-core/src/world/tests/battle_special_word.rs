@@ -241,6 +241,23 @@ fn a_kept_ailment_follows_its_member_not_the_seat() {
     assert_eq!(words(&world)[..2], [0, 1], "a fight indexes by seat");
 }
 
+/// A member who sits a fight out keeps the ailment, and the enemy that takes
+/// the seat of that member's index does not get it: retail builds a monster's
+/// actor afresh and reads a record for party seats only.
+#[test]
+fn a_resting_member_s_ailment_does_not_reach_an_enemy() {
+    let mut world = arena_leaver(&[1], StatusKind::Venom);
+    let words = |w: &World| [0, 1, 2].map(|i| w.battle.status_effects.display_flags(i));
+    assert_eq!(words(&world), [0, 1, 0]);
+    world.set_active_party(vec![0]);
+    world.enter_battle(1, 1);
+    assert_eq!(words(&world), [0, 0, 0], "seat 1 is the enemy's");
+    world.battle.end = Some(BattleEndCause::Escaped);
+    world.finish_battle();
+    assert_eq!(record_word(&world, 1), 1);
+    assert_eq!(words(&world), [0, 1, 0], "the menus still show it");
+}
+
 /// The words live in the save window a New Game zeroes: the old game's
 /// ailments do not reach the new one's party.
 #[test]
