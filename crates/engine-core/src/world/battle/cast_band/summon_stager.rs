@@ -482,7 +482,15 @@ impl World {
                     Some(hit) => directed_strike_due(hit, module_phase, module_busy, ray_struck),
                     None => walked,
                 };
-                if strike {
+                let stalled = st.frames >= SUMMON_APPROACH_STALL_FRAMES;
+                if stalled {
+                    log::warn!(
+                        "summon {:#x} never reached its hit (module arm {module_phase:#x}); \
+                         landing it",
+                        st.spell_id
+                    );
+                }
+                if strike || stalled {
                     self.summon_strike(st.caster, st.spell_id, run.as_ref());
                     st.phase = SummonPhase::Linger;
                     st.frames = 0;

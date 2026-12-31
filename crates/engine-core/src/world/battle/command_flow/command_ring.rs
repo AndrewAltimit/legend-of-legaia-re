@@ -13,6 +13,15 @@ impl World {
         use legaia_engine_battle_menus::battle_flow::BattleFlowState as Flow;
         use legaia_engine_battle_menus::battle_input::BattleCommandSession;
         if !self.battle.player_driven {
+            // Auto-battle switched on while a menu was open: that menu still
+            // took its command, and the members behind it strike by
+            // themselves. Left in its command phase the round played turn
+            // after turn with nobody acting, for good.
+            if self.battle.round_flow.phase
+                == legaia_engine_battle_loop::round_flow::RoundPhase::Command
+            {
+                self.begin_round_execution();
+            }
             return;
         }
         self.battle_ctx.active_actor = actor;

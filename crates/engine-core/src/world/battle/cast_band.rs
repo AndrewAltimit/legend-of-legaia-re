@@ -125,6 +125,11 @@ const SUMMON_LINGER_FRAMES: u16 = 40;
 /// and retail's band would not be standing there. Letting go keeps the
 /// fight moving.
 pub(in crate::world) const SUMMON_LINGER_STALL_FRAMES: u16 = 0x800;
+/// The longest a module may keep the band ahead of its outcome before the
+/// outcome lands anyway: a clip or range poll the engine stops answering
+/// otherwise holds state `0x36`, and with it the fight, for good. Every ported
+/// module reaches its hit arm in a fraction of this.
+pub(in crate::world) const SUMMON_APPROACH_STALL_FRAMES: u16 = 0x1800;
 /// A host with no creature to seat (a headless driver) still owes the
 /// outcome: fold it after this many frames without a seat.
 const SUMMON_UNSEATED_GRACE: u16 = 60;

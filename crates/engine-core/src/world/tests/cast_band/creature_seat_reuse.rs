@@ -71,6 +71,40 @@ fn the_installer_resets_a_reused_seats_presentation_words() {
     assert!(hist.iter().all(|f| f.pos == [1, 2, 3] && f.clip_key == 4));
 }
 
+/// A creature no cast owns (a debug spawn's, or one whose cast was cut short)
+/// is off the seat when the next cast arms. Left there it took Gola Gola's
+/// first staged clip ahead of the installer's resets, and PROT 0914's arm 7
+/// waited for that clip's end for good.
+#[test]
+fn arming_a_cast_clears_a_creature_left_on_the_seat() {
+    let mut world = module_code_world();
+    world.seat_summon_actor(9);
+    assert!(world.actors[9].active);
+    world.stage_spell_anim_trigger(0, 0x8C);
+    assert_eq!(world.casting.summon_actor_slot, None);
+    assert!(!world.actors[9].active);
+}
+
+/// A module held ahead of its hit by a poll that never answers lands its
+/// outcome in the end and lets the band go.
+#[test]
+fn a_module_held_ahead_of_its_hit_lets_go() {
+    let mut world = module_code_world();
+    world.arm_summon_stager(0, 0x8C);
+    let ticks = (0..60_000u32)
+        .find(|_| {
+            if world.take_pending_summon_spawn().is_some() {
+                world.seat_summon_actor(9);
+                world.actors[9].battle_action_clips = Some(Default::default());
+            }
+            // The creature never leaves this clip.
+            world.actors[9].battle.current_anim = 1;
+            !world.summon_stager_tick()
+        })
+        .expect("the band never let go");
+    assert!(ticks > 0);
+}
+
 #[test]
 fn the_creature_seats_fade_end_keeps_its_staged_clip() {
     let mut world = module_code_world();
