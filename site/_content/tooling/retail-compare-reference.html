@@ -33,6 +33,7 @@
 <pre><code>scripts/ci/retail-compare.py --all           # every state's channels, report under captures/retail-compare/
 scripts/ci/retail-compare.py --all --images  # + the image channel (needs a display)
 scripts/ci/retail-compare.py --all --images --check # assert the baseline
+scripts/ci/retail-compare.py --all --images --check --reuse # ... reusing states whose inputs are all the same
 scripts/ci/retail-compare.py --all --images --bless # fold a reviewed rise into the baseline
 scripts/ci/retail-compare.py --filter town01  # only matching labels (a,b = either)
 scripts/ci/retail-compare.py --filter =battle_gaza2_park_0x19  # that label exactly
@@ -75,14 +76,14 @@ LEGAIA_SAVES_LIBRARY=... LEGAIA_EXTRACTED_DIR=... \
   <p>The window children overlap on the display, which has no effect on the result, because the capture is an offscreen draw and the tick lock sets the pace. A child runs with <code>LEGAIA_CAPTURE_NO_PRESENT=1</code>, so its window stays blank. The frames before the capture build the same scene description but skip the window draw, because the capture and the recorder each draw their own frame from that description, and no later frame samples what <code>Renderer::render</code> drew.</p>
   <p>Frames before the capture still draw for a cast module on the battle band, because its wash frames build on the frames before them. To watch a kept child by hand, drop that variable from its <code>.cmd.sh</code>.</p>
   <h4 id="run-cache">The result cache</h4>
-  <p>The cache holds one state&rsquo;s report and side-by-side PNG, under a key that hashes everything the result depends on (<code>retail_compare_cache.rs</code>): the binary&rsquo;s bytes, the disc, the state file, its memory card, its manifest row, the frame mode and every <code>LEGAIA_*</code> / <code>WGPU_*</code> variable.</p>
+  <p>The cache holds one state&rsquo;s report and side-by-side PNG, under a key that hashes everything the result depends on (<code>retail_compare_cache.rs</code>): the binary&rsquo;s bytes, the disc, the state file and the displayed-frame sidecar beside it, its memory card, the versions of the graphics driver and the kernel, its manifest row, the frame mode and every <code>LEGAIA_*</code> / <code>WGPU_*</code> variable.</p>
   <ul class="bullets">
-    <li>A rebuild produces a new binary, so no old entry matches. The cache helps when re-running a wider <code>--filter</code>, resuming an interrupted run, and looking at a report again.</li>
-    <li>The GPU driver is not part of the key.</li>
+    <li>A rebuild after an engine change produces a different binary, so no old entry matches. After a change to tests, scripts or documents the bytes are the same, and every entry still matches.</li>
+    <li>The cache also helps when re-running a wider <code>--filter</code>, resuming an interrupted run, and looking at a report again.</li>
     <li>A state whose image child failed or whose seed failed is not stored.</li>
     <li>The newest three generations are kept.</li>
   </ul>
-  <p><code>--bless</code>, <code>--check</code> and the frames of a <code>--smoke</code> run are always measured again. The driver does not pass them the cache, and the subcommand rejects <code>--cache</code> together with a baseline flag. (The accuracy run that a smoke run is compared with may reuse the cache.) Use <code>--fresh</code> to measure again, for instance to see whether a score is repeatable.</p>
+  <p><code>--bless</code> and the frames of a <code>--smoke</code> run are always measured again, and so is <code>--check</code> unless <code>--reuse</code> is given with it, for a check between two merges. The full gate never passes <code>--reuse</code>. (The accuracy run that a smoke run is compared with may reuse the cache.) Use <code>--fresh</code> to measure again, for instance to see whether a score is repeatable.</p>
 
   <h3 id="probing-the-image-childs-seat">Inspecting the values passed to the image child</h3>
   <p>Three variables show what a battle state passes to its <code>play-window</code> child:</p>

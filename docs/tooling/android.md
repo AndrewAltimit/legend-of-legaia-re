@@ -98,6 +98,21 @@ are counted in the game's own frames (the state line's `frames`), so a loaded
 host slows the tier without failing it; the wall clock only bounds each
 search.
 
+<a id="in-the-full-gate"></a>
+
+### In the full gate
+
+[`full-gate.py`](build-and-test-speed.md#the-full-gate) runs the `nodisc` tier before a merge, with the job's own build and test commands. `--only 'android-*'` runs it alone.
+
+| Setting | What it names | Default |
+|---|---|---|
+| `ANDROID_HOME` | The SDK, with the NDK and build tools | `~/.cache/legaia-android/sdk` |
+| `LEGAIA_CF_CACHE` | The unpacked device build | `~/.cache/legaia-android/cuttlefish` |
+
+`scripts/android/device-test-ready.sh` checks for the SDK, the Rust target, `javac`, Docker, `/dev/kvm`, `/dev/net/tun` and the unpacked device build. If one is missing, both steps print `[skip] Android device test NOT RUN:` with its name, they show as `SKIP`, and the gate's verdict is `PARTIAL`. The gate does not fetch the device build. `cuttlefish.sh up` does that once, and a run by hand fills the cache.
+
+### The device
+
 The device is Cuttlefish (`aosp_cf_arm64_only_phone`, Android 17), because
 Google's emulator has no aarch64 Linux build, run in a container by
 [`scripts/android/cuttlefish/cuttlefish.sh`](../../scripts/android/cuttlefish/cuttlefish.sh):

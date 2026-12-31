@@ -26,6 +26,7 @@ check measures; this page is for someone running it or changing it.
 scripts/ci/retail-compare.py --all           # every state's channels, report under captures/retail-compare/
 scripts/ci/retail-compare.py --all --images  # + the image channel (needs a display)
 scripts/ci/retail-compare.py --all --images --check # assert the baseline
+scripts/ci/retail-compare.py --all --images --check --reuse # ... reusing states whose inputs are all the same
 scripts/ci/retail-compare.py --all --images --bless # fold a reviewed rise into the baseline
 scripts/ci/retail-compare.py --filter town01  # only matching labels (a,b = either)
 scripts/ci/retail-compare.py --filter =battle_gaza2_park_0x19  # that label exactly

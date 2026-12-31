@@ -148,7 +148,8 @@ recording of each.
 differential](#the-keying-differential) over every track (`--track all`). It holds each state's
 count of differing rows, and each track's differing vsyncs on `key`, `voice`, `release` and
 `sound`, to `scripts/ci/cue-differential-baseline.json`: `--check` fails where a count rises or a
-baselined state is no longer measured, and `--propose` writes a candidate. The [full
+baselined state is no longer measured, and `--propose` writes a candidate. `--jobs` spreads the
+states and tracks over threads and does not change the output. The [full
 gate](../../tooling/build-and-test-speed.md#the-full-gate) runs it as `cue-differential`.
 
 `--staged` prints, under each differing row, the descriptor row retail read and the key-on

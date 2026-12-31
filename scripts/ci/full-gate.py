@@ -5,6 +5,7 @@
     scripts/ci/full-gate.py --list           # what would run, and how
     scripts/ci/full-gate.py --only repo,fmt  # a subset: gate names, globs or groups
     scripts/ci/full-gate.py --skip 'ladder-seed-*'
+    scripts/ci/full-gate.py --ladder-round 1 # a quarter of the playthroughs; 1 to 4 are all of them
     scripts/ci/full-gate.py --resume         # rerun what did not pass on this tree
     scripts/ci/full-gate.py --selftest       # the parser and the scheduler, on fakes
 
@@ -25,6 +26,8 @@ What it runs, in groups:
              field sound and cutscene film sets, capture coverage
     wasm     the bundle build, its freshness, the disc play check, headless page
              checks, the quality step-down, the cost ratchet
+    android  the Android End-to-End job's test APK and its no-disc tier, on a
+             Cuttlefish device booted for the run
 
 Run lines come out of the workflow file each time, so a step added there is a
 gate here with no edit. A step's name becomes its gate's name: `ci-<slug>`.
@@ -79,6 +82,8 @@ PROFILE = "release-test"
 LADDER_TESTS = "full_game_ladder::"
 # The two CPU budgets a gate can draw on.
 MAIN, LADDER = "main", "ladder"
+# How many `--ladder-round`s run every playthrough once.
+LADDER_ROUNDS = 4
 # Where a gate's windows open. OWN: an Xvfb started for that gate alone, so gates that
 # draw pictures run side by side, none opens on the desk's screen, and no window manager
 # shrinks the smoke tier's 960x720 window. REAL: the machine's own display, for the
@@ -116,7 +121,8 @@ PRESETS = {
     "checkpoint": (
         "repo", "lint-*", "data-*", "byte-sweep", "loosening-base",
         "stills-sample", "smoke-sample-*", "film-cues", "audio-sweep", "npc-idle", "npc-casts",
-        "wasm-build", "wasm-freshness", "site-flows",
+        "minigame-sound-films", "cue-differential",
+        "wasm-build", "wasm-freshness", "site-flows", "cost-ratchet",
     ),
 }
 
@@ -275,6 +281,9 @@ class Gate:
     reuse: Callable[[], tuple[str, str] | None] | None = None
     # Always run again on --resume: the step leaves nothing --resume can rely on.
     always: bool = False
+    # A shell line run once the gate is over, however it ended: finished, timed out or
+    # stopped with the run. For what outlives the gate's own processes.
+    teardown: str | None = None
     # Called with the log path after a successful run.
     after: Callable[[Path], None] | None = None
     # Tests this gate leaves to others in the same run (libtest `--skip` filters).
@@ -687,8 +696,9 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
             "retail",
             # Retail's own drainer and sequencer run beside the port's: every cue of
             # every scene and formation, then every track's score.
-            "python3 scripts/ci/cue-differential.py --check --no-build",
+            f"python3 scripts/ci/cue-differential.py --check --no-build --jobs {a.jobs}",
             env=engine_env,
+            cpu=a.jobs,
             scope=True,
             needs=("engine-bin",),
         )
@@ -1122,6 +1132,54 @@ def build_plan(a: argparse.Namespace, root: Path) -> Plan:
         )
     )
 
+    # -- android ---------------------------------------------------------------
+    # The job's own build and test lines; the device is this run's, so the boot and the
+    # teardown are here, and a failed boot keeps its logs in `<out>/android/legaia-cf-logs`.
+    e2e = {s.name: s for s in workflow_steps(text, "android-e2e")}
+    try:
+        apk, nodisc = e2e["Build the test APK"], e2e["End-to-end (no disc)"]
+    except KeyError as e:
+        raise SystemExit(f"{WORKFLOW}: the android-e2e job has no step {e}")
+    # Said in both, since either can be named alone. A skip is not a pass, and `report` lists it.
+    ready = (
+        "why=$(scripts/android/device-test-ready.sh) || "
+        '{ echo "[skip] Android device test NOT RUN: $why"; exit 0; }\n'
+    )
+    android_env = {
+        "RUNNER_TEMP": str(p.out / "android"),
+        "ANDROID_HOME": os.environ.get("ANDROID_HOME") or str(Path.home() / ".cache/legaia-android/sdk"),
+    }
+    device = f'"legaia-gate-cf-{os.getpid()}" "{p.out / "android" / "legaia-cf"}"'
+    p.add(
+        Gate(
+            "android-apk",
+            "android",
+            ready + apk.run,
+            env={**step_env(apk), **android_env},
+            unset=no_data,
+            cpu=a.cargo_jobs,
+            # Build scripts and macros go to the host's target directory.
+            locks=("cargo-rt",),
+            scope=True,
+            always=True,
+        )
+    )
+    p.add(
+        Gate(
+            "android-e2e",
+            "android",
+            f"{ready}mkdir -p \"$RUNNER_TEMP\"\nscripts/android/cuttlefish/cuttlefish.sh up {device}\n{nodisc.run}",
+            env={**step_env(nodisc), **android_env},
+            unset=no_data,
+            # The device draws in software on six virtual cores, busy about half the time.
+            cpu=3,
+            needs=("android-apk",),
+            timeout=30 * 60,
+            teardown=f"scripts/android/cuttlefish/cuttlefish.sh down {device}",
+            read_log=tail_detail(r"^(?:\[skip\].*|\d+/\d+ checks passed)$"),
+        )
+    )
+
     # -- last: the run moved nothing tracked ----------------------------------
     p.add(Gate("tree-unchanged", "tree", None, always=True))
     return p
@@ -1322,10 +1380,12 @@ def gate_env(p: Plan, g: Gate) -> dict[str, str]:
 
 
 class Running:
-    def __init__(self, gate: Gate, proc, log, log_path: Path, gh_env: Path, started: float, xvfb=None):
+    def __init__(self, gate: Gate, proc, log, log_path: Path, gh_env: Path, started: float, xvfb=None, teardown=None):
         self.gate, self.proc, self.log, self.log_path, self.gh_env, self.started, self.xvfb = (
             gate, proc, log, log_path, gh_env, started, xvfb,
         )
+        # The line, its directory and its environment; None once it has run.
+        self.teardown = teardown
 
     def signal(self, *signals: int) -> None:
         for s in signals:
@@ -1334,10 +1394,17 @@ class Running:
             except ProcessLookupError:
                 pass
 
-    def close_display(self) -> None:
+    def close(self) -> None:
+        """What the gate leaves behind: its display, and what its `teardown` takes down."""
         if self.xvfb:
             self.xvfb.terminate()
             self.xvfb.wait()
+            self.xvfb = None
+        if self.teardown:
+            line, self.teardown = self.teardown, None
+            with open(self.log_path, "ab") as log:
+                subprocess.run(["bash", "-c", line[0]], cwd=line[1], env=line[2], stdout=log,
+                               stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
 
 
 def start(p: Plan, g: Gate) -> Running:
@@ -1368,7 +1435,7 @@ def start(p: Plan, g: Gate) -> Running:
     proc = subprocess.Popen(
         argv, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True
     )
-    return Running(g, proc, log, log_path, gh_env, time.time(), xvfb)
+    return Running(g, proc, log, log_path, gh_env, time.time(), xvfb, (g.teardown, cwd, env) if g.teardown else None)
 
 
 def finish(p: Plan, g: Gate, code: int, log_path: Path, wall: float, gh_env: Path | None) -> dict:
@@ -1417,6 +1484,9 @@ def select(p: Plan) -> tuple[list[str], set[str]]:
 
     chosen = hits(a.only) if a.only else {n for n, g in p.gates.items() if g.default}
     skipped = hits(a.skip) if a.skip else set()
+    if a.ladder_round:
+        runs, _ = ladder_round(p, a.ladder_round)
+        chosen = {n for n in chosen if p.gates[n].pool != LADDER} | set(runs)
     chosen -= skipped
     queue = list(chosen)
     while queue:
@@ -1431,14 +1501,23 @@ def select(p: Plan) -> tuple[list[str], set[str]]:
     return [n for n in p.gates if n in chosen], skipped
 
 
+def ladder_round(p: Plan, n: int) -> tuple[list[str], list[str]]:
+    """The playthroughs of round `n`, and the rest: every fourth in plan order, the two fixed
+    routes first, so any four rounds in a row run each once. A round past the fourth starts over."""
+    runs = [name for name, g in p.gates.items() if g.pool == LADDER]
+    mine = runs[(n - 1) % LADDER_ROUNDS :: LADDER_ROUNDS]
+    return mine, [name for name in runs if name not in mine]
+
+
 def split_ladder(p: Plan, chosen: set[str]) -> None:
     """Take the ladder out of the suite where its own gates run it.
 
     Cargo runs a workspace's test binaries one at a time, so inside `tests-disc` the
     ladder's one long test holds everything after it. With either ladder gate not
-    chosen the suite keeps the whole module, so no selection loses a test.
+    chosen the suite keeps the whole module, so no selection loses a test. A
+    `--ladder-round` asks for a part of the playthroughs, and `report` names the rest.
     """
-    if {"tests-disc", "ladder-b", "ladder-c"} <= chosen:
+    if "tests-disc" in chosen and (p.a.ladder_round or {"ladder-b", "ladder-c"} <= chosen):
         g = p.gates["tests-disc"]
         g.omits = (LADDER_TESTS,)
         g.env["LEGAIA_DISC_TEST_SKIP"] = " ".join(g.omits)
@@ -1502,7 +1581,7 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
     def stop_all(*_):
         for r in running:
             r.signal(signal.SIGTERM, signal.SIGCONT)
-            r.close_display()
+            r.close()
         remove_clean_tree(p)
         save()
         raise SystemExit(130)
@@ -1636,7 +1715,7 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
                 results[r.gate.name] = finish(p, r.gate, code, r.log_path, time.time() - r.started, r.gh_env)
                 results[r.gate.name]["start"] = round(r.started - t0, 1)
                 results[r.gate.name]["cpu"] = round(children_cpu() - seen_cpu, 1)
-                r.close_display()
+                r.close()
                 if r.gate.omits:
                     results[r.gate.name]["omits"] = list(r.gate.omits)
                 res = results[r.gate.name]
@@ -1646,12 +1725,25 @@ def run_all(p: Plan, order: list[str], skipped: set[str], prior: dict) -> dict:
                 time.sleep(0.2)
     finally:
         for r in running:
-            r.close_display()
+            r.close()
         if not a.keep_clean_tree:
             remove_clean_tree(p)
     results["__wall__"] = {"wall": time.time() - t0}
     save()
     return results
+
+
+def playthroughs(p: Plan, results: dict) -> list[str]:
+    """Which playthroughs a `--ladder-round` ran and which it did not; nothing without one."""
+    if not p.a.ladder_round:
+        return []
+    ran = [n for n, g in p.gates.items() if g.pool == LADDER and (results.get(n) or {}).get("status") in (PASS, WARN, FAIL)]
+    rest = [n for n, g in p.gates.items() if g.pool == LADDER and n not in ran]
+    turn = (p.a.ladder_round - 1) % LADDER_ROUNDS + 1
+    return [
+        f"PLAYTHROUGHS: round {turn} of {LADDER_ROUNDS}, {len(ran)} of {len(ran) + len(rest)} ran: {', '.join(ran) or 'none'}",
+        f"PLAYTHROUGHS NOT RUN: {', '.join(rest) or 'none'}",
+    ]
 
 
 def report(p: Plan, order: list[str], skipped: set[str], results: dict) -> int:
@@ -1675,7 +1767,7 @@ def report(p: Plan, order: list[str], skipped: set[str], results: dict) -> int:
         return lines
 
     head = git(p.root, "rev-parse", "--short=12", "HEAD").strip()
-    verdict = "FAIL" if bad else ("PARTIAL" if skips or p.a.only or skipped else "PASS")
+    verdict = "FAIL" if bad else ("PARTIAL" if skips or p.a.only or p.a.ladder_round or skipped else "PASS")
     out = [
         f"# Full gate at {head}: {verdict}",
         "",
@@ -1684,6 +1776,9 @@ def report(p: Plan, order: list[str], skipped: set[str], results: dict) -> int:
         "",
         *table(rows),
     ]
+    said = playthroughs(p, results)
+    if said:
+        out += ["", *(x for line in said for x in (line, ""))][:-1]
     if skipped:
         out += ["", "Left out by --only/--skip: " + ", ".join(sorted(skipped))]
     (p.out / "timing.md").write_text("\n".join(out) + "\n")
@@ -1790,7 +1885,7 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory() as td:
         a = argparse.Namespace(
             out=Path(td), max_cpu=12, ladder_cpu=8, jobs=6, cargo_jobs=6, memory_max="off", only=None, skip=None,
-            resume=False, keep_clean_tree=False, base="main",
+            resume=False, keep_clean_tree=False, base="main", ladder_round=None,
         )
         plan = build_plan(a, REPO)
         for must in ("tests-disc", "ladder-b", "ladder-c", "ladder-seed-3", "retail-compare", "pages", "lint-clippy"):
@@ -1828,9 +1923,39 @@ def selftest() -> int:
             a.only = [preset]
             chosen, _ = select(plan)
             check({"stills-sample", "smoke-sample-clean", "lint-clippy"} <= set(chosen), f"{preset}: {chosen}")
-            check(not any(plan.gates[n].pool == LADDER or plan.gates[n].quiet for n in chosen), f"{preset} runs a long gate")
+            check(not any(plan.gates[n].pool == LADDER for n in chosen), f"{preset} runs a long gate")
+            check({"minigame-sound-films", "cost-ratchet", "cue-differential"} <= set(chosen), f"{preset}: {chosen}")
             check("retail-compare" not in chosen, f"{preset} runs the whole corpus")
         a.only = None
+
+        # Four rounds in a row run every playthrough once, whatever they are run with, and
+        # each says which it leaves out. The suite leaves the ladder to the round.
+        runs = [n for n, g in plan.gates.items() if g.pool == LADDER]
+        check(len(runs) == 16 and runs[:2] == ["ladder-b", "ladder-c"], f"the playthroughs: {runs}")
+        for only in (None, ["checkpoint", "tests-disc"], ["ladder"]):
+            seen = []
+            for n in range(3, 3 + LADDER_ROUNDS):
+                a.only, a.ladder_round = only, n
+                plan = build_plan(a, REPO)
+                chosen, _ = select(plan)
+                mine = [g for g in chosen if plan.gates[g].pool == LADDER]
+                check((mine, "ladder-bin" in chosen) == (ladder_round(plan, n)[0], True), f"round {n}: {mine}")
+                check(4 <= len(mine) <= 5, f"round {n} runs {len(mine)} playthroughs")
+                if "tests-disc" in chosen:
+                    check(plan.gates["tests-disc"].omits == (LADDER_TESTS,), f"round {n}: the suite runs the ladder too")
+                said = playthroughs(plan, {g: {"status": PASS} for g in mine})
+                check(all(g in said[0].split(": ")[-1].split(", ") for g in mine), f"round {n}: {said[0]}")
+                check(set(said[1].split(": ")[1].split(", ")) == set(runs) - set(mine), f"round {n}: {said[1]}")
+                seen += mine
+            check(sorted(seen) == sorted(runs), f"four rounds ran {sorted(seen)}")
+        a.only = a.ladder_round = None
+
+        # The device test's own lines come from the workflow, and what it needs is asked first.
+        for name in ("android-apk", "android-e2e"):
+            g = plan.gates[name]
+            check(g.cmd.startswith("why=$(scripts/android/device-test-ready.sh)"), f"{name} runs on any machine")
+            check(g.default and "LEGAIA_DISC_BIN" in g.unset, f"{name}: default {g.default}, unset {g.unset}")
+        check("cuttlefish.sh down" in (plan.gates["android-e2e"].teardown or ""), "the device is not taken down")
 
         # The ladder leaves the suite only for both gates that run it, and those two
         # divide the module between them: one takes what the other skips.
@@ -1873,7 +1998,7 @@ def selftest() -> int:
         subprocess.run(["git", "commit", "-qm", "f"], cwd=root, check=True)
         a = argparse.Namespace(
             out=Path(td) / "o", max_cpu=2, ladder_cpu=1, jobs=1, cargo_jobs=1, memory_max="off", only=None, skip=None,
-            resume=False, keep_clean_tree=False, base="main",
+            resume=False, keep_clean_tree=False, base="main", ladder_round=None,
         )
         p = Plan(a, root)
         stamp = Path(td) / "stamp"
@@ -1911,6 +2036,10 @@ def selftest() -> int:
             seen = Path(td) / "seen"
             p.add(Gate("draws-a", "g", f'test "$DISPLAY" != "{os.environ.get("DISPLAY", "")}"; echo "$DISPLAY" >> {seen}', display=OWN))
             p.add(Gate("draws-b", "g", f'echo "$DISPLAY" >> {seen}', display=OWN))
+        # A teardown runs after a pass, a failure and a gate killed at its time limit.
+        gone = Path(td) / "gone"
+        for name, cmd, limit in (("down-ok", "true", 60), ("down-bad", "exit 4", 60), ("down-late", "sleep 60", 1)):
+            p.add(Gate(name, "g", cmd, timeout=limit, teardown=f"echo {name} >> {gone}"))
         p.add(Gate("dirties", "g", "echo y >> f"))
         p.add(Gate("tree-unchanged", "g", None, always=True))
         order, skipped = select(p)
@@ -1928,6 +2057,7 @@ def selftest() -> int:
             "warns": WARN, "lock-a": PASS, "lock-b": PASS, "wide": PASS,
             "rung-a": PASS, "rung-b": PASS, "reused": PASS, "dirties": PASS, "tree-unchanged": FAIL,
             "reads-bad": PASS, "ticking": PASS, "calm": PASS,
+            "down-ok": PASS, "down-bad": FAIL, "down-late": FAIL,
         }
         if xvfb:
             want |= {"draws-a": PASS, "draws-b": PASS}
@@ -1936,6 +2066,7 @@ def selftest() -> int:
         ended = lambda n: res[n].get("start", 0) + res[n]["wall"]  # noqa: E731
         check(res["calm"]["start"] >= max(ended(n) for n in ("wide", "lock-a", "lock-b", "dirties")) - 0.2, "a quiet gate ran early")
         check(got == want, f"scheduler outcome {got}")
+        check(sorted(gone.read_text().split()) == ["down-bad", "down-late", "down-ok"], f"torn down: {gone.read_text().split()}")
         check(code == 1, "a failed gate must exit 1")
         table = (a.out / "timing.md").read_text()
         check("bad-one" in table and "bad-two" in table and "after-bad" in table, "timing table lost a failure")
@@ -1978,6 +2109,9 @@ def main() -> int:
     ap.add_argument("--selftest", action="store_true", help="the parser and scheduler on fakes, plus the real workflow file")
     ap.add_argument("--only", type=lambda s: s.split(","), help="comma list: gate names, globs, groups or the preset `checkpoint` (their needs come along)")
     ap.add_argument("--skip", type=lambda s: s.split(","), help="comma list: gate names, globs or groups")
+    ap.add_argument("--ladder-round", type=int, metavar="N",
+                    help=f"of the playthroughs run every {LADDER_ROUNDS}th, from the Nth on; rounds 1 to {LADDER_ROUNDS} run each "
+                         "once, and 5 is 1 again. With --only it adds them to the selection. Default: all of them")
     ap.add_argument("--resume", action="store_true", help="keep what passed in --out's last run, if the tree is the same")
     ap.add_argument("--out", type=Path, default=REPO / "target" / "full-gate")
     ap.add_argument("--base", default="main", help="the revision baselines and revert-scan compare against (default %(default)s)")
@@ -1993,6 +2127,8 @@ def main() -> int:
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    if a.ladder_round is not None and a.ladder_round < 1:
+        ap.error("--ladder-round counts from 1")
     a.out = a.out.resolve()
     p = build_plan(a, REPO)
     order, skipped = select(p)
@@ -2011,6 +2147,10 @@ def main() -> int:
     p.out.mkdir(parents=True, exist_ok=True)
     if git(REPO, "status", "--porcelain").strip():
         print("note: uncommitted changes. The repo group measures HEAD; the rest measures the tree.", flush=True)
+    if a.ladder_round:
+        mine, rest = ladder_round(p, a.ladder_round)
+        print(f"playthroughs of this run: {', '.join(n for n in mine if n in order)}; NOT RUN: "
+              f"{', '.join(rest + [n for n in mine if n not in order])}", flush=True)
     results = run_all(p, order, skipped, prior)
     return report(p, order, skipped, results)
 
