@@ -190,7 +190,7 @@ fn shipped_packs_cover_ui_menu() {
     }
 }
 
-/// Key shapes are the four disc coordinates the importer understands.
+/// Key shapes are the disc coordinates the importer understands.
 #[test]
 fn shipped_pack_keys_are_disc_coordinates() {
     for (name, pack) in shipped_packs() {
@@ -203,6 +203,8 @@ fn shipped_pack_keys_are_disc_coordinates() {
                         .and_then(|h| u32::from_str_radix(h, 16).ok())
                         .is_some(),
                     ["scus", "party", n] => n.parse::<usize>().is_ok(),
+                    // `mon:<id>` - a record of the monster archive.
+                    ["mon", id] => id.parse::<u16>().is_ok_and(|id| id > 0),
                     // `scus:cell:0x<va>` - a fixed 0x20-byte SCUS cell (the
                     // world-map place names).
                     ["scus", "cell", va] => va
