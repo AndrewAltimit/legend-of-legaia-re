@@ -295,17 +295,24 @@ impl PlayWindowApp {
     /// NEW GAME flow opens it automatically when the `town01` opening
     /// timeline reaches its op-`0x49` STATE_RESUME (P2[3] body
     /// `0x02c6`); this key is a dev hand-trigger to exercise the
-    /// ported overlay outside that flow.
+    /// ported overlay outside that flow. It opens where the pause menu
+    /// would: a prompt opened under the menu's opening wipe, in a fight or
+    /// under a script takes the pad for a screen that is not the frame's, and
+    /// neither of the two could be left again.
     fn key_name_entry(&mut self, code: KeyCode, state: ElementState) -> bool {
-        if self.chord(code, KeyCode::KeyN)
-            && state == ElementState::Pressed
-            && !self.boot_ui.is_active()
-            && !self.session.host.world.name_entry_active()
-        {
-            self.session.host.world.open_name_entry(0);
-            return true;
+        if !self.chord(code, KeyCode::KeyN) || state != ElementState::Pressed {
+            return false;
         }
-        false
+        let free = !self.boot_ui.is_active()
+            && !self.session.field_menu_is_open()
+            && !self.menu_runtime.is_open()
+            && self.session.host.world.field_menu_open_allowed();
+        if free {
+            self.session.host.world.open_name_entry(0);
+        } else {
+            self.show_notice("Name entry: only while walking around".to_string());
+        }
+        true
     }
 
     /// While the rules screen's seed editor is up, the keyboard types: a
