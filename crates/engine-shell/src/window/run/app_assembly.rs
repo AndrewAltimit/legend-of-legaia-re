@@ -278,6 +278,7 @@ impl PlayWindowApp {
             window_launch: Default::default(),
             alt_held: false,
             ctrl_held: false,
+            scripted_key: false,
             shift_held: false,
             fullscreen_key_held: false,
             field_occluders: Default::default(),

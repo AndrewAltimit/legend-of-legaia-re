@@ -20,7 +20,8 @@ impl PlayWindowApp {
 
     /// `true` when `code` would start one of the games, modes or the card
     /// screen where the world refuses it (`World::host_launch_refusal`), and
-    /// the reason goes on screen. The keys that leave a running one pass.
+    /// the reason goes on screen. The keys that leave a running one pass, and a
+    /// `--key-script`'s over a scene script (`World::door_launch_refusal`).
     pub(in crate::window) fn launch_refused(&mut self, code: KeyCode, state: ElementState) -> bool {
         let launches = matches!(code, KeyCode::Backquote | KeyCode::Backslash)
             || [
@@ -42,7 +43,12 @@ impl PlayWindowApp {
         {
             return false;
         }
-        let Some(why) = world.host_launch_refusal() else {
+        let refusal = if self.scripted_key {
+            world.door_launch_refusal()
+        } else {
+            world.host_launch_refusal()
+        };
+        let Some(why) = refusal else {
             return false;
         };
         self.show_notice(why.into());

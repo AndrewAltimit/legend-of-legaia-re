@@ -88,6 +88,16 @@ impl World {
     /// from a fight ended the fight; and one over a scripted scene could not
     /// be left, because the script holds the pad.
     pub fn host_launch_refusal(&self) -> Option<&'static str> {
+        self.door_launch_refusal().or_else(|| {
+            (!self.host_save_allowed() || self.host_save_mid_script())
+                .then_some("Wait for the scene to finish first.")
+        })
+    }
+
+    /// [`Self::host_launch_refusal`] but for a scene script that holds the
+    /// player. A capture's `--key-script` stands in for retail's door, whose
+    /// warp is the last op of just such a script.
+    pub fn door_launch_refusal(&self) -> Option<&'static str> {
         match self.mode {
             SceneMode::Battle => return Some("Finish the fight first."),
             SceneMode::Menu => return Some("Close the menu first."),
@@ -103,8 +113,6 @@ impl World {
             Some("Finish the conversation first.")
         } else if self.shops.shop_open || self.shops.prize_exchange_open {
             Some("Leave the shop first.")
-        } else if !self.host_save_allowed() || self.host_save_mid_script() {
-            Some("Wait for the scene to finish first.")
         } else {
             None
         }

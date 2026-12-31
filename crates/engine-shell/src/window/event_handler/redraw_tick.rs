@@ -764,7 +764,9 @@ impl PlayWindowApp {
             }
             if std::mem::take(&mut chord) {
                 let held = std::mem::replace(&mut self.ctrl_held, true);
+                self.scripted_key = true;
                 self.handle_key(code, ElementState::Pressed);
+                self.scripted_key = false;
                 self.handle_key(code, ElementState::Released);
                 self.ctrl_held = held;
                 continue;

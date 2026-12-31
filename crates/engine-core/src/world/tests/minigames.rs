@@ -1055,6 +1055,10 @@ fn a_host_starts_no_game_over_a_fight_a_menu_or_another_game() {
         world.host_launch_refusal(),
         Some("Wait for the scene to finish first.")
     );
+    // Retail's own door is the last op of such a script.
+    assert_eq!(world.door_launch_refusal(), None);
+    world.mode = SceneMode::SlotMachine;
+    assert!(world.door_launch_refusal().is_some());
 }
 
 /// The exit latches MAIN INIT, so the script the floor was left on takes no

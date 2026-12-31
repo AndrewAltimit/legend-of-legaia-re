@@ -1299,6 +1299,8 @@ pub(super) struct PlayWindowApp {
     /// chords, so their letters stay free for the pad bindings
     /// ([`Self::chord`]).
     pub(super) ctrl_held: bool,
+    /// The chord being handled is a `--key-script`'s, not a player's.
+    pub(super) scripted_key: bool,
     /// The fullscreen key's leading edge (a held key repeats).
     pub(super) fullscreen_key_held: bool,
     /// The occlusion fade's **visibility gate**: the static scene's
