@@ -6,7 +6,7 @@
 //! - a **disc-free content gate** (always runs, including in CI): every shipped
 //!   pack parses, carries no `source:` / `context:` field (the repo must never
 //!   hold the game's own script), keys are well-formed and unique, every
-//!   translation encodes into the retail glyph set, and every name / label
+//!   translation encodes under the pack's `accents:` header, and every name / label
 //!   fits its byte budget (a dialog line may not: the importer relocates it
 //!   inside its own scene, which the disc-gated layer proves). This is what
 //!   keeps a bad pack from being committed.
@@ -21,7 +21,8 @@ use std::path::{Path, PathBuf};
 
 use legaia_disc_patch::disc::DiscPatcher;
 use legaia_randomizer::drops::DropMode;
-use legaia_translate::markup::{self, Target};
+use legaia_translate::accents::{self, AccentMode};
+use legaia_translate::markup::Target;
 use legaia_translate::{LanguagePack, import_pack};
 use psx_iso::raw::SECTOR_SIZE;
 
@@ -221,9 +222,9 @@ const MOVED_LABELS: &[(&str, &str)] = &[
     ("de", "ui:897:0x801cf110"),      // No (coin counter)
 ];
 
-/// Every translation encodes into the retail glyph set (printable ASCII - the
-/// font has no accented Latin, so packs must be ASCII-folded), and every name
-/// and label fits the byte budget of the string it replaces, save the
+/// Every translation encodes under its pack's `accents:` header (plain ASCII
+/// without one, the accent font's cells with `font`), and every name and
+/// label fits the byte budget of the string it replaces, save the
 /// [`MOVED_LABELS`]. A dialog line's
 /// `budget` is the English line's length, not a bound: a longer (or shorter)
 /// line is relocated inside its scene's MAN and the whole scene must fit its
@@ -232,6 +233,7 @@ const MOVED_LABELS: &[(&str, &str)] = &[
 #[test]
 fn shipped_pack_translations_encode_within_budget() {
     for (name, pack) in shipped_packs() {
+        let mode = AccentMode::of(&pack);
         let mut keys = std::collections::BTreeSet::new();
         let mut filled = 0usize;
         let mut moved = 0usize;
@@ -252,7 +254,7 @@ fn shipped_pack_translations_encode_within_budget() {
                 };
                 let dialog = e.key.starts_with("man:") || e.key.starts_with("raw:");
                 let movable = MOVED_LABELS.contains(&(name.as_str(), e.key.as_str()));
-                match markup::encode(&e.translation, target) {
+                match accents::encode_as_imported(&e.translation, target, mode) {
                     Ok(bytes) if movable => moved += usize::from(bytes.len() > e.budget),
                     Ok(bytes) => assert!(
                         dialog || bytes.len() <= e.budget,
@@ -262,8 +264,8 @@ fn shipped_pack_translations_encode_within_budget() {
                         e.budget
                     ),
                     Err(issues) => panic!(
-                        "{name}.yaml [{section}] {}: not encodable in the retail glyph \
-                         set - {} (ASCII-fold it)",
+                        "{name}.yaml [{section}] {}: not encodable under its \
+                         accents header - {} (fold it, or set `accents: font`)",
                         e.key, issues[0]
                     ),
                 }
