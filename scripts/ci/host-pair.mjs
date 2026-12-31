@@ -224,6 +224,9 @@ export const SCENES = {
    * them from its running scene). */
   ed_bylon: { scene: 'edbylon', viaTown: true, ticks: 900, every: 30 },
   ed_korout: { scene: 'edkorout', viaTown: true, ticks: 900, every: 30 },
+  /* The Soren camp's vignette: under `--mode wide169,wide219` the evening sky an actor carries runs
+   * on past its panel (`ground_sheet::backdrop_sides`). */
+  ed_son: { scene: 'edson', viaTown: true, ticks: 540, every: 30 },
   /* Mt. Rikuroa's summit beat in Noa's chapter (issue #582): the chapter's flags raised before
    * the entry on both hosts - the summit's entry script picks Noa as the lead only when they are
    * up at entry time, so a pair that raised them on one host after its entry drew Vahn there -

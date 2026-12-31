@@ -59,6 +59,22 @@ impl LegaiaRuntime {
             .collect()
     }
 
+    /// The mirror images past the two ends of a backdrop an actor carries
+    /// (`ground_sheet::backdrop_sides`, which the native window's actor pass
+    /// draws too), from the actor's mesh positions: `[nclip, scale x, scale z,
+    /// x, z]` each, applied before the actor's model. Empty for any other mesh.
+    pub fn field_backdrop_sides(&self, positions: &[f32]) -> Vec<f32> {
+        let nclip = legaia_render_kernels::sky_fill::reflected_nclip(self.play_render_nclip_mode());
+        legaia_engine_scene::ground_sheet::backdrop_sides(positions.as_chunks::<3>().0)
+            .into_iter()
+            .flatten()
+            .flat_map(|c| {
+                let ([sx, sz], [x, z]) = (c.scale, c.offset);
+                [nclip as f32, sx, sz, x, z]
+            })
+            .collect()
+    }
+
     /// Per-terrain-draw authored roll (object record `+0x0C`). See
     /// [`Self::field_terrain_rot_x`].
     pub fn field_terrain_rot_z(&self) -> Vec<u16> {

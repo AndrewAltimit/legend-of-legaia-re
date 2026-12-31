@@ -34,6 +34,8 @@ const BORDER: i32 = 8;
 /// piece of a set.
 const PANEL_WIDTH: f32 = 3000.0;
 const PANEL_HEIGHT: f32 = 512.0;
+/// The same for a panel an actor carries, which may as well be a wall or a door.
+const ACTOR_PANEL: [f32; 2] = [2560.0, 2048.0];
 /// How far past the authored sheet the copies reach.
 const REACH: f32 = 8192.0;
 
@@ -309,7 +311,7 @@ impl GroundSheets {
                     all.map(|v| [f32::from(v.x), f32::from(v.y), f32::from(v.z)])
                 };
                 let placed = points().map(|p| model.transform_point3(p.into()).to_array());
-                if let Some((min, max, along)) = upright(placed) {
+                if let Some((min, max, along)) = upright(placed, [PANEL_WIDTH, PANEL_HEIGHT]) {
                     let grid = grid.get_or_insert_with(|| pieces(ground));
                     panels.extend(behind(min, max, grid).map(|ground| Panel {
                         draw,
@@ -455,9 +457,33 @@ fn extent(points: impl IntoIterator<Item = [f32; 3]>) -> Option<([f32; 3], [f32;
         .then_some((lo, hi))
 }
 
+/// The mirror images past the two ends of a backdrop an actor carries, applied
+/// to the mesh before the actor's own model: `edson`'s evening sky is one panel
+/// `3040` units wide, a little wider than a 4:3 picture. `None` for any mesh but
+/// one upright panel ([`ACTOR_PANEL`]). Drawn as the copies of a sheet are,
+/// behind everything else on a clean field frame wider than 4:3.
+pub fn backdrop_sides(positions: &[[f32; 3]]) -> Option<[SheetCopy; 2]> {
+    let (lo, hi, along) = upright(positions.iter().copied(), ACTOR_PANEL)?;
+    let k = along / 2;
+    let past = |end: f32| {
+        let (mut scale, mut offset) = ([1.0; 2], [0.0; 2]);
+        (scale[k], offset[k]) = (-1.0, 2.0 * end);
+        SheetCopy {
+            draw: 0,
+            scale,
+            offset,
+            tilt: [0.0; 3],
+        }
+    };
+    Some([past(lo[along]), past(hi[along])])
+}
+
 /// The box of `points` and the axis they run along when they are one upright
-/// panel ([`PANEL_WIDTH`], [`PANEL_HEIGHT`]).
-fn upright(points: impl IntoIterator<Item = [f32; 3]>) -> Option<([f32; 3], [f32; 3], usize)> {
+/// panel at least `width` by `height`.
+fn upright(
+    points: impl IntoIterator<Item = [f32; 3]>,
+    [width, height]: [f32; 2],
+) -> Option<([f32; 3], [f32; 3], usize)> {
     let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
     for p in points {
         for k in 0..3 {
@@ -467,7 +493,7 @@ fn upright(points: impl IntoIterator<Item = [f32; 3]>) -> Option<([f32; 3], [f32
     }
     let span = |k: usize| hi[k] - lo[k];
     let along = if span(0) >= span(2) { 0 } else { 2 };
-    (span(2 - along) <= LEVEL && span(along) >= PANEL_WIDTH && span(1) >= PANEL_HEIGHT)
+    (span(2 - along) <= LEVEL && span(along) >= width && span(1) >= height)
         .then_some((lo, hi, along))
 }
 
@@ -745,14 +771,28 @@ mod tests {
     /// A backdrop behind open ground runs on past both ends, and one that stands
     /// among a room's few cells or in the middle of the ground does not.
     #[test]
+    fn an_actors_backdrop_is_mirrored_past_both_ends() {
+        let sky = |x: f32, y: f32| [[-x, -y, 0.0], [x, 0.0, 0.0]];
+        let at = |c: SheetCopy| [-1520.0, 1520.0].map(|x| c.turn().transform_point3(Vec3::X * x).x);
+        let [left, right] = backdrop_sides(&sky(1520.0, 2304.0)).expect("a sky");
+        assert_eq!(at(left), [-1520.0, -4560.0]);
+        assert_eq!(at(right), [4560.0, 1520.0]);
+        assert!(left.reflected() && right.reflected());
+        assert_eq!(backdrop_sides(&sky(1520.0, 900.0)), None, "a wall");
+        assert_eq!(backdrop_sides(&sky(600.0, 2304.0)), None, "a banner");
+    }
+
+    #[test]
     fn an_upright_panel_runs_on_past_its_ends() {
         let wall = |z: f32| ([1536.0, -1104.0, z], [6016.0, -208.0, z]);
         let field = |n: i32| (12..12 + n).flat_map(|x| (80..108).map(move |z| (x, z)));
         let open: Vec<HashSet<Cell>> = vec![field(30).collect()];
         let room: Vec<HashSet<Cell>> = vec![field(3).collect()];
         let (lo, hi) = wall(14016.0);
-        assert_eq!(upright([lo, hi]), Some((lo, hi, 0)));
-        assert_eq!(upright([lo, [3000.0, -208.0, 14016.0]]), None, "too short");
+        let least = [PANEL_WIDTH, PANEL_HEIGHT];
+        assert_eq!(upright([lo, hi], least), Some((lo, hi, 0)));
+        let short = [3000.0, -208.0, 14016.0];
+        assert_eq!(upright([lo, short], least), None, "too short");
         let ground = behind(lo, hi, &open).expect("open ground before it");
         assert_eq!(behind(lo, hi, &room), None);
         let (mid, high) = wall(12000.0);

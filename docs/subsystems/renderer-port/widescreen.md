@@ -442,6 +442,12 @@ far layer its ground sheets use. A panel counts when it is at least `3000` units
 `512` high and stands within eight cells of the edge of an open piece of ground. No other
 field scene's terrain has one.
 
+The evening sky behind the Soren camp in the ending (`edson`) is also one panel, `3040` units
+wide and `2304` high, and an actor carries it. A 4:3 picture stops just inside its ends; a
+wide one showed the blue clear colour on both sides. `ground_sheet::backdrop_sides` mirrors
+such a panel once past each end, before the actor's own transform, in the same far layer. An
+actor's panel counts when it is at least `2560` units wide and `2048` high.
+
 **The dark round the tree pit.** Rim Elm's Genesis Tree pit is a set of its own on the
 town's map, with a skirt of black faces round its wall. A wide or pulled-back view sees past
 the skirt to the clear colour, which is the town's blue sky. While the camera looks down

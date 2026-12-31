@@ -1615,6 +1615,9 @@ pub(super) struct FieldNpcDraw {
     /// entry draws: a `4C D2` re-seat drops the entry, and the new actor
     /// draws its header model again (`FUN_8003A1E4`).
     pub(super) spawn_model: i16,
+    /// The mirror images past the ends of a backdrop the actor carries
+    /// (`ground_sheet::backdrop_sides`), for a view wider than 4:3.
+    pub(super) backdrop: Option<[legaia_engine_scene::ground_sheet::SheetCopy; 2]>,
 }
 
 /// The field env meshes' light-source row shading (see

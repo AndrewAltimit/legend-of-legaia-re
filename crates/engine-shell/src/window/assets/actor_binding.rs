@@ -539,6 +539,7 @@ impl PlayWindowApp {
             spawn: (p.world_x, p.world_z),
             bound_model,
             spawn_model: i16::from(p.model_index),
+            backdrop: legaia_engine_scene::ground_sheet::backdrop_sides(&vmesh.positions),
         });
     }
 

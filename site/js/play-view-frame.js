@@ -806,6 +806,7 @@
       }
 
       draws = this._pushGroundSheets(rt, draws, fieldVp);
+      draws = this._pushBackdropSides(rt, draws, fieldVp);
       draws = this._pushSkyBacking(rt, draws, fieldVp);
 
       /* Field party-status HUD: retail's decision kernel compares the
@@ -1303,6 +1304,41 @@
         });
       }
       return draws.concat(out);
+    }
+
+    /* A backdrop an actor carries (`edson`'s evening sky) runs on past its two
+     * ends in a view wider than 4:3 (`field_backdrop_sides`, engine-scene
+     * ground_sheet, the native window's actor pass), behind the frame. */
+    _pushBackdropSides(rt, draws, vp) {
+      if (!vp || this.psxRender || !(this.viewWiden > 1)
+          || typeof rt.field_backdrop_sides !== 'function') return draws;
+      const r = this.renderer, out = [];
+      for (const rec of this.npcs) {
+        if (rec.sidesOf !== rec.base) {
+          rec.sidesOf = rec.base;
+          rec.backdrop = rt.field_backdrop_sides(rec.base).length > 0;
+        }
+        if (!rec.backdrop) continue;
+        const d = draws.find((t) => t.meshId === rec.meshId && t.npcSlot !== undefined);
+        const mesh = d && r.sceneMeshes.get(d.meshId);
+        if (!mesh) continue;
+        const sides = rt.field_backdrop_sides(rec.base);
+        const m = r._placementModel(d, mesh);
+        for (let k = 0; k + 5 <= sides.length; k += 5) {
+          const [nclip, sx, sz, x, z] = sides.subarray(k, k + 5);
+          const model = Float32Array.from(m);
+          for (let c = 0; c < 3; c++) {
+            model[12 + c] += m[c] * x + m[8 + c] * z;
+            model[c] *= sx;
+            model[8 + c] *= sz;
+          }
+          out.push({
+            meshId: d.meshId, model, nclip, farLayer: 0,
+            x: model[12], y: model[13], z: model[14], cue: d.cue, noOccl: true,
+          });
+        }
+      }
+      return out.length ? draws.concat(out) : draws;
     }
 
     /* A view wider than 4:3 continues the scene's sky past its end
