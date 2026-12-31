@@ -184,6 +184,7 @@ def main() -> int:
     ap.add_argument("--propose", help="write a candidate baseline to this path")
     ap.add_argument("--only", choices=sorted(PASSES), help="one pass instead of both")
     ap.add_argument("--filter", help="only labels containing this (comma = any of several)")
+    ap.add_argument("--jobs", type=int, default=1, help="states or tracks compared at once; the output is the same (default %(default)s)")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--self-test", action="store_true")
     a = ap.parse_args()
@@ -209,7 +210,7 @@ def main() -> int:
     baseline = json.loads(BASELINE.read_text()) if BASELINE.exists() else None
     got, bad = {}, 0
     for name in [a.only] if a.only else list(PASSES):
-        cmd = [str(exe), *PASSES[name]]
+        cmd = [str(exe), *PASSES[name], "--jobs", str(a.jobs)]
         if a.filter and name != "seq":
             cmd += ["--filter", a.filter]
         run = subprocess.run(cmd, cwd=REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)

@@ -650,6 +650,9 @@ pub struct SeqDifferentialArgs {
     /// through `FUN_80067E9C`), against the port's `Sequencer::set_master_vol`.
     #[arg(long)]
     pub duck: Option<String>,
+    /// Tracks of a `--track` list compared at once; the output is the same at any count.
+    #[arg(long, default_value_t = 1)]
+    pub jobs: usize,
 }
 
 /// The `--duck` ramp's volume at vsync `i`, `None` before it starts.
@@ -700,6 +703,7 @@ pub fn run_label(label: &str, vsyncs: usize, cues: bool) -> Result<Option<Differ
         track: None,
         host: String::new(),
         duck: None,
+        jobs: 1,
     };
     run_one(
         &ram,
@@ -764,19 +768,23 @@ pub fn run(args: SeqDifferentialArgs) -> Result<()> {
             continue;
         }
         seen.insert(track, label.clone());
-        print_result(
-            track,
-            &label,
-            run_one(&ram, slot, track, vol, &entry, &args, false),
+        println!(
+            "{}",
+            result_lines(
+                track,
+                &label,
+                run_one(&ram, slot, track, vol, &entry, &args, false),
+            )
         );
     }
     Ok(())
 }
 
-fn print_result(track: u16, label: &str, r: Result<Differential>) {
+/// One comparison as it is printed: its counts, then the first differences.
+fn result_lines(track: u16, label: &str, r: Result<Differential>) -> String {
     match r {
         Ok(d) => {
-            println!(
+            let mut out = format!(
                 "{track} {label}: {} vsyncs lag {} keyons {}/{} key {} voice {} release {} sound {} level {}",
                 d.vsyncs,
                 d.lag,
@@ -789,10 +797,11 @@ fn print_result(track: u16, label: &str, r: Result<Differential>) {
                 d.level_diffs
             );
             for f in &d.first {
-                println!("    {f}");
+                out += &format!("\n    {f}");
             }
+            out
         }
-        Err(err) => println!("{track} {label}: [fail] {err:#}"),
+        Err(err) => format!("{track} {label}: [fail] {err:#}"),
     }
 }
 
@@ -849,6 +858,7 @@ pub fn run_seated_track(
         track: None,
         host: String::new(),
         duck: None,
+        jobs: 1,
     };
     run_one(&ram, slot, track, 127, &entry, &args, true).map(Some)
 }
@@ -873,22 +883,32 @@ fn run_seated(
             .map(|t| t.trim().parse::<u16>().context("a track id"))
             .collect::<Result<_>>()?
     };
-    for track in tracks {
-        let Some(entry) = host.music_bank_entry_bytes(track)? else {
-            println!("{track}: [skip] no music_01 entry");
-            continue;
-        };
-        if legaia_engine_system::chunk_install::owned_bank_offsets(&entry).is_none() {
-            println!("{track}: [skip] no bank and score of its own");
-            continue;
-        }
-        print_result(
-            track,
-            &format!("seated on {}", args.host),
-            run_one(&ram, slot, track, 127, &entry, args, true),
-        );
-    }
-    Ok(())
+    let entries = tracks
+        .into_iter()
+        .map(|t| Ok((t, host.music_bank_entry_bytes(t)?)))
+        .collect::<Result<Vec<_>>>()?;
+    crate::parallel::parallel_in_order(
+        &entries,
+        args.jobs,
+        |(track, entry)| {
+            let track = *track;
+            let Some(entry) = entry else {
+                return format!("{track}: [skip] no music_01 entry");
+            };
+            if legaia_engine_system::chunk_install::owned_bank_offsets(entry).is_none() {
+                return format!("{track}: [skip] no bank and score of its own");
+            }
+            result_lines(
+                track,
+                &format!("seated on {}", args.host),
+                run_one(&ram, slot, track, 127, entry, args, true),
+            )
+        },
+        |lines| {
+            println!("{lines}");
+            Ok(())
+        },
+    )
 }
 
 /// How many bytes of `entry`'s score the sequence on `slot` holds from its header.
